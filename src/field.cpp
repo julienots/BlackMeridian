@@ -53,16 +53,16 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
         if(fread(&p,sizeof p,1,f)!=1||!p.count||p.count>65535||p.count%3||p.texture>=header[1])return false;
         if(fread(scratch,sizeof(Vertex),p.count,f)!=p.count||
            !uploadVertices(i,static_cast<Vertex*>(scratch),p.count)) return false;
-        if(p.model==1||p.model==50||p.model==57){
-            auto* vertices=static_cast<Vertex*>(scratch);
-            Vec low=vertices[0].position,high=low;
-            for(unsigned j=1;j<p.count;j++){
-                Vec v=vertices[j].position;
-                low={fminf(low.x,v.x),fminf(low.y,v.y),fminf(low.z,v.z)};
-                high={fmaxf(high.x,v.x),fmaxf(high.y,v.y),fmaxf(high.z,v.z)};
-            }
-            s.bounds[i]={(low+high)*.5f,(high-low)*.5f};
+        // Compute all bounds at load time. Selecting sparse model IDs here
+        // produced a 64-bit bitmask via rldic, skipped by Xenia Canary.
+        auto* vertices=static_cast<Vertex*>(scratch);
+        Vec low=vertices[0].position,high=low;
+        for(unsigned j=1;j<p.count;j++){
+            Vec v=vertices[j].position;
+            low={fminf(low.x,v.x),fminf(low.y,v.y),fminf(low.z,v.z)};
+            high={fmaxf(high.x,v.x),fmaxf(high.y,v.y),fmaxf(high.z,v.z)};
         }
+        s.bounds[i]={(low+high)*.5f,(high-low)*.5f};
         s.triangles+=p.count/3;
     }
     static_assert(sizeof(Cover)==20);

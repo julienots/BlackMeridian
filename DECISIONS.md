@@ -82,3 +82,5 @@ Le guide AGENTS.md synthétise les contraintes de compilation, de provenance et 
 - Répartir six combattants en trois duos au lieu de privilégier une équipe. Le sixième bot reste inactif comme en 3 contre 3. Identifier chaque combattant par son camp pour le ciblage, le tir allié et le score.
 - Mini Royale utilise sept combattants, un centre fixe accessible sur chaque carte, une seule vie et une zone décroissante. Les cinq caisses confèrent 40 points de vie supplémentaires à 100 PV ou moins, sans cumul au-delà de 140. Même règle pour les bots. Pas de parachutage, d’inventaire ni de réseau.
 - Conserver les silhouettes originales, remplacer les reflets du quai sur les lunettes par le ciel du front et réutiliser les matières CC0. Les colonnes de fumée sont peintes procéduralement dans le panorama. Les cendres sont animées.
+
+Le premier assemblage 0.3.5 utilisait une instruction PowerPC rldic dans Scene::load pour sélectionner trois numéros de modèles. Xenia peut ignorer cette instruction. Calculer les bornes de tous les lots une seule fois au chargement supprime ce masque et évite des tests de visibilité incohérents dans l’émulateur.
