@@ -1,0 +1,28 @@
+https://github.com/julienots/BlackMeridian/actions/runs/50407017361
+$ scripts/build.sh pc
+nav cells 4188 orphan cells 0 portals 28266
+nav cells 3297 orphan cells 0 portals 22482
+4: Arena 0 mode 5: 25 matches, longest 7200 ticks (seed 1)
+4: Arena 0 mode 6: 25 matches, longest 3120 ticks (seed 18)
+4: Arena 1 mode 5: 25 matches, longest 7200 ticks (seed 1)
+4: Arena 1 mode 6: 25 matches, longest 3060 ticks (seed 2)
+4: Trench access and cover, friendly fire, storm, pause and restart checked
+4: FFA: 100 matches without drawing, 6 bots each, 4 duplicate seeds, hash=caa4e52e
+4: Bot kills=4001, limit reached=0, timer=100, ticks=540000, longest <0.3m=37 ticks (limit 180)
+10: Quai 07: 325488 mesh triangles, 365 batches, 13 captures
+100% tests passed, 0 tests failed out of 11
+Total Test time (real) =   9.87 sec
+
+$ scripts/build.sh xbox
+xenia_scan: 3 instructions Xenia skips; Xenia results through these functions are unreliable
+XEX2 PowerPC BE, title=424D3030, entry=82053458, 41 pages verified
+XEX2 PowerPC BE, title=424D3030, entry=82053458, 41 pages verified
+Rejected truncation and damaged header/payload
+35ece5eb189841bbe069ac018c1d81a92bbb365b654d64650a3c3a0f750f05df  BlackMeridian/default.xex
+8cadf117fe5afb3239ba8a92f33c1931909085c776208f7a9965ee67b156f5d7  BlackMeridian-J3-Temoin.zip
+
+$ scripts/check_usb.sh
+XEX2 PowerPC BE, title=424D3030, entry=82053458, 41 pages verified
+FAT32: 13 files identical, Games/BlackMeridian, source b63b8d8e9c47ac10cae4b3e7e963ad9600ff0d83
+fsck.fat 4.2 (2021-01-31)
+/tmp/tmp.7v72XLYxNU/usb.img: 18 files, 200482/258078 clusters
