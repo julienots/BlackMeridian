@@ -23,15 +23,15 @@ Animation rigide sans capture de mouvement, IK des pieds ni ragdoll. Des glissem
 
 ## Contrôle console réservé au propriétaire
 
-- [ ] 1. Lancer Games/BlackMeridian/default.xex sur la clé depuis Aurora et vérifier le chargement puis le menu en 720p.
-- [ ] 2. Depuis Mêlée, faire gauche et A. Visiter cuves, trains, halle et poste électrique sans chrono. Vérifier la position et le nord avec Start.
-- [ ] 3. Revenir par Start puis B. Choisir le 3 contre 3, le Silex et la difficulté avec la croix. Appuyer sur A.
-- [ ] 4. Tester les deux sticks, le sprint et les collisions près des wagons et des piliers.
-- [ ] 5. Viser et tirer, vérifier recul, vibration, pas et tirs latéraux.
-- [ ] 6. Changer d’arme avec gauche, droite et Y. Comparer les trois sons de tir puis recharger avec X.
-- [ ] 7. Vérifier les alliés bleus, le radar et les deux compteurs d’équipe.
-- [ ] 8. Vérifier Start, interruption de manette et reprise.
-- [ ] 9. Lire le classement puis tester la mort définitive en élimination, la mêlée et le stand.
+- [ ] 1. Copier le dossier complet 0.3.5 sur clé FAT32 et ouvrir Games/BlackMeridian/default.xex dans Aurora en 720p.
+- [ ] 2. Au menu, ↑ → pour Ligne de Cendre. Vérifier le changement du décor et la lisibilité à trois mètres.
+- [ ] 3. Faire ↓ ← A et marcher en Exploration. Contrôler les collisions dans le boyau central et les ruines.
+- [ ] 4. Start pour le plan, vérifier son orientation, puis B pour le menu.
+- [ ] 5. Choisir 3 Duos. Vérifier les trois scores, la protection de l’allié bleu et le classement.
+- [ ] 6. Tester LT, RT, recharge, vibrations, pas et changement des trois armes à la croix.
+- [ ] 7. Essayer Mini Royale, avancer vers la première caisse verte et vérifier le gain de 40 PV.
+- [ ] 8. Vérifier la fermeture de la zone, la perte de vie, la mort définitive et la remise à zéro avec A.
+- [ ] 9. Revenir au quai, contrôler le stand et le 3 contre 3 ainsi que la pause par déconnexion de la manette.
 - [ ] 10. Noter les FPS aux moments chargés, quitter avec Back et récupérer default.log si disponible.
 
 ## Scène témoin 0.3.1
@@ -77,3 +77,22 @@ La géométrie des mains reste anguleuse. Les ombres de contact et les reflets r
 Le test range simule quatre parcours au stick depuis le départ, dont un de 52 m vers le nord. Le test bots compte les passages dans les quatre extensions après dix secondes. Le test tour utilise six caméras fixes dans Exploration puis affiche le plan avec Start. Ces captures PC montrent les lieux, les parcours au stick sont testés séparément.
 
 Les cuves, le triage et les transformateurs donnent des points de repère aux trois axes. La première vue de la halle indiquait encore « Conteneurs ». Le seuil du secteur est avancé de deux mètres avant la toiture. Les volumes des cuves restent rectangulaires pour les collisions, les wagons sont immobiles et les ombres sont précalculées. La répétition des citernes et des structures est visible. Sur console, surveiller en priorité les vues diagonales d’un bout à l’autre de la carte et les chutes de cadence en combat.
+
+## 0.3.5 • Ligne de Cendre
+
+Le replay PC --front produit six vues en exploration (trois larges, trois détails), les sélections et l’ouverture de 3 Duos, Mini Royale avec une graine fixe, le plan, une caisse puis le ramassage. Les six caméras de visite sont placées pour l’inspection. Les séquences suivantes passent par les commandes du jeu. Le test bots ajoute 25 parties par combinaison des deux cartes et deux nouveaux modes, avec contrôle du ciblage et des déplacements. Les tests isolent aussi le tir allié, les dégâts hors zone, la pause, les caisses et le redémarrage.
+
+| Observation initiale | Modification |
+|---|---|
+| Terre surexposée | Réduction du contraste de la lumière directe |
+| Dessous des abris aussi lumineux que le ciel | Ombres précalculées au sol |
+| Sacs en suspension | Hauteur ajustée à chaque talus |
+| Sacs anguleux et clairs | Profils supplémentaires, tissu assombri et normales rectifiées |
+| Soleil ovale | Correction du rayon horizontal |
+| Anciens reflets bleus du port | Second panorama pour les lunettes |
+| Lampes sans attaches visibles | Cages, brides et câblage |
+| Raccords nets au pied des talus | Herbes sèches, graviers et assombrissement de contact |
+| Bâtiments lointains uniformes | Corniches, ouvertures latérales et fers saillants |
+| Caisse hors champ à l’approche du joueur | Regard incliné dans le replay de ramassage |
+
+Le rendu reste celui d’un prototype. Répétitions des renforts, sacs facettés, fumée distante fixe, collisions simplifiées et sol jouable à une seule hauteur. Les crédits et les limites de l’animation du témoin restent applicables. Vérifier la lisibilité des couleurs et le coût de la diagonale sud-est sur console.

@@ -23,11 +23,21 @@ struct Primitive { unsigned model, texture, count; };
 struct Cover {float x,z,w,d,height;};
 constexpr unsigned maxWalls=160;
 struct Bounds { Vec center,half; bool visible(const Matrix&) const; };
-struct Scene {
+constexpr unsigned maxCells=5600;
+struct Point {float x,z; uint16_t links[8];};
+struct Arena {
     Cover walls[maxWalls]{};
-    Bounds bounds[256]{};
-    unsigned wallCount{};
-    Primitive parts[256]{};
+    unsigned wallCount{},total{};
+    Point cells[maxCells]{};
+    Vec node(unsigned i) const {return {cells[i].x,0,cells[i].z};}
+    unsigned nearest(Vec p) const;
+    bool clear(Vec a,Vec b) const;
+    bool load(FILE* f);
+};
+struct Scene {
+    Arena maps[2];
+    Bounds bounds[512]{};
+    Primitive parts[512]{};
     unsigned batches{},triangles{},imageBytes{};
     mutable unsigned draws{},submitted{};
     bool load(const char* path="assets/field.bin");
@@ -51,7 +61,7 @@ struct Input {
     Pad pad{};
     float dx=0,dy=0;
 };
-enum class Mode {Free,Teams,Last,Range,Explore};
+enum class Mode {Free,Teams,Last,Range,Explore,Triad,Royale};
 enum class Screen {Title,Playing,Pause,Score};
 struct Target { Vec center; float width,phase; };
 struct Weapon {
@@ -67,17 +77,36 @@ struct Rival {
     unsigned cell=0,next=0,goal=0,cooldown=0,respawn=0,focus=0,heard=0,kills=0,muzzle=0,stagger=0,radar=0;
 };
 float trace(Vec from,Vec direction,const Cover& wall);
-bool loadTactics(FILE* file);
+bool loadWeapons(FILE* file);
 struct Game {
     Mode mode=Mode::Free;
+    bool front=false;
+    bool trenches() const { return front&&!review&&mode!=Mode::Range; }
+    const Arena& arena() const {return scene.maps[trenches()];}
     bool review=false,holster=false;
     unsigned row=0;
     bool explore() const { return mode==Mode::Explore; }
     bool match() const { return mode!=Mode::Range&&!explore(); }
     bool teams() const { return mode==Mode::Teams; }
-    bool last() const { return mode==Mode::Last; }
-    int botCount() const { return teams()?5:6; }
-    bool ally(int i) const { return teams() && (i<2 || i==6); }
+    bool triad() const {return mode==Mode::Triad;}
+    bool royale() const {return mode==Mode::Royale;}
+    bool last() const {return mode==Mode::Last||royale();}
+    Vec center{};
+    unsigned centerCell=0;
+    Vec supplies[5]{};
+    unsigned collected=0,protectionNotice=0;
+    void collect(Vec pos,int& health,bool player);
+    float radius() const {return 58.f-56.5f*limit((float(step)-600)/4800,0,1);}
+    bool exposed(Vec p) const {return (p-center).length()>radius();}
+    bool storm();
+    int botCount() const { return teams()||triad()?5:6; }
+    int side(int i) const {
+        if(triad())return i==6?0:(i+1)/2;
+        if(teams())return i<2||i==6?0:1;
+        return i;
+    }
+    bool ally(int i) const {return (triad()||teams())&&side(i)==0;}
+    unsigned sideScore(int team) const;
     unsigned teamScore(bool ours) const;
     unsigned survivors() const;
     bool finished() const;
@@ -88,7 +117,7 @@ struct Game {
     Rival bots[6]{};
     unsigned random();
     unsigned maxKills() const;
-    unsigned duration() const {return !match()?3600:teams()?7200:5400;}
+    unsigned duration() const {return !match()?3600:teams()||triad()?7200:royale()?6300:5400;}
     void startMatch();
     void ai();
     void shotAtRivals(Vec dir,float distance);

@@ -45,11 +45,11 @@ static void rules(){
     CHECK(g.screen==Screen::Title);
     press(g,A);
     g.bots[0].pos={0,0,8};
-    CHECK(scene.wallCount<maxWalls);
-    scene.walls[scene.wallCount++]={0,4,1,1,2};
+    CHECK(scene.maps[0].wallCount<maxWalls);
+    scene.maps[0].walls[scene.maps[0].wallCount++]={0,4,1,1,2};
     g.shoot();
     CHECK(g.hits==0);
-    scene.wallCount--;
+    scene.maps[0].wallCount--;
     g.kills=14;
     g.shoot();
     CHECK(g.hits==1&&g.kills==15&&g.heads==1&&g.bots[0].respawn);
@@ -94,8 +94,8 @@ static unsigned simulate(unsigned seed,bool stats){
                 if(b.pos.z>42)visits[2]++;
                 if(b.pos.z< -15)visits[3]++;
             }
-            if(g.step%10==0)for(unsigned w=0;w<scene.wallCount;w++){
-                auto& c=scene.walls[w];
+            if(g.step%10==0)for(unsigned w=0;w<scene.maps[0].wallCount;w++){
+                auto& c=scene.maps[0].walls[w];
                 CHECK(fabsf(b.pos.x-c.x)>=c.w*.5f+.25f||fabsf(b.pos.z-c.z)>=c.d*.5f+.25f);
             }
             h=hashPixel(h,unsigned((b.pos.z+31)*50)+b.kills*67+b.hp);
@@ -131,6 +131,7 @@ static void expandedRules(){
     press(menu,Start);press(menu,Down);press(menu,A);
     CHECK(menu.screen==Screen::Title&&menu.row==0);
     press(menu,Right);press(menu,Right);
+    CHECK(menu.triad());press(menu,Right);CHECK(menu.royale());press(menu,Right);
     CHECK(!menu.match());
     press(menu,Down);press(menu,Down);
     CHECK(menu.row==3);
@@ -185,6 +186,93 @@ static void expandedRules(){
     }
     puts("D-pad menu, loadout, pause, teams, friendly fire, last survivor and new routes checked");
 }
+static void frontRules(){
+    Game menu;
+    press(menu,Up);press(menu,Right);
+    CHECK(menu.row==4&&menu.trenches());
+    press(menu,Down);press(menu,Left);press(menu,A);
+    CHECK(menu.explore()&&menu.trenches());
+    Input in{};
+    in.pad.ly=32767;
+    for(int i=0;i<195;i++)menu.tick(in,dt);
+    CHECK(menu.feet.z>12);
+    in={};in.pad.lx=32767;
+    for(int i=0;i<90;i++)menu.tick(in,dt);
+    CHECK(menu.feet.x<1.8f);
+    press(menu,Start);press(menu,B);press(menu,Left);press(menu,A);
+    CHECK(!menu.trenches()&&menu.mode==Mode::Range);
+    press(menu,Start);press(menu,B);press(menu,Right);press(menu,Right);
+    CHECK(menu.trenches()&&menu.mode==Mode::Free);
+    for(bool front:{false,true}){
+        Game duo;
+        duo.front=front;duo.mode=Mode::Triad;
+        press(duo,A);
+        CHECK(duo.botCount()==5&&duo.ally(0)&&duo.side(1)==duo.side(2)
+            &&duo.side(3)==duo.side(4)&&duo.side(1)!=duo.side(3));
+        duo.bots[0].pos={0,0,1};
+        duo.bots[3].pos={0,0,3};
+        duo.shoot();
+        CHECK(duo.bots[0].hp==100&&duo.sideScore(0)==1);
+        duo.bots[1].kills=9;duo.bots[2].kills=11;
+        CHECK(duo.sideScore(1)==20&&duo.sideScore(2)==0&&duo.finished());
+        Game ring;
+        ring.front=front;ring.mode=Mode::Royale;
+        press(ring,A);
+        CHECK(ring.radius()==58&&!ring.exposed(ring.feet));
+        ring.collect(ring.supplies[0],ring.hp,true);
+        CHECK(ring.collected==1&&ring.hp==140&&ring.protectionNotice>0);
+        ring.hp=100;
+        ring.collect(ring.supplies[0],ring.hp,true);
+        CHECK(ring.hp==100);
+        ring.collect(ring.supplies[1],ring.bots[1].hp,false);
+        CHECK(ring.bots[1].hp==140&&ring.collected==3);
+        ring.step=5399;
+        ring.bots[4].pos=ring.feet;
+        ring.bots[4].hp=24;
+        ring.bots[0].pos=ring.center;
+        ring.tick({},dt);
+        CHECK(ring.radius()==1.5f&&ring.hp==75&&ring.bots[4].hp<1&&ring.bots[0].hp==100);
+        press(ring,Start);
+        unsigned frozen=ring.step;
+        for(int i=0;i<90;i++)ring.tick({},dt);
+        CHECK(ring.step==frozen&&ring.hp==75);
+        press(ring,Start);
+        for(int i=0;i<180;i++)ring.tick({},dt);
+        CHECK(ring.screen==Screen::Score&&ring.deaths<=1);
+        press(ring,A);
+        CHECK(ring.radius()==58&&ring.hp==100&&ring.trenches()==front);
+        for(auto mode:{Mode::Triad,Mode::Royale}){
+            unsigned longestRun=0,seed=0;
+            for(unsigned k=1;k<=25;k++){
+                Game g;
+                g.front=front;g.mode=mode;g.seed=k;
+                press(g,A);
+                bool down[6]{};
+                Vec last[6]{};
+                unsigned idle[6]{};
+                while(g.screen==Screen::Playing){
+                    g.tick({},dt);
+                    for(int i=0;i<g.botCount();++i){
+                        auto& b=g.bots[i];
+                        if(g.royale()&&down[i])CHECK(b.hp<=0);
+                        if(b.hp<=0){idle[i]=0;down[i]=true;continue;}
+                        if(b.enemy>=0)CHECK(g.side(i)!=g.side(b.enemy));
+                        if((b.pos-last[i]).length()>.3f){last[i]=b.pos;idle[i]=0;}
+                        CHECK(++idle[i]<=180);
+                        if(g.step%30==0)for(unsigned j=0;j<g.arena().wallCount;++j){
+                            const auto& c=g.arena().walls[j];
+                            CHECK(fabsf(b.pos.x-c.x)>=c.w*.5f+.25f||fabsf(b.pos.z-c.z)>=c.d*.5f+.25f);
+                        }
+                    }
+                }
+                CHECK(g.step==g.duration()||g.finished());
+                if(g.step>longestRun){longestRun=g.step;seed=k;}
+            }
+            printf("Arena %d mode %u: 25 matches, longest %u ticks (seed %u)\n",front,unsigned(mode),longestRun,seed);
+        }
+    }
+    puts("Trench access and cover, friendly fire, storm, pause and restart checked");
+}
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));
     auto win=SDL_CreateWindow("FFA",0,0,width,height,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
@@ -193,6 +281,7 @@ int main(){
     CHECK(context&&rendererOpen());
     rules();
     expandedRules();
+    frontRules();
     unsigned replayHash=0;
     for(unsigned i=0;i<100;i++){
         auto run=simulate(i,true);

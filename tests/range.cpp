@@ -77,11 +77,11 @@ static void controls(){
     CHECK(g.feet.z>5.31f&&g.feet.z<5.34f);
     Game blocked;
     begin(blocked);
-    CHECK(scene.wallCount>15&&scene.wallCount<maxWalls);
-    scene.walls[scene.wallCount++]={0,5,1,1,2};
+    CHECK(scene.maps[0].wallCount>15&&scene.maps[0].wallCount<maxWalls);
+    scene.maps[0].walls[scene.maps[0].wallCount++]={0,5,1,1,2};
     blocked.shoot();
     CHECK(blocked.shots==1&&blocked.hits==0);
-    scene.wallCount--;
+    scene.maps[0].wallCount--;
     puts("Range: head, fire, pause, reload, jump, crouch, ADS, obstacle and blocked ray checked");
 }
 static unsigned replay(unsigned seed){

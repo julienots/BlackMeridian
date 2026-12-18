@@ -6,14 +6,15 @@ import numpy as np
 from PIL import Image
 from geometry import parts
 from yard import yard,obstacles
-import armory, wave, navigation, operator_mesh, review
+import front, armory, wave, navigation, operator_mesh, review
 
 root=Path('assets/materials')
 target=Path(sys.argv[1])
 order={'big':'>','little':'<'}[sys.argv[2]]
 names=['white','concrete_layers_02','asphalt_02','metal_plate_02','blue_metal_plate',
-       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth','anodized','webbing']
+       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth','anodized','webbing','firebreak','timber']
 def material(name):
+    if name in ("firebreak","timber"):return front.texture(name)
     if name in ('anodized','webbing'):
         rng=np.random.default_rng(907)
         y,x=np.mgrid[:1024,:1024]
@@ -64,11 +65,12 @@ for ids in ((2,3,4),(20,3,4),(21,3,4),range(30,36)):
 armory.targets()
 armory.interface()
 review.bake()
+front.build()
 # Cluster static triangles into spatial batches. Keep articulated meshes intact.
 batches=[]
 for (model,mat),vertices in parts.items():
     groups={}
-    if model==1:
+    if model in (1,50,57):
         for i in range(0,len(vertices),3):
             tri=vertices[i:i+3]
             x=sum(v[0] for v in tri)/3
@@ -79,18 +81,20 @@ for (model,mat),vertices in parts.items():
         groups[0]=vertices
     for v in groups.values():
         batches.extend((model,mat,v[i:i+60000]) for i in range(0,len(v),60000))
-assert len(batches)<=256 and len(obstacles)<=160
+assert len(batches)<=512 and max(len(front.walls),len(obstacles))<=160
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:
-    f.write(struct.pack(order+'3I',0x424d3305,len(names),len(batches)))
+    f.write(struct.pack(order+'3I',0x424d3306,len(names),len(batches)))
     for name in names:write_texture(f,material(name))
     for model,mat,vertices in batches:
         assert len(vertices)%3==0
         f.write(struct.pack(order+'3I',model,mat,len(vertices)))
         f.write(np.asarray(vertices,dtype=order+'f4').tobytes())
-    f.write(struct.pack(order+'I',len(obstacles)))
-    for bounds in obstacles:f.write(struct.pack(order+'5f',*bounds))
-    navigation.bake(f,order,obstacles)
+    for cover in (obstacles,front.walls):
+        f.write(struct.pack(order+'I',len(cover)))
+        for bounds in cover:f.write(struct.pack(order+'5f',*bounds))
+        navigation.bake(f,order,cover)
+    navigation.loadout(f,order)
     for name in ('rifle','magazine','impact','left','right','smg','precision','selector'):
         with wave.open('assets/sound/'+name+'.wav') as source:
             assert (source.getframerate(),source.getnchannels(),source.getsampwidth())==(48000,1,2)

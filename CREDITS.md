@@ -46,3 +46,7 @@ Scène témoin • Occlusion et ombre issues de la géométrie originale. Préca
 ## 0.3.4 • Quai 07 XL
 
 Géométrie originale des cuves, rails, wagons, portiques, transformateurs et de la halle générée par scripts/art/yard.py. Réutilisation des matériaux et du panorama crédités ci-dessus. Plan de pause généré à partir des obstacles du niveau.
+
+## 0.3.5 • Ligne de Cendre
+
+Géométrie des tranchées, abris, bois calcinés, obstacles, fortifications, caisses et ruines créée pour BLACK MERIDIAN dans scripts/art/front.py. Ciel de fumée et grain du bois procéduraux originaux. Les autres surfaces reprennent les textures CC0 déjà créditées. Aucun nouvel enregistrement audio.

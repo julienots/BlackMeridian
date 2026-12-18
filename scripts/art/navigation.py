@@ -25,10 +25,12 @@ def bake(f,order,walls):
                 seen.add(j)
     n=len(cells)
     print('nav cells',n,'orphan cells',n-len(seen),'portals',sum(map(len,edges)))
-    assert n==len(seen) and 4000<n<=5600
+    assert n==len(seen) and 2200<n<=5600
     f.write(struct.pack(order+'I',n))
     for i,(x,z) in enumerate(cells):
         f.write(struct.pack(order+'ff8H',x,z,*edges[i],*([i]*(8-len(edges[i])))))
+
+def loadout(f,order):
     weapons=json.load(open('assets/weapons.json'))
     assert len(weapons)==3
     for w in weapons:

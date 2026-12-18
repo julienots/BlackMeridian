@@ -6,7 +6,7 @@
 #include <cstdio>
 
 namespace bm {
-static GLuint images[20],streams[256],program,overlay;
+static GLuint images[20],streams[512],program,overlay;
 static GLint factor;
 static GLuint shader(GLenum type,const char* source){
     GLuint s=glCreateShader(type);
@@ -68,7 +68,7 @@ void main(){
     if(!ok)return false;
     factor=glGetUniformLocation(program,"factor");
     glGenTextures(20,images);
-    glGenBuffers(256,streams);
+    glGenBuffers(512,streams);
     glGenTextures(1,&overlay);
     glBindTexture(GL_TEXTURE_2D,overlay);
     glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,height,0,GL_BGRA,GL_UNSIGNED_BYTE,nullptr);
@@ -121,7 +121,7 @@ void composite(void* pixels){
     glDisable(GL_TEXTURE_2D);
 }
 void rendererClose(){
-    glDeleteBuffers(256,streams);
+    glDeleteBuffers(512,streams);
     glDeleteTextures(20,images);
     glDeleteTextures(1,&overlay);
     glDeleteProgram(program);

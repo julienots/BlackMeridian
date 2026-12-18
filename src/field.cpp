@@ -32,8 +32,8 @@ Matrix Camera::view(float fov,bool sky) const {
 
 static bool loadData(FILE* f,Scene& s,void* scratch){
     unsigned header[3];
-    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3305 || !header[1] ||
-       header[1]>20 || !header[2] || header[2]>256) return false;
+    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3306 || !header[1] ||
+       header[1]>20 || !header[2] || header[2]>512) return false;
     for(unsigned i=0;i<header[1];i++){
         unsigned spec[3];
         if(fread(spec,sizeof spec,1,f)!=1) return false;
@@ -53,7 +53,7 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
         if(fread(&p,sizeof p,1,f)!=1||!p.count||p.count>65535||p.count%3||p.texture>=header[1])return false;
         if(fread(scratch,sizeof(Vertex),p.count,f)!=p.count||
            !uploadVertices(i,static_cast<Vertex*>(scratch),p.count)) return false;
-        if(p.model==1){
+        if(p.model==1||p.model==50||p.model==57){
             auto* vertices=static_cast<Vertex*>(scratch);
             Vec low=vertices[0].position,high=low;
             for(unsigned j=1;j<p.count;j++){
@@ -66,8 +66,11 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
         s.triangles+=p.count/3;
     }
     static_assert(sizeof(Cover)==20);
-    if(fread(&s.wallCount,4,1,f)!=1||s.wallCount>maxWalls||
-       fread(s.walls,20,s.wallCount,f)!=s.wallCount||!loadTactics(f)||!loadAudio(f))return false;
+    for(auto& arena:s.maps){
+        if(fread(&arena.wallCount,4,1,f)!=1||arena.wallCount>maxWalls||
+           fread(arena.walls,20,arena.wallCount,f)!=arena.wallCount||!arena.load(f))return false;
+    }
+    if(!loadWeapons(f)||!loadAudio(f))return false;
     return fgetc(f)==EOF && !ferror(f);
 }
 bool Scene::load(const char* path){
@@ -91,8 +94,16 @@ bool Bounds::visible(const Matrix& vp) const {
 }
 void Scene::show(unsigned model,const Matrix& matrix,Vec gain,float haze) const {
     for(unsigned i=0;i<batches;i++)
-        if(parts[i].model==model){
-            if(model==1&&!bounds[i].visible(matrix))continue;
+        if(parts[i].model==model||(model==50&&parts[i].model==57)){
+            if((model==1||model==50)&&!bounds[i].visible(matrix))continue;
+            if(parts[i].model==57){
+                // Depth of the nearest box corner in camera space.
+                const float* m=matrix.m;
+                Vec n{m[3],m[7],m[11]};
+                const auto& b=bounds[i];
+                float radius=fabsf(n.x)*b.half.x+fabsf(n.y)*b.half.y+fabsf(n.z)*b.half.z;
+                if(n.dot(b.center)+m[15]-radius>23)continue;
+            }
             ++draws;submitted+=parts[i].count/3;
             renderPart(i,matrix,gain,haze);
         }
