@@ -24,9 +24,9 @@ Animation rigide sans capture de mouvement, IK des pieds ni ragdoll. Des glissem
 ## Contrôle console réservé au propriétaire
 
 - [ ] 1. Lancer Games/BlackMeridian/default.xex sur la clé depuis Aurora et vérifier le chargement puis le menu en 720p.
-- [ ] 2. Parcourir les quatre lignes avec haut et bas puis changer la langue avec gauche et droite.
-- [ ] 3. Choisir le 3 contre 3, le Silex et la difficulté avec la croix. Appuyer sur A.
-- [ ] 4. Tester les deux sticks, le sprint et les collisions près des pompes en bord de carte.
+- [ ] 2. Depuis Mêlée, faire gauche et A. Visiter cuves, trains, halle et poste électrique sans chrono. Vérifier la position et le nord avec Start.
+- [ ] 3. Revenir par Start puis B. Choisir le 3 contre 3, le Silex et la difficulté avec la croix. Appuyer sur A.
+- [ ] 4. Tester les deux sticks, le sprint et les collisions près des wagons et des piliers.
 - [ ] 5. Viser et tirer, vérifier recul, vibration, pas et tirs latéraux.
 - [ ] 6. Changer d’arme avec gauche, droite et Y. Comparer les trois sons de tir puis recharger avec X.
 - [ ] 7. Vérifier les alliés bleus, le radar et les deux compteurs d’équipe.
@@ -71,3 +71,9 @@ Les replays PC --match et --review fournissent chacun six captures. --modes parc
 | Les bords de carte offraient peu de repères | Ajout de pompes, gaines, caniveaux et passages latéraux |
 
 La géométrie des mains reste anguleuse. Les ombres de contact et les reflets restent précalculés. Cette révision conserve le blocage de la validation artistique avant le jalon suivant.
+
+## 0.3.4 • Quai 07 XL
+
+Le test range simule quatre parcours au stick depuis le départ, dont un de 52 m vers le nord. Le test bots compte les passages dans les quatre extensions après dix secondes. Le test tour utilise six caméras fixes dans Exploration puis affiche le plan avec Start. Ces captures PC montrent les lieux, les parcours au stick sont testés séparément.
+
+Les cuves, le triage et les transformateurs donnent des points de repère aux trois axes. La première vue de la halle indiquait encore « Conteneurs ». Le seuil du secteur est avancé de deux mètres avant la toiture. Les volumes des cuves restent rectangulaires pour les collisions, les wagons sont immobiles et les ombres sont précalculées. La répétition des citernes et des structures est visible. Sur console, surveiller en priorité les vues diagonales d’un bout à l’autre de la carte et les chutes de cadence en combat.

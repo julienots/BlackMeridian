@@ -3,11 +3,33 @@
 namespace bm {
 Weapon weapons[3];
 namespace {
-struct Point {float x,z;};
-constexpr unsigned maxCells=1400;
+struct Point {float x,z; uint16_t links[8];};
+constexpr unsigned maxCells=5600;
 Point cells[maxCells];
 unsigned total;
-uint16_t routes[maxCells*maxCells];
+// Grow a reverse breadth-first tree only until this bot can reach its goal.
+// Retain the frontier across steps. A new destination discards that tree.
+struct Route {
+    unsigned destination=maxCells, first=0, end=0;
+    uint16_t next[maxCells],queue[maxCells];
+    unsigned toward(unsigned from,unsigned goal){
+        if(destination!=goal){
+            destination=goal;
+            for(unsigned k=0;k<total;k++)next[k]=maxCells;
+            first=0;end=1;
+            queue[0]=next[goal]=goal;
+        }
+        while(next[from]==maxCells && first<end){
+            unsigned cell=queue[first++];
+            for(auto n:cells[cell].links)if(next[n]==maxCells){
+                next[n]=cell;
+                queue[end++]=n;
+            }
+        }
+        return next[from]==maxCells?from:next[from];
+    }
+};
+Route routes[6];
 Vec node(unsigned i){return {cells[i].x,0,cells[i].z};}
 float squared(Vec d){return d.x*d.x+d.z*d.z;}
 unsigned nearest(Vec p){
@@ -32,10 +54,16 @@ float angle(float a){return atan2f(sinf(a),cosf(a));}
 constexpr Vec shoulder{0,1.48f,0};
 }
 bool loadTactics(FILE* f){
-    static_assert(sizeof(Weapon)==44&&sizeof(Point)==8);
-    if(fread(&total,4,1,f)!=1||total<180||total>maxCells||
-       fread(cells,8,total,f)!=total||fread(routes,2,total*total,f)!=total*total)return false;
-    for(unsigned i=0;i<total*total;i++)if(routes[i]>=total)return false;
+    static_assert(sizeof(Weapon)==44&&sizeof(Point)==24);
+    if(fread(&total,4,1,f)!=1||total<4000||total>maxCells||
+       fread(cells,sizeof(Point),total,f)!=total)return false;
+    for(unsigned i=0;i<total;i++){
+        if(!(fabsf(cells[i].x)<=31 && fabsf(cells[i].z-14)<=43))return false;
+        for(auto n:cells[i].links)if(n>=total)return false;
+    }
+    for(auto& path:routes)path.destination=maxCells;
+    // Refuse a damaged graph that would leave a bot on an isolated island.
+    for(unsigned i=1;i<total;i++)if(routes[0].toward(i,0)==i)return false;
     if(fread(weapons,sizeof weapons,1,f)!=1)return false;
     for(auto& w:weapons)if(w.name[15]||!w.capacity||w.capacity>50||w.reload<20||w.reload>300||
         !w.interval||w.interval>90||!w.power||w.power>150||!(w.zoom>0&&w.zoom<.8f))return false;
@@ -63,14 +91,14 @@ bool Game::finished() const {
     return maxKills()>=15;
 }
 void Game::startMatch(){
-    constexpr Vec spawns[]={{-3,0,10},{3,0,15},{-9,0,17},{8,0,19},{0,0,26},{9,0,4}};
-    constexpr Vec scattered[]={{-13,0,9},{12,0,8},{-11,0,22},{9,0,26},{-2,0,34},{14,0,32}};
-    constexpr Vec squads[]={{-5,0,-1},{6,0,0},{-9,0,28},{0,0,24},{10,0,22}};
+    constexpr Vec spawns[]={{-3,0,10},{3,0,15},{-21,0,17},{24,0,22},{0,0,38},{9,0,-13}};
+    constexpr Vec scattered[]={{-23,0,9},{22,0,8},{-16,0,32},{18,0,37},{-2,0,49},{14,0,-19}};
+    constexpr Vec squads[]={{-8,0,-3},{9,0,-4},{-16,0,33},{0,0,29},{16,0,31}};
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
         b.cell=b.next=nearest(teams()?squads[i]:last()?scattered[i]:spawns[i]);b.goal=random()%total;
         b.pos=node(b.cell);
-        b.yaw=atan2f(-b.pos.x,12-b.pos.z);
+        b.yaw=atan2f(-b.pos.x,14-b.pos.z);
         b.cooldown=60+random()%54;
     }
 }
@@ -108,7 +136,7 @@ void Game::ai(){
     if(rest)--rest;
     else if(hp>0&&hp<100&&step%2==0)++hp;
     auto spawn=[&](int owner){
-        float best=-1;
+        float best=-1e9f;
         unsigned cell=0;
         for(int attempt=0;attempt<48;attempt++){
             unsigned candidate=random()%total;
@@ -119,13 +147,22 @@ void Game::ai(){
                 Vec opponent=j==6?feet:bots[j].pos;
                 separation=fminf(separation,squared(opponent-p));
             }
-            if(separation>best){best=separation;cell=candidate;}
+            // Prefer a covered approach within running distance of action.
+            float value=separation<100?separation-500:-fabsf(sqrtf(separation)-17.f);
+            if(value<=best)continue;
+            for(int j=0;j<=6;j++){
+                if(owner==j||(j!=6&&j>=botCount())||(teams()&&ally(j)==ally(owner)))continue;
+                if(j==6?revive:bots[j].respawn)continue;
+                Vec enemy=j==6?eye.pos:bots[j].pos+shoulder;
+                if(squared(p-enemy)<26*26&&clear(p+shoulder,enemy))value-=18;
+            }
+            if(value>best){best=value;cell=candidate;}
         }
         return cell;
     };
     if(revive&&!--revive){
         feet=node(spawn(6)); velocity={};
-        eye.pos=feet+Vec{0,1.7f,0};eye.yaw=atan2f(-feet.x,12-feet.z);eye.pitch=0;
+        eye.pos=feet+Vec{0,1.7f,0};eye.yaw=atan2f(-feet.x,14-feet.z);eye.pitch=0;
         hp=100;damage=rest=0;ads=crouch=kick=spring=0;slide=flash=swap=reload=0;
         for(unsigned j=0;j<3;j++)stock[j]=weapons[j].capacity;
         ammo=stock[gun];
@@ -138,7 +175,7 @@ void Game::ai(){
                 unsigned tally=b.kills;
                 b=Rival{};b.kills=tally;
                 b.cell=b.next=spawn(i);b.goal=random()%total;b.pos=node(b.cell);
-                b.yaw=atan2f(-b.pos.x,12-b.pos.z);
+                b.yaw=atan2f(-b.pos.x,14-b.pos.z);
                 b.cooldown=32;
             }
             continue;
@@ -185,7 +222,7 @@ void Game::ai(){
                 }
             }
             if(b.cell==b.goal)b.goal=random()%total;
-            b.next=routes[b.cell*total+b.goal];
+            b.next=routes[i].toward(b.cell,b.goal);
         }
         Vec d=node(b.next)-b.pos;
         float len=sqrtf(squared(d));

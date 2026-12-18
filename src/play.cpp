@@ -40,7 +40,7 @@ void Game::shoot(){
     Vec dir=c.forward();
     float closest=300;
     for(unsigned i=0;i<scene.wallCount;i++)closest=fminf(closest,trace(c.pos,dir,scene.walls[i]));
-    if(review){spark=c.pos+dir*closest;return;}
+    if(review||explore()){spark=c.pos+dir*closest;return;}
     if(match()){shotAtRivals(dir,closest);return;}
     int winner=-1;
     bool head=false;
@@ -91,7 +91,7 @@ void Game::tick(Input in,float delta){
         if(!match()&&row==2)row=(edge&Up)?1:3;
         if(edge&(Left|Right)){
             bool back=edge&Left;
-            if(row==0)mode=Mode((unsigned(mode)+(back?3:1))%4);
+            if(row==0)mode=Mode((unsigned(mode)+(back?4:1))%5);
             if(row==1)gun=(gun+(back?2:1))%3;
             if(row==2)difficulty=(difficulty+(back?3:1))%4;
             if(row==3)english=!english;
@@ -123,7 +123,7 @@ void Game::tick(Input in,float delta){
     }
 }
 void Game::update(Pad p,unsigned edge){
-    if(++step>=duration()&&!review){screen=Screen::Score;return;}
+    if(++step>=duration()&&!review&&!explore()){screen=Screen::Score;return;}
     if(review){
         if(edge&RS)holster=!holster;
     }else if(match()){
@@ -163,8 +163,8 @@ void Game::update(Pad p,unsigned edge){
     Vec old=feet;
     feet=feet+velocity*dt;
     if(feet.y<=0){feet.y=0;velocity.y=0;}
-    feet.x=limit(feet.x,-15.36f,15.36f);
-    feet.z=limit(feet.z,-7.36f,35.28f);
+    feet.x=limit(feet.x,-31.4f,31.4f);
+    feet.z=limit(feet.z,-29.4f,57.4f);
     auto collide=[&](Cover w){
         float x=feet.x-w.x,z=feet.z-w.z;
         float a=w.w*.5f+.31f,b=w.d*.5f+.31f;
@@ -177,7 +177,7 @@ void Game::update(Pad p,unsigned edge){
         feet.x=limit(feet.x,-10,10);
         feet.z=limit(feet.z,-4,16);
         collide({0,4,.74f,.85f,2});
-    }else if(!match())for(int i=0;i<count;i++){
+    }else if(mode==Mode::Range)for(int i=0;i<count;i++){
         Vec t=target(i).center;
         collide({t.x,t.z,.62f,.32f,2});
     }
@@ -223,7 +223,7 @@ void Game::draw(Text text) const {
         scene.show(40,vp,light);
     }else if(match()){
         if(screen!=Screen::Title)showRivals(vp,light);
-    }else for(int i=0;i<count;i++){
+    }else if(mode==Mode::Range)for(int i=0;i<count;i++){
         Vec center=target(i).center;
         Matrix base=vp*move(center);
         scene.show(6,base,light);
@@ -249,6 +249,17 @@ void Game::draw(Text text) const {
         if(ads<.38f&&gun!=1)scene.show(gun==0?22:23,weapon,{1,1,1},0);
         scene.show(review?43:3,weapon*move({0,-reloadMotion*.234f,0}),light,0);
         scene.show(review?44:4,weapon*move({-.09f*reloadMotion,-.2f*reloadMotion,-.14f*reloadMotion-(gun==1?.047f:0)}),light,0);
+    }
+    if(explore()&&active&&!review){
+        const char* zone=feet.z< -8?(english?"SUBSTATION":"POSTE SUD"):
+            feet.x>16?(english?"FREIGHT":"FRET EST"):feet.x< -16?(english?"TANK FARM":"CUVES OUEST"):
+            feet.z>=35?(english?"NORTH HALL":"HALLE NORD"):(english?"CONTAINERS":"CONTENEURS");
+        text(69,51,2,0xff0a131a,zone);
+        text(67,49,2,0xffffbd53,zone);
+        text(68,96,1,0xff071018,english?"START   MAP":"START   PLAN");
+        text(67,95,1,0xfffafaf2,english?"START   MAP":"START   PLAN");
+        if(ads>.9f)text(635,350,1,0xffff4332,"●");
+        return;
     }
     if(review&&active){
         if(ads>.9f)text(635,350,1,0xffff4332,"●");
@@ -289,6 +300,25 @@ void Game::draw(Text text) const {
             rect(68,508,4,72,gold);
         }
         if(screen==Screen::Pause){
+            // North-up plan from the collision footprints, six pixels per metre.
+            rect(724,49,477,620,base);
+            rect(771,101,384,528,{.113f,.16f,.18f});
+            for(int i=-3;i<=3;i++)rect(963+i*60,101,1,528,{.16f,.21f,.226f});
+            for(int i=-4;i<=4;i++)rect(771,365+i*60,384,1,{.16f,.21f,.226f});
+            for(int track=0;track<2;track++){
+                rect(1078+48*track,101,2,528,{.39f,.32f,.22f});
+                rect(1088+48*track,101,2,528,{.39f,.32f,.22f});
+            }
+            for(unsigned i=0;i<scene.wallCount;i++){
+                auto c=scene.walls[i];
+                if(fabsf(c.x)>31.5f||fabsf(c.z-14)>43)continue;
+                rect(963+6*(c.x-c.w*.5f),449-6*(c.z+c.d*.5f),6*c.w,6*c.d,
+                     c.height>1.5f?Vec{.412f,.49f,.527f}:Vec{.285f,.345f,.38f});
+            }
+            float x=963+6*feet.x,y=449-6*feet.z;
+            rect(x-7,y-7,14,14,base);
+            rect(x-5,y-5,10,10,gold);
+            for(int d=8;d<18;d+=3)rect(x-1+d*sinf(eye.yaw),y-1-d*cosf(eye.yaw),3,3,gold);
             rect(68,394,420,65,row?base:gold);
             rect(68,468,420,65,row?gold:base);
         }
@@ -305,17 +335,17 @@ void Game::draw(Text text) const {
             rect(1090,48,114,164,{.14f,.17f,.18f});
             for(unsigned j=0;j<scene.wallCount;j++){
                 const auto& c=scene.walls[j];
-                if(fabsf(c.x)>15.5f||c.z< -7||c.z>35)continue;
-                rect(1147+3.52f*(c.x-c.w*.5f),179-3.52f*(c.z+c.d*.5f),
-                     c.w*3.52f,fmaxf(2,c.d*3.52f),{.36f,.405f,.407f});
+                if(fabsf(c.x)>31.5f||c.z< -29||c.z>57)continue;
+                rect(1147+1.75f*(c.x-c.w*.5f),154.5f-1.75f*(c.z+c.d*.5f),
+                     fmaxf(2,c.w*1.75f),fmaxf(2,c.d*1.75f),{.36f,.405f,.407f});
             }
             for(int i=0;i<botCount();i++){
                 auto& b=bots[i];
                 if(!b.respawn&&(ally(i)||(b.radar&&(b.pos-feet).length()<16)))
-                    rect(1144+3.52f*b.pos.x,176-3.52f*b.pos.z,6,6,
+                    rect(1144+1.75f*b.pos.x,151.5f-1.75f*b.pos.z,6,6,
                          ally(i)?Vec{.28f,.86f,1}:Vec{1,.287f,.112f});
             }
-            float px=1147+3.52f*feet.x,py=179-3.52f*feet.z;
+            float px=1147+1.75f*feet.x,py=154.5f-1.75f*feet.z;
             rect(px-3,py-3,7,7,paper);
             rect(px-1+7*sinf(eye.yaw),py-1-7*cosf(eye.yaw),3,3,gold);
             if(damage){
@@ -367,18 +397,21 @@ void Game::draw(Text text) const {
     };
     char line[80];
     if(title){
-        label(105,86,1,amber,english?"QUAY 07   /   SOLO    +    OFFLINE":"QUAI 07   /   SOLO    +    HORS LIGNE");
+        label(105,86,1,amber,english?"QUAY 07 XL   /   64 x 88 M   /   SOLO":"QUAI 07 XL   /   64 x 88 M   /   SOLO");
         label(101,111,4,white,"BLACK MERIDIAN");
         const char* labels[]={"MODE","ARME","NIVEAU","LANGUE","MODE","WEAPON","SKILL","LANGUAGE"};
-        const char* modes[]={"MÊLÉE","ÉQUIPES 3 VS 3","ÉLIMINATION","STAND DE TIR",
-                             "FREE FOR ALL","TEAMS 3 VS 3","LAST STANDING","FIRING RANGE"};
+        const char* modes[]={"MÊLÉE","ÉQUIPES 3 VS 3","ÉLIMINATION","STAND DE TIR","EXPLORATION",
+                             "FREE FOR ALL","TEAMS 3 VS 3","LAST STANDING","FIRING RANGE","EXPLORE"};
         const char* levels[]={"RECRUE","RÉGULIER","VÉTÉRAN","ÉLITE","ROOKIE","REGULAR","VETERAN","ELITE"};
         const char* rules[]={"6 BOTS   /   15 ÉLIMINATIONS   /   90 S","BLEUS CONTRE ROUGES   /   30 ÉLIMS   /   120 S",
                              "UNE VIE   /   DERNIER SURVIVANT   /   90 S","7 CIBLES   /   SCORE LIBRE   /   60 S",
+                             "SANS BOTS   /   TEMPS LIBRE   /   START POUR LE PLAN",
                              "6 BOTS   /   15 KILLS   /   90 S","BLUE VS RED   /   30 KILLS   /   120 S",
-                             "ONE LIFE   /   LAST ONE ALIVE   /   90 S","7 TARGETS   /   SCORE ATTACK   /   60 S"};
+                             "ONE LIFE   /   LAST ONE ALIVE   /   90 S","7 TARGETS   /   SCORE ATTACK   /   60 S",
+                             "NO BOTS   /   NO TIME LIMIT   /   START FOR MAP"};
+        int modeIndex=unsigned(mode)+(english?5:0);
         int offset=english?4:0;
-        const char* values[]={modes[offset+unsigned(mode)],w.name,match()?levels[offset+difficulty]:"-",
+        const char* values[]={modes[modeIndex],w.name,match()?levels[offset+difficulty]:"-",
                               english?"ENGLISH":"FRANÇAIS"};
         for(unsigned i=0;i<4;i++){
             int y=234+65*i;
@@ -393,7 +426,7 @@ void Game::draw(Text text) const {
                      w.capacity,3600/w.interval,w.power);
             text(780,553,1,amber,line);
         }
-        text(105,503,1,white,rules[offset+unsigned(mode)]);
+        text(105,503,1,white,rules[modeIndex]);
         text(105,566,2,amber,english?"A  PLAY":"A  JOUER");
         text(342,576,1,white,english?"UP/DOWN    < > CHANGE":"HAUT/BAS    < > MODIFIER");
         text(105,618,1,white,english?"RS   INSPECTION       BACK   QUIT":"RS   INSPECTION       BACK   QUITTER");
@@ -403,6 +436,11 @@ void Game::draw(Text text) const {
         label(84,150,2,amber,english?"07   /   INDUSTRIAL DOCK":"07   /   QUAI INDUSTRIEL");
         label(80,202,5,white,screen==Screen::Title?"BLACK MERIDIAN":screen==Screen::Pause?"PAUSE":english?"RESULTS":"RÉSULTATS");
         if(screen==Screen::Pause){
+            label(895,67,1,white,english?"N   NORTH HALL":"N   HALLE NORD");
+            label(731,334,1,white,english?"TANKS":"CUVES");
+            label(1156,334,1,white,english?"RAIL":"FRET");
+            label(879,638,1,white,english?"S   POWER STATION":"S   POSTE ÉLECTRIQUE");
+            label(86,241+45,1,amber,english?"64 x 88 M   /   GOLD MARKER = YOU":"64 x 88 M   /   REPÈRE DORÉ = VOUS");
             label(84,321,2,white,review?"20 M x 20 M":w.name);
             text(90,406,2,row?white:ink,english?"RESUME":"REPRENDRE");
             text(90,480,2,row?ink:white,english?"MAIN MENU":"MENU PRINCIPAL");

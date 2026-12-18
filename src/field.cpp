@@ -32,7 +32,7 @@ Matrix Camera::view(float fov,bool sky) const {
 
 static bool loadData(FILE* f,Scene& s,void* scratch){
     unsigned header[3];
-    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3304 || !header[1] ||
+    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3305 || !header[1] ||
        header[1]>20 || !header[2] || header[2]>256) return false;
     for(unsigned i=0;i<header[1];i++){
         unsigned spec[3];
@@ -53,10 +53,20 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
         if(fread(&p,sizeof p,1,f)!=1||!p.count||p.count>65535||p.count%3||p.texture>=header[1])return false;
         if(fread(scratch,sizeof(Vertex),p.count,f)!=p.count||
            !uploadVertices(i,static_cast<Vertex*>(scratch),p.count)) return false;
+        if(p.model==1){
+            auto* vertices=static_cast<Vertex*>(scratch);
+            Vec low=vertices[0].position,high=low;
+            for(unsigned j=1;j<p.count;j++){
+                Vec v=vertices[j].position;
+                low={fminf(low.x,v.x),fminf(low.y,v.y),fminf(low.z,v.z)};
+                high={fmaxf(high.x,v.x),fmaxf(high.y,v.y),fmaxf(high.z,v.z)};
+            }
+            s.bounds[i]={(low+high)*.5f,(high-low)*.5f};
+        }
         s.triangles+=p.count/3;
     }
     static_assert(sizeof(Cover)==20);
-    if(fread(&s.wallCount,4,1,f)!=1||s.wallCount>80||
+    if(fread(&s.wallCount,4,1,f)!=1||s.wallCount>maxWalls||
        fread(s.walls,20,s.wallCount,f)!=s.wallCount||!loadTactics(f)||!loadAudio(f))return false;
     return fgetc(f)==EOF && !ferror(f);
 }
@@ -69,9 +79,20 @@ bool Scene::load(const char* path){
     fclose(f);
     return ok;
 }
+bool Bounds::visible(const Matrix& vp) const {
+    // Conservatively reject a batch only when its whole box is beyond a side plane.
+    const float* m=vp.m;
+    for(int axis=0;axis<2;axis++)for(int s=-1;s<=1;s+=2){
+        Vec n{m[3]+s*m[axis],m[7]+s*m[axis+4],m[11]+s*m[axis+8]};
+        float r=fabsf(n.x)*half.x+fabsf(n.y)*half.y+fabsf(n.z)*half.z;
+        if(n.dot(center)+m[15]+s*m[12+axis]+r<-.01f)return false;
+    }
+    return true;
+}
 void Scene::show(unsigned model,const Matrix& matrix,Vec gain,float haze) const {
     for(unsigned i=0;i<batches;i++)
         if(parts[i].model==model){
+            if(model==1&&!bounds[i].visible(matrix))continue;
             ++draws;submitted+=parts[i].count/3;
             renderPart(i,matrix,gain,haze);
         }

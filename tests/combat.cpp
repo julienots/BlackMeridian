@@ -45,7 +45,7 @@ static void rules(){
     CHECK(g.screen==Screen::Title);
     press(g,A);
     g.bots[0].pos={0,0,8};
-    CHECK(scene.wallCount<80);
+    CHECK(scene.wallCount<maxWalls);
     scene.walls[scene.wallCount++]={0,4,1,1,2};
     g.shoot();
     CHECK(g.hits==0);
@@ -64,7 +64,7 @@ static void rules(){
     CHECK(g.hp==100&&!g.revive);
     puts("FFA: mode, difficulty, 3 weapons, pause, cover, headshot, victory, restart, respawn checked");
 }
-static unsigned longest,finished,frags,totalSteps;
+static unsigned longest,finished,frags,totalSteps,visits[4];
 static unsigned simulate(unsigned seed,bool stats){
     Game g;
     g.difficulty=seed%4;
@@ -88,11 +88,17 @@ static unsigned simulate(unsigned seed,bool stats){
             else{last[j]=b.pos;idle[j]=0;}
             CHECK(idle[j]<=180);
             if(idle[j]>longest)longest=idle[j];
+            if(stats&&g.step>600&&b.speed>0){
+                if(b.pos.x< -22)visits[0]++;
+                if(b.pos.x>22)visits[1]++;
+                if(b.pos.z>42)visits[2]++;
+                if(b.pos.z< -15)visits[3]++;
+            }
             if(g.step%10==0)for(unsigned w=0;w<scene.wallCount;w++){
                 auto& c=scene.walls[w];
                 CHECK(fabsf(b.pos.x-c.x)>=c.w*.5f+.25f||fabsf(b.pos.z-c.z)>=c.d*.5f+.25f);
             }
-            h=hashPixel(h,unsigned((b.pos.z+5)*50)+b.kills*67+b.hp);
+            h=hashPixel(h,unsigned((b.pos.z+31)*50)+b.kills*67+b.hp);
         }
     }
     CHECK(g.screen==Screen::Score&&(g.step==g.duration()||g.maxKills()>=15));
@@ -129,7 +135,12 @@ static void expandedRules(){
     press(menu,Down);press(menu,Down);
     CHECK(menu.row==3);
     press(menu,Up);press(menu,Up);press(menu,Right);
+    CHECK(menu.explore());
+    press(menu,Right);
     CHECK(menu.mode==Mode::Free);
+    press(menu,Left);press(menu,A);
+    for(int i=0;i<7500;i++)menu.tick({},dt);
+    CHECK(menu.explore()&&menu.screen==Screen::Playing&&menu.deaths==0);
     Game team;
     team.mode=Mode::Teams;
     press(team,A);
@@ -162,7 +173,7 @@ static void expandedRules(){
                     if(g.teams()&&b.enemy>=0)CHECK(g.ally(i)!=g.ally(b.enemy));
                     if(g.last()&&dead[i])CHECK(b.hp<=0);
                     if(!dead[i]&&b.hp<=0){dead[i]=true;deaths++;}
-                    if(fabsf(b.pos.x)>11||b.pos.z>29||b.pos.z< -5)outer++;
+                    if(fabsf(b.pos.x)>16||b.pos.z>36||b.pos.z< -8)outer++;
                 }
             }
             CHECK(g.screen==Screen::Score&&(g.finished()||g.step==g.duration()));
@@ -188,6 +199,8 @@ int main(){
         if(i<4)CHECK(run==simulate(i,false));
         replayHash=hashPixel(replayHash,run);
     }
+    for(unsigned n:visits)CHECK(n>0);
+    printf("XL bot ticks after 10 s: W=%u E=%u N=%u S=%u\n",visits[0],visits[1],visits[2],visits[3]);
     printf("FFA: 100 matches without drawing, 6 bots each, 4 duplicate seeds, hash=%08x\n",replayHash);
     printf("Bot kills=%u, limit reached=%u, timer=%u, ticks=%u, longest <0.3m=%u ticks (limit 180)\n",frags,finished,100-finished,totalSteps,longest);
     rendererClose();

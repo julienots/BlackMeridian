@@ -42,3 +42,7 @@ Scène témoin • Occlusion et ombre issues de la géométrie originale. Préca
 - Prises CC0 de kurt, [Gunshots](https://opengameart.org/content/gunshots). Silex 9 utilise 22 Pistol.wav de 0,137 à 0,536 s. Isobar 12 utilise Black Powder.wav de 0,133 à 0,783 s. Fracture 06 utilise report.wav préparé en J2. Les trois tirs combinent une prise principale, une seconde couche plus grave et des réflexions retardées. Les noms des sources ne désignent pas les armes fictives du jeu.
 - SpringySpringo, [Gun Reload Sounds](https://opengameart.org/content/gun-reload-sounds), CC0. Mécanique extraite de shotguncock_0.wav de 0,042 à 0,204 s. Sélecteur issu de magazine.wav de 1,014 à 1,144 s. Conversion PCM mono 48 kHz et fondus avant intégration.
 - Tissage, métal rayé, lunettes et équipements générés dans scripts/art. L’anodisation utilise la photo de métal et les reflets réemploient le panorama CC0 déjà crédités en J1.
+
+## 0.3.4 • Quai 07 XL
+
+Géométrie originale des cuves, rails, wagons, portiques, transformateurs et de la halle générée par scripts/art/yard.py. Réutilisation des matériaux et du panorama crédités ci-dessus. Plan de pause généré à partir des obstacles du niveau.

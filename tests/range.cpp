@@ -14,6 +14,33 @@ static void begin(Game& g){
     CHECK(g.screen==Screen::Playing);
     g.tick({},tick);
 }
+static void explore(){
+    auto walk=[](int x,int z){
+        Game scout;
+        Input input{};
+        input.pad.buttons=Left;
+        scout.tick(input,tick);
+        input.pad.buttons=A;
+        scout.tick(input,tick);
+        CHECK(scout.explore()&&scout.screen==Screen::Playing);
+        input={};
+        input.pad.lx=x<0?-32767:32767;
+        for(int i=0;i<abs(x);i++)scout.tick(input,tick);
+        input={};
+        input.pad.ly=z<0?-32767:32767;
+        for(int i=0;i<abs(z);i++)scout.tick(input,tick);
+        for(int i=0;i<10;i++)scout.tick({},tick);
+        printf("XL walk %d,%d ticks -> %.2f,%.2f m\n",x,z,scout.feet.x,scout.feet.z);
+        scout.step=scout.duration();
+        scout.tick({},tick);
+        CHECK(scout.screen==Screen::Playing);
+        return scout.feet;
+    };
+    CHECK(walk(-405,0).x< -26);
+    CHECK(walk(360,180).z>11);
+    CHECK(walk(0,-315).z< -20);
+    CHECK(walk(226,780).z>51);
+}
 static void controls(){
     Game g;
     begin(g);
@@ -50,7 +77,7 @@ static void controls(){
     CHECK(g.feet.z>5.31f&&g.feet.z<5.34f);
     Game blocked;
     begin(blocked);
-    CHECK(scene.wallCount>15&&scene.wallCount<80);
+    CHECK(scene.wallCount>15&&scene.wallCount<maxWalls);
     scene.walls[scene.wallCount++]={0,5,1,1,2};
     blocked.shoot();
     CHECK(blocked.shots==1&&blocked.hits==0);
@@ -74,8 +101,8 @@ static unsigned replay(unsigned seed){
         in.pad.lt=seed%10>5?255:0;
         game.tick(in,tick);
         CHECK(game.step<=3600&&game.ammo<=30&&game.hits<=game.shots);
-        CHECK(fabsf(game.feet.x)<=15.4f && game.feet.z>=-7.4f && game.feet.z<=35.4f);
-        hash=hashPixel(hash,unsigned(100*(game.feet.x+16))+game.shots*41+game.score*127+game.ammo);
+        CHECK(fabsf(game.feet.x)<=31.41f && game.feet.z>=-29.41f && game.feet.z<=57.41f);
+        hash=hashPixel(hash,unsigned(100*(game.feet.x+32))+game.shots*41+game.score*127+game.ammo);
     }
     CHECK(game.screen==Screen::Score&&game.step==3600&&game.shots>300);
     begin(game);
@@ -116,6 +143,7 @@ int main(){
     auto ctx=SDL_GL_CreateContext(window);
     CHECK(ctx&&rendererOpen());
     controls();
+    explore();
     sound();
     unsigned hash=0;
     for(int i=0;i<60;i++){

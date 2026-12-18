@@ -64,10 +64,25 @@ for ids in ((2,3,4),(20,3,4),(21,3,4),range(30,36)):
 armory.targets()
 armory.interface()
 review.bake()
-batches=[(model,mat,v[i:i+60000]) for (model,mat),v in parts.items() for i in range(0,len(v),60000)]
+# Cluster static triangles into spatial batches. Keep articulated meshes intact.
+batches=[]
+for (model,mat),vertices in parts.items():
+    groups={}
+    if model==1:
+        for i in range(0,len(vertices),3):
+            tri=vertices[i:i+3]
+            x=sum(v[0] for v in tri)/3
+            z=sum(v[2] for v in tri)/3
+            key=(int(max(0,min(3,(x+32)//16))),int(max(0,min(5,(z+30)//15))))
+            groups.setdefault(key,[]).extend(tri)
+    else:
+        groups[0]=vertices
+    for v in groups.values():
+        batches.extend((model,mat,v[i:i+60000]) for i in range(0,len(v),60000))
+assert len(batches)<=256 and len(obstacles)<=160
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:
-    f.write(struct.pack(order+'3I',0x424d3304,len(names),len(batches)))
+    f.write(struct.pack(order+'3I',0x424d3305,len(names),len(batches)))
     for name in names:write_texture(f,material(name))
     for model,mat,vertices in batches:
         assert len(vertices)%3==0

@@ -66,3 +66,10 @@ Le guide AGENTS.md synthétise les contraintes de compilation, de provenance et 
 - Étendre les cellules de navigation de x = −15 à 15 et z = −7 à 35. Augmenter la capacité statique des routes à 1 400 cellules (3,74 Mio de réserve). Les pompes utilisent un volume de collision commun au socle et aux réservoirs. Réduire les faces cachées des tôles et passer le sol à une maille de 40 cm pour tenir le budget de triangles.
 - Nouvel identifiant de données 0x424D3304 pour les trois prises de tir et le sélecteur. Conserver le mixage sans allocation, la stéréo, l’atténuation et le filtrage par obstacle. Un limiteur progressif au-dessus de 0,70 amortit les crêtes. La réverbération des tirs reste préparée hors ligne.
 - Conserver la police native xsdk et les shaders communs. Cuire l’occlusion sur les maillages du soldat et de l’arme en jeu. Les reflets restent approximatifs. Ils utilisent le panorama dans la lunette à la hanche et s’effacent quand on vise.
+
+## 0.3.4.0 • Quai 07 XL
+
+- Conserver les lignes de tir du centre et ouvrir quatre secteurs autour. L’enceinte mesure 64 × 88 m. Les limites du centre du joueur passent de 30,72 × 42,64 m à 62,8 × 86,8 m avant déduction des obstacles. La scène d’inspection reste limitée à 20 × 20 m en attendant la validation artistique.
+- Ajouter Exploration sans chrono ni adversaires, accessible avec gauche depuis Mêlée. Représenter les volumes de collision sur le plan au nord fixe. Garder le radar limité aux alliés et aux tirs proches.
+- Remplacer la matrice des chemins par huit voisins par case et une recherche en largeur depuis la destination de chaque bot. La réserve fixe pour les cases et six parcours est de 269 ko environ. Reprendre le calcul tant que la destination reste la même. Répartir les départs et favoriser une réapparition à couvert à environ 17 m du combat.
+- Passer au format 0x424D3305. Découper le décor en 4 × 6 secteurs, écarter les lots hors du champ de la caméra et espacer les sommets du sol de 67 cm. Les mesures sur vues fixes ne couvrent pas tous les angles de la carte. Vérifier la fluidité sur Xbox avant d’augmenter la densité du décor.

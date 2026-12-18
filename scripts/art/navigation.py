@@ -1,13 +1,12 @@
-"""One-metre navigation cells and first portals of shortest connected paths."""
+"""One-metre walkable cells. Each cell has up to eight reversible portals."""
 from collections import deque
-import numpy as np
 import struct
 import json
 
 def bake(f,order,walls):
     def clear(x,z):
         return all(abs(x-u)>w/2+.39 or abs(z-v)>d/2+.39 for u,v,w,d,h in walls)
-    cells=[(x,z) for x in range(-15,16) for z in range(-7,36) if clear(x,z)]
+    cells=[(x,z) for x in range(-31,32) for z in range(-29,58) if clear(x,z)]
     lookup={p:i for i,p in enumerate(cells)}
     edges=[[] for p in cells]
     for i,(x,z) in enumerate(cells):
@@ -15,25 +14,21 @@ def bake(f,order,walls):
             if (x+dx,z+dz) not in lookup: continue
             if (x+dx,z) in lookup and (x,z+dz) in lookup and clear(x+dx*.5,z+dz*.5):
                 edges[i].append(lookup[x+dx,z+dz])
+    seen={lookup[0,0]}
+    q=deque(seen)
+    while q:
+        i=q.popleft()
+        for j in edges[i]:
+            assert i in edges[j]
+            if j not in seen:
+                q.append(j)
+                seen.add(j)
     n=len(cells)
-    routes=np.full((n,n),-1,dtype=np.int32)
-    for dest in range(n):
-        q=deque([dest])
-        routes[dest,dest]=dest
-        while q:
-            a=q.popleft()
-            for b in edges[a]:
-                if routes[b,dest]<0:
-                    routes[b,dest]=a
-                    q.append(b)
-    island=routes[lookup[0,0]]>=0
-    remap=np.cumsum(island)-1
-    n=int(island.sum())
-    print('nav cells',n,'orphan cells omitted',len(cells)-n)
-    assert 700<n<=1400
+    print('nav cells',n,'orphan cells',n-len(seen),'portals',sum(map(len,edges)))
+    assert n==len(seen) and 4000<n<=5600
     f.write(struct.pack(order+'I',n))
-    f.write(np.asarray(cells,dtype=order+'f4')[island].tobytes())
-    f.write(remap[routes[island][:,island]].astype(order+'u2').tobytes())
+    for i,(x,z) in enumerate(cells):
+        f.write(struct.pack(order+'ff8H',x,z,*edges[i],*([i]*(8-len(edges[i])))))
     weapons=json.load(open('assets/weapons.json'))
     assert len(weapons)==3
     for w in weapons:

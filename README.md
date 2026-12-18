@@ -4,28 +4,35 @@ FPS solo au Quai 07 pour Xbox 360 RGH/JTAG sous Aurora. La validation sur consol
 
 ![Mêlée au Quai 07, capture PC du moteur](docs/qa/j3/match-04.png)
 
+## Quai 07 XL • 64 × 88 m
+
+Pour visiter la carte au calme, depuis Mêlée, appuyer une fois sur **←** sur la ligne Mode puis sur **A**. Au départ, la halle est en face, les cuves à gauche, les trains à droite et le poste électrique derrière. **Start** affiche le plan avec votre position et la direction du regard en jaune. Le nord reste en haut. Start reprend le jeu. Les trois modes de combat utilisent cette même extension.
+
+**Mise à jour USB** • Remplacer ensemble le dossier assets et default.xex. Les anciens fichiers field.bin sont incompatibles. Garder la sauvegarde de la version précédente hors du chemin scanné par Aurora.
+
 ## Choisir une partie
 
-Utiliser la croix directionnelle de la manette ou les flèches du clavier. **Haut / bas** sélectionne une ligne. **Gauche / droite** change la valeur. Appuyer sur **A** ou Entrée pour lancer la partie depuis la ligne de son choix. Les quatre lignes correspondent au mode, à l’arme de départ, à la difficulté et à la langue. La ligne de difficulté est ignorée au stand.
+Utiliser la croix directionnelle de la manette ou les flèches du clavier. **Haut / bas** sélectionne une ligne. **Gauche / droite** change la valeur. Appuyer sur **A** ou Entrée pour lancer la partie depuis la ligne de son choix. Les quatre lignes correspondent au mode, à l’arme de départ, à la difficulté et à la langue. La ligne de difficulté est ignorée au stand et en exploration.
 
 | Mode hors ligne | Règles |
 |---|---|
 | Mêlée | Affronter six bots. Premier à 15 éliminations ou meilleur total après 90 secondes. |
 | Équipes 3 vs 3 | Joueur et deux alliés bleus contre trois bots rouges. Tir allié désactivé. Première équipe à 30 éliminations ou meilleur total après 120 secondes. |
 | Élimination | Sept participants, une vie par personne. La partie se termine pour vous dès la mort ou quand vous restez seul en vie. Égalité entre survivants au bout de 90 secondes. |
+| Exploration | Promenade sans adversaire ni chronomètre. |
 | Stand de tir | Sept cibles, 60 secondes pour améliorer son score. |
 
 Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèches et confirmer avec A. Au classement, A rejoue et B revient aux réglages. Le bouton Back quitte le titre.
 
 ## Reprendre le développement
 
-Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.3.3.0.
+Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.3.4.0.
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 
 ## Installer le ZIP
 
-1. Télécharger [BlackMeridian-J3-Temoin.zip](https://github.com/julienots/BlackMeridian/releases/download/v0.3.3/BlackMeridian-J3-Temoin.zip) dans les fichiers de la version 0.3.3. Les archives « Source code » contiennent les sources. Extraire le ZIP du jeu sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.
+1. Télécharger [BlackMeridian-J3-Temoin.zip](https://github.com/julienots/BlackMeridian/releases/download/v0.3.4/BlackMeridian-J3-Temoin.zip) dans les fichiers de la version 0.3.4. Les archives « Source code » contiennent les sources. Extraire le ZIP du jeu sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.
 2. Copier tout le dossier sur un support lisible par Aurora, par exemple `Usb0:\Games\BlackMeridian\` ou `Hdd1:\Games\BlackMeridian\`. En FTP sur le réseau local, quitter le titre avant de transférer en binaire dans `/Hdd1/Games/BlackMeridian/`. Ne pas écraser un dossier existant sans sauvegarde.
 3. Dans les réglages de contenu d'Aurora, ajouter le chemin `Hdd1:\Games\` ou `Usb0:\Games\` en utilisant le nom réel du volume. Choisir une profondeur d'au moins 2, puis rescanner. On peut aussi lancer directement `default.xex` depuis le gestionnaire de fichiers d'Aurora.
 4. Régler la Xbox sur **720p** si disponible et utiliser la manette du port 1. Le titre fonctionne hors ligne. Attendre « Chargement du Quai 07… » puis le menu. A lance la mêlée.
@@ -46,7 +53,7 @@ Depuis le titre, cliquer sur le stick droit (RS) ou taper V sur PC. Marcher libr
 
 Au premier démarrage, A lance la mêlée générale. Vous affrontez six bots qui se combattent également entre eux. La partie dure 90 secondes au maximum. Le premier à 15 éliminations gagne. À la limite de temps, le meilleur total gagne, les ex æquo en tête partagent la première place. Les points supplémentaires pour les impacts ne changent pas le classement. Les adversaires proches apparaissent brièvement sur le radar lorsqu'ils tirent. Le marqueur rouge indique la direction du tir reçu. La vie remonte après un répit. La réapparition est automatique.
 
-X au menu reste un raccourci vers le stand ou la mêlée. Au stand, les silhouettes rapportent 100 points au corps et 200 à la tête. Le meilleur score du stand est conservé pendant la session. Trois armes sont disponibles dans les quatre modes. Les chargeurs de réserve sont illimités. Le jeu ne contient pas encore la campagne, les autres cartes ni le réseau.
+X au menu reste un raccourci vers le stand ou la mêlée. Au stand, les silhouettes rapportent 100 points au corps et 200 à la tête. Le meilleur score du stand est conservé pendant la session. Trois armes sont disponibles dans les cinq modes. Les chargeurs de réserve sont illimités. Le jeu ne contient pas encore la campagne, les autres cartes ni le réseau.
 
 | Arme | Catégorie | Cartouches | Cadence théorique |
 |---|---|---:|---:|
@@ -73,7 +80,7 @@ Voir les dix contrôles matériels dans QA-J3.md. Seul le propriétaire peut val
 
 ## Version PC Linux x86-64
 
-Extraire BlackMeridian-J3-Temoin-PC-Linux.zip. Sur un bureau Linux avec SDL2, OpenGL et un pilote graphique, entrer dans BlackMeridian puis lancer `sh jouer.sh`. Si le support ne permet pas l'exécution, recopier le dossier sur le disque Linux et utiliser `chmod +x meridian`. Le jeu utilise une fenêtre de 1280 × 720. Pour reproduire les captures sur Mesa dans un dossier accessible en écriture, lancer `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 sh jouer.sh --match`. Cette option écrit six fichiers match-*.bmp et trois fichiers battle-menu-*.bmp. Utiliser --replay pour le stand, --review pour la scène témoin ou --modes pour les nouveaux menus et modes.
+Extraire BlackMeridian-J3-Temoin-PC-Linux.zip. Sur un bureau Linux avec SDL2, OpenGL et un pilote graphique, entrer dans BlackMeridian puis lancer `sh jouer.sh`. Si le support ne permet pas l'exécution, recopier le dossier sur le disque Linux et utiliser `chmod +x meridian`. Le jeu utilise une fenêtre de 1280 × 720. Pour reproduire les captures sur Mesa dans un dossier accessible en écriture, lancer `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 sh jouer.sh --match`. Cette option écrit six fichiers match-*.bmp et trois fichiers battle-menu-*.bmp. Utiliser --replay pour le stand, --review pour la scène témoin, --modes pour les menus ou --tour pour six points de vue du quai et le plan.
 
 ## Recompiler depuis les sources
 

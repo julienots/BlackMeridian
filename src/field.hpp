@@ -21,8 +21,11 @@ Matrix lens(float fov);
 struct Vertex { Vec position, color; float u,v; };
 struct Primitive { unsigned model, texture, count; };
 struct Cover {float x,z,w,d,height;};
+constexpr unsigned maxWalls=160;
+struct Bounds { Vec center,half; bool visible(const Matrix&) const; };
 struct Scene {
-    Cover walls[80]{};
+    Cover walls[maxWalls]{};
+    Bounds bounds[256]{};
     unsigned wallCount{};
     Primitive parts[256]{};
     unsigned batches{},triangles{},imageBytes{};
@@ -48,7 +51,7 @@ struct Input {
     Pad pad{};
     float dx=0,dy=0;
 };
-enum class Mode {Free,Teams,Last,Range};
+enum class Mode {Free,Teams,Last,Range,Explore};
 enum class Screen {Title,Playing,Pause,Score};
 struct Target { Vec center; float width,phase; };
 struct Weapon {
@@ -69,7 +72,8 @@ struct Game {
     Mode mode=Mode::Free;
     bool review=false,holster=false;
     unsigned row=0;
-    bool match() const { return mode!=Mode::Range; }
+    bool explore() const { return mode==Mode::Explore; }
+    bool match() const { return mode!=Mode::Range&&!explore(); }
     bool teams() const { return mode==Mode::Teams; }
     bool last() const { return mode==Mode::Last; }
     int botCount() const { return teams()?5:6; }
