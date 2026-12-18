@@ -39,13 +39,13 @@ def package(sdk):
     files = {'default.xex': xex, 'assets/theme.bin': theme, 'assets/field.bin': (build/'assets/field.bin').read_bytes(), 'versions.env': lock,
              'licenses/xsdk.txt': (sdk / 'LICENSE').read_bytes(),
              'licenses/THIRD_PARTY_NOTICES.md': (sdk / 'THIRD_PARTY_NOTICES.md').read_bytes()}
-    for name in ['README.md', 'QA-J2.md', 'CREDITS.md', 'licenses/COPYING3', 'licenses/COPYING.RUNTIME',
+    for name in ['README.md', 'QA-J3.md', 'CREDITS.md', 'licenses/COPYING3', 'licenses/COPYING.RUNTIME',
                  'licenses/COPYING.NEWLIB']:
         files[name] = (ROOT / name).read_bytes()
     commit = subprocess.check_output(['git', '-C', ROOT, 'rev-parse', 'HEAD'], text=True).strip()
     manifest = {'source': commit, 'xsdk': rev, 'sha256': {k: sha(v) for k, v in files.items()}}
     files['manifest.json'] = (json.dumps(manifest, indent=2, sort_keys=True) + '\n').encode()
-    archive = ROOT / 'dist/BlackMeridian-J2.zip'
+    archive = ROOT / 'dist/BlackMeridian-J3.zip'
     archive.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(archive, 'w') as stream:
         for name, data in sorted(files.items()):

@@ -6,14 +6,22 @@ import numpy as np
 from PIL import Image
 from geometry import parts
 from yard import yard,obstacles
-import armory, wave
+import armory, wave, navigation, operator_mesh
 
 root=Path('assets/materials')
 target=Path(sys.argv[1])
 order={'big':'>','little':'<'}[sys.argv[2]]
 names=['white','concrete_layers_02','asphalt_02','metal_plate_02','blue_metal_plate',
-       'painted_metal_shutter','gravel_ground_01','industrial_sunset']
+       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth']
 def material(name):
+    if name=='fieldcloth':
+        rng=np.random.default_rng(411)
+        layer=np.zeros((512,512))
+        for n in (10,24,46,74):
+            layer+=np.array(Image.fromarray(rng.normal(size=(n,n)).astype('float32')).resize((512,512),Image.Resampling.BICUBIC))
+        values=np.select([layer< -1.6,layer<0,layer<1.6],[69,116,158],210)
+        weave=values+rng.normal(0,15,values.shape)+np.tile([8,-8],256)
+        return Image.fromarray(np.clip(weave,0,255).astype('uint8')).convert('RGB')
     if name=='white':return Image.new('RGB',(16,16),'white')
     if name=='industrial_sunset':
         return Image.open(root/(name+'-tonemapped.jpg')).convert('RGB').resize((2048,1024),Image.Resampling.LANCZOS)
@@ -35,13 +43,16 @@ def write_texture(f,tex):
         tex=tex.resize((w,h),Image.Resampling.BOX)
 
 yard()
-armory.carbine()
+for kind in range(3):armory.carbine(kind)
+operator_mesh.generate()
+for ids in ((2,3,4),(20,3,4),(21,3,4),range(30,36)):
+    print('model',ids[0],sum(len(v)//3 for (m,t),v in parts.items() if m in ids),'triangles')
 armory.targets()
 armory.interface()
 batches=[(model,mat,v[i:i+60000]) for (model,mat),v in parts.items() for i in range(0,len(v),60000)]
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:
-    f.write(struct.pack(order+'3I',0x424d3302,len(names),len(batches)))
+    f.write(struct.pack(order+'3I',0x424d3303,len(names),len(batches)))
     for name in names:write_texture(f,material(name))
     for model,mat,vertices in batches:
         assert len(vertices)%3==0
@@ -49,6 +60,7 @@ with target.open('wb') as f:
         f.write(np.asarray(vertices,dtype=order+'f4').tobytes())
     f.write(struct.pack(order+'I',len(obstacles)))
     for bounds in obstacles:f.write(struct.pack(order+'5f',*bounds))
+    navigation.bake(f,order,obstacles)
     for name in ('report','magazine','impact','left','right'):
         with wave.open('assets/sound/'+name+'.wav') as source:
             assert (source.getframerate(),source.getnchannels(),source.getsampwidth())==(48000,1,2)

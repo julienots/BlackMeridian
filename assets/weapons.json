@@ -1,0 +1,5 @@
+[
+  {"name":"FRACTURE 06","capacity":30,"interval":6,"reload":96,"power":35,"kick":0.94,"spread":0.002,"zoom":0.392},
+  {"name":"SILEX 9","capacity":40,"interval":4,"reload":76,"power":24,"kick":0.7,"spread":0.004,"zoom":0.24},
+  {"name":"ISOBAR 12","capacity":12,"interval":19,"reload":118,"power":74,"kick":1.59,"spread":0.001,"zoom":0.62}
+]

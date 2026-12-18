@@ -32,7 +32,7 @@ Matrix Camera::view(float fov,bool sky) const {
 
 static bool loadData(FILE* f,Scene& s,void* scratch){
     unsigned header[3];
-    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3302 || !header[1] ||
+    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3303 || !header[1] ||
        header[1]>20 || !header[2] || header[2]>256) return false;
     for(unsigned i=0;i<header[1];i++){
         unsigned spec[3];
@@ -41,6 +41,7 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
         if(!w||!h||w>2048||h>1024||!levels||levels>10||!createImage(i,w,h,levels)) return false;
         for(unsigned j=0;j<levels;j++){
             if(fread(scratch,4,w*h,f)!=w*h) return false;
+            s.imageBytes+=w*h*4;
             upload(i,j,w,h,static_cast<uint32_t*>(scratch));
             w=w>1?w/2:1;
             h=h>1?h/2:1;
@@ -56,7 +57,7 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
     }
     static_assert(sizeof(Cover)==20);
     if(fread(&s.wallCount,4,1,f)!=1||s.wallCount>80||
-       fread(s.walls,20,s.wallCount,f)!=s.wallCount||!loadAudio(f))return false;
+       fread(s.walls,20,s.wallCount,f)!=s.wallCount||!loadTactics(f)||!loadAudio(f))return false;
     return fgetc(f)==EOF && !ferror(f);
 }
 bool Scene::load(){
@@ -70,6 +71,9 @@ bool Scene::load(){
 }
 void Scene::show(unsigned model,const Matrix& matrix,Vec gain,float haze) const {
     for(unsigned i=0;i<batches;i++)
-        if(parts[i].model==model)renderPart(i,matrix,gain,haze);
+        if(parts[i].model==model){
+            ++draws;submitted+=parts[i].count/3;
+            renderPart(i,matrix,gain,haze);
+        }
 }
 }

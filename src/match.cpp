@@ -1,0 +1,248 @@
+#include "field.hpp"
+#include "sound.hpp"
+namespace bm {
+Weapon weapons[3];
+namespace {
+struct Point {float x,z;};
+constexpr unsigned maxCells=700;
+Point cells[maxCells];
+unsigned total;
+uint16_t routes[maxCells*maxCells];
+Vec node(unsigned i){return {cells[i].x,0,cells[i].z};}
+float squared(Vec d){return d.x*d.x+d.z*d.z;}
+unsigned nearest(Vec p){
+    unsigned best=0;
+    float dist=10000;
+    for(unsigned i=0;i<total;i++){
+        float d=squared(node(i)-p);
+        if(d<dist){best=i;dist=d;}
+    }
+    return best;
+}
+float wallDistance(Vec a,Vec dir,float distance){
+    for(unsigned i=0;i<scene.wallCount;i++){
+        const auto& w=scene.walls[i];
+        if(a.y>w.height&&a.y+dir.y*distance>w.height)continue;
+        distance=fminf(distance,trace(a,dir,w));
+    }
+    return distance;
+}
+bool clear(Vec a,Vec b){return wallDistance(a,b-a,1)>=1;}
+float angle(float a){return atan2f(sinf(a),cosf(a));}
+constexpr Vec shoulder{0,1.48f,0};
+}
+bool loadTactics(FILE* f){
+    static_assert(sizeof(Weapon)==44&&sizeof(Point)==8);
+    if(fread(&total,4,1,f)!=1||total<180||total>maxCells||
+       fread(cells,8,total,f)!=total||fread(routes,2,total*total,f)!=total*total)return false;
+    for(unsigned i=0;i<total*total;i++)if(routes[i]>=total)return false;
+    if(fread(weapons,sizeof weapons,1,f)!=1)return false;
+    for(auto& w:weapons)if(w.name[15]||!w.capacity||w.capacity>50||w.reload<20||w.reload>300||
+        !w.interval||w.interval>90||!w.power||w.power>150||!(w.zoom>0&&w.zoom<.8f))return false;
+    return true;
+}
+unsigned Game::random(){seed=1664525u*seed+1013904223u;return seed>>8;}
+unsigned Game::maxKills() const {
+    unsigned high=kills;
+    for(auto& b:bots)if(b.kills>high)high=b.kills;
+    return high;
+}
+void Game::startMatch(){
+    constexpr Vec spawns[]={{-3,0,10},{3,0,15},{-9,0,17},{8,0,19},{0,0,26},{9,0,4}};
+    for(int i=0;i<6;i++){
+        auto& b=bots[i];
+        b.cell=b.next=nearest(spawns[i]);b.goal=random()%total;
+        b.pos=node(b.cell);
+        b.yaw=atan2f(-b.pos.x,12-b.pos.z);
+        b.cooldown=60+random()%54;
+    }
+}
+void Game::shotAtRivals(Vec dir,float distance){
+    int target=-1;
+    bool head=false;
+    for(int i=0;i<6;i++){
+        auto& b=bots[i];
+        if(b.respawn)continue;
+        for(int j=0;j<3;j++){
+            Vec delta=b.pos+Vec{0,j==0?1.66f:j==1?1.22f:.55f,0}-eye.pos;
+            float along=delta.dot(dir);
+            if(along<=0||along>=distance)continue;
+            Vec offset=delta-dir*along;
+            float radius=j==0?.158f:j==1?.278f:.205f;
+            if(squared(offset)>radius*radius||fabsf(offset.y)>(j==0?.17f:j==1?.295f:.40f))continue;
+            distance=along;head=j==0;target=i;
+            break;
+        }
+    }
+    spark=eye.pos+dir*distance;
+    if(target<0)return;
+    auto& b=bots[target];
+    ++hits;heads+=head;marker=12;trigger(Impact);
+    b.stagger=6;
+    float loss=limit((distance-12)*.018f,0,.33f);
+    b.hp-=int(weapons[gun].power*(head?3.f:1.f)*(1-loss));
+    b.heard=132;b.memory=feet;
+    if(b.hp<=0){b.respawn=114;++kills;score+=head?150:100;frag=64;}
+    else score+=10;
+}
+void Game::ai(){
+    if(damage)--damage;
+    if(frag)--frag;
+    if(rest)--rest;
+    else if(hp>0&&hp<100&&step%2==0)++hp;
+    auto spawn=[&](int owner){
+        float best=-1;
+        unsigned cell=0;
+        for(int attempt=0;attempt<48;attempt++){
+            unsigned candidate=random()%total;
+            Vec p=node(candidate);
+            float separation=10000;
+            for(int j=0;j<=6;j++){
+                if(owner==j||(j==6?revive:bots[j].respawn))continue;
+                Vec opponent=j==6?feet:bots[j].pos;
+                separation=fminf(separation,squared(opponent-p));
+            }
+            if(separation>best){best=separation;cell=candidate;}
+        }
+        return cell;
+    };
+    if(revive&&!--revive){
+        feet=node(spawn(6)); velocity={};
+        eye.pos=feet+Vec{0,1.7f,0};eye.yaw=atan2f(-feet.x,12-feet.z);eye.pitch=0;
+        hp=100;damage=rest=0;ads=crouch=kick=spring=0;slide=flash=swap=reload=0;
+        for(unsigned j=0;j<3;j++)stock[j]=weapons[j].capacity;
+        ammo=stock[gun];
+    }
+    for(int i=0;i<6;i++){
+        auto& b=bots[i];
+        if(b.respawn){
+            if(!--b.respawn){
+                unsigned tally=b.kills;
+                b=Rival{};b.kills=tally;
+                b.cell=b.next=spawn(i);b.goal=random()%total;b.pos=node(b.cell);
+                b.yaw=atan2f(-b.pos.x,12-b.pos.z);
+                b.cooldown=32;
+            }
+            continue;
+        }
+        if(b.cooldown)--b.cooldown;
+        if(b.heard)--b.heard;
+        if(b.stagger)--b.stagger;
+        if(b.muzzle)--b.muzzle;
+        if(b.radar)--b.radar;
+        auto alive=[&](int j){return j==6?!revive:!bots[j].respawn;};
+        auto centre=[&](int j){return j==6?eye.pos-Vec{0,.17f,0}:bots[j].pos+shoulder;};
+        Vec origin=b.pos+shoulder;
+        if(b.enemy>=0&&!alive(b.enemy)){b.enemy=-1;b.focus=0;}
+        if((step+i)%6==0){
+            float best=26*26;
+            int chosen=-1;
+            for(int j=0;j<=6;j++){
+                if(i==j||!alive(j))continue;
+                Vec pos=centre(j),r=pos-origin;
+                float d=squared(r);
+                if((j==6?flash>0:bots[j].muzzle>0)&&d<15*15){
+                    b.memory=pos;b.heard=100;
+                }
+                if(d>best||d<.01f)continue;
+                float facing=r.x*sinf(b.yaw)+r.z*cosf(b.yaw);
+                if(facing<.37f*sqrtf(d)||!clear(origin,pos))continue;
+                chosen=j;best=d;
+            }
+            if(chosen!=b.enemy)b.focus=0;
+            b.enemy=chosen;
+            if(chosen>=0){b.memory=centre(chosen);b.heard=84;}
+        }
+        if(b.cell==b.next){
+            if(b.heard&&b.enemy<0)b.goal=nearest(b.memory);
+            if(b.hp<45&&b.focus>20&&b.enemy>=0){
+                float best=1e6f;
+                for(int sample=0;sample<32;sample++){
+                    unsigned cell=random()%total;
+                    Vec spot=node(cell);
+                    float cost=squared(spot-b.pos);
+                    if(cost<best&&!clear(b.memory,spot+shoulder)){
+                        b.goal=cell;best=cost;
+                    }
+                }
+            }
+            if(b.cell==b.goal)b.goal=random()%total;
+            b.next=routes[b.cell*total+b.goal];
+        }
+        Vec d=node(b.next)-b.pos;
+        float len=sqrtf(squared(d));
+        bool tracking=b.enemy>=0;
+        Vec aim=b.heard?b.memory-b.pos:d;
+        float error=angle(atan2f(aim.x,aim.z)-b.yaw);
+        b.yaw=angle(b.yaw+limit(error,-.078f,.078f));
+        float advance=tracking?1.48f:3.34f;
+        if(len<=advance/60){b.cell=b.next;b.pos=node(b.next);}
+        else b.pos=b.pos+d*(advance/(60*len));
+        float footYaw=angle(atan2f(d.x,d.z)-b.yaw);
+        bool reverse=fabsf(footYaw)>1.57f;
+        if(reverse)footYaw=angle(footYaw+3.14159265f);
+        b.legs+=limit(limit(footYaw,-1.05f,1.05f)-b.legs,-.11f,.11f);
+        b.speed=advance;
+        b.phase+=advance*(reverse?-.066f:.066f);
+        if(!tracking)continue;
+        ++b.focus;
+        if(b.cooldown||b.focus<36-difficulty*8||fabsf(error)>.15f)continue;
+        Vec point=centre(b.enemy);
+        if(!clear(origin,point))continue;
+        b.cooldown=11+random()%7;b.muzzle=6;b.radar=35;
+        float distance=(point-origin).length();
+        Vec offset=b.pos-eye.pos;
+        float pan=(offset.x*cosf(eye.yaw)-offset.z*sinf(eye.yaw))/fmaxf(1,offset.length());
+        remoteShot(offset.length(),pan,clear(origin,eye.pos));
+        float accuracy=limit(.53f+.105f*difficulty-distance*.018f,.12f,.88f);
+        if(float(random()%1000) >= accuracy*1000)continue;
+        int& health=b.enemy==6?hp:bots[b.enemy].hp;
+        health-=22;
+        if(b.enemy==6){damage=20;rest=152;bearing=atan2f(offset.x,offset.z);}
+        else bots[b.enemy].stagger=5;
+        if(health<=0){
+            ++b.kills;
+            if(b.enemy==6){++deaths;revive=94;flash=marker=0;}
+            else bots[b.enemy].respawn=114;
+            b.enemy=-1;b.focus=0;
+        }
+    }
+    if(maxKills()>=15)screen=Screen::Score;
+}
+}
+namespace bm {
+void Game::showRivals(const Matrix& vp,Vec light) const {
+    for(int i=0;i<6;i++){
+        const Rival& b=bots[i];
+        if(b.respawn&&b.respawn<32)continue;
+        float fall=b.respawn?limit((114-b.respawn)/29.f,0,1):0;
+        fall=fall*fall;
+        Vec d=b.pos-eye.pos;
+        if(d.dot(eye.forward())< -1.65f)continue;
+        if(!clear(eye.pos,b.pos+Vec{0,1.8f,0})&&!clear(eye.pos,b.pos+shoulder)
+          &&!clear(eye.pos,b.pos+Vec{0,.45f,0}))continue;
+        Matrix root=vp*move(b.pos)*turn(b.yaw);
+        scene.show(36,root,light);
+        float walk=b.speed>0&&!b.respawn?sinf(b.phase):0;
+        float stride=b.speed*.142f;
+        float bend=.043f*fabsf(walk)*stride;
+        root=root*move({0,.245f*fall-bend,0})*turn(0,(i%2?1.54f:-1.55f)*fall,.18f*fall);
+        constexpr Vec colors[]={{1.05f,1.01f,.96f},{.79f,.89f,1.02f},{1.17f,1.09f,.93f},
+            {.95f,1.08f,1.01f},{.84f,.87f,.9f},{1.12f,1.03f,.88f}};
+        Vec tint=colors[i];
+        Vec tone=Vec{light.x*tint.x,light.y*tint.y,light.z*tint.z}*(b.stagger?1.28f:1.04f);
+        Matrix torso=root*move({0,1,0})*turn(.037f*walk,.016f*b.stagger-(b.muzzle?.04f:0))*move({0,-1,0});
+        scene.show(30,torso,tone);
+        scene.show(31,torso*move({0,1.55f,.08f})*turn(-.045f*walk)*move({0,-1.55f,-.08f}),tone);
+        if(b.muzzle>3)scene.show(37,torso,{2,1.6f,1},0);
+        for(int leg=0;leg<2;leg++){
+            float phase=(leg?1.f:-1.f)*walk;
+            float lift=fmaxf(0,(leg?1.f:-1.f)*cosf(b.phase))*stride;
+            Matrix thigh=root*turn(b.legs)*move({0,.875f,0})*turn(0,phase*stride+.5f*lift)*move({0,-.875f,0});
+            Matrix shin=thigh*move({0,.485f,.02f})*turn(0,-lift*1.38f)*move({0,-.485f,-.02f});
+            scene.show(32+leg*2,thigh,tone);
+            scene.show(33+leg*2,shin,tone);
+        }
+    }
+}
+}

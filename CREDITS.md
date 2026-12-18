@@ -1,4 +1,4 @@
-# Crédits et provenance • J2
+# Crédits et provenance • J3
 
 Le titre, la composition de l'écran, la palette et les textes de diagnostic sont des créations pour BLACK MERIDIAN. Aucun modèle, logo, enregistrement ou décor d'un jeu existant. Les captures PC proviennent du rendu du jeu avec Mesa. La sonde Xenia est identifiée séparément.
 
@@ -30,3 +30,7 @@ Modèles du fusil Fracture 06, viseur, gant, cibles et chiffres du HUD créés p
 - Eldritch Grim — [Impacts/GunSFX](https://opengameart.org/content/impactsgunsfx), début de Impact Gun 3.wav pour impact.wav.
 
 Les empreintes des fichiers utilisés au build figurent dans assets/SHA256SUMS dans les sources.
+
+## Mêlée J3
+
+Sentinelle, Silex 9, Isobar 12, texture de camouflage, carte de navigation et HUD du match sont des créations du projet. Les modèles des armes partagent des composants du Fracture 06. Les effets audio distants proviennent des mêmes prises CC0 que le stand. Aucune animation externe.

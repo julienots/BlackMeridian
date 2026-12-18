@@ -1,4 +1,4 @@
-name: BLACK MERIDIAN J2
+name: BLACK MERIDIAN J3
 on:
   push:
   workflow_dispatch:
@@ -27,8 +27,8 @@ jobs:
         run: python3 scripts/package_pc.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: BlackMeridian-J2-PC-Linux
-          path: dist/BlackMeridian-J2-PC-Linux.zip
+          name: BlackMeridian-J3-PC-Linux
+          path: dist/BlackMeridian-J3-PC-Linux.zip
           archive: false
           if-no-files-found: error
       - name: Restore powerpc-xsdk-elf
@@ -50,14 +50,14 @@ jobs:
       - name: Console package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: BlackMeridian-J2
-          path: dist/BlackMeridian-J2.zip
+          name: BlackMeridian-J3
+          path: dist/BlackMeridian-J3.zip
           archive: false
           if-no-files-found: error
       - name: PC evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: J2-PC
+          name: J3-PC
           path: |
             build/pc/*.bmp
             build/pc/Testing/Temporary/LastTest.log

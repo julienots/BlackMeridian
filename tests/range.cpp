@@ -7,6 +7,7 @@
 using namespace bm;
 constexpr float tick=1.f/60;
 static void begin(Game& g){
+    g.match=false;
     Input in{};
     in.pad.buttons=A;
     g.tick(in,tick);

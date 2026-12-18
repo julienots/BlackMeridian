@@ -124,7 +124,7 @@ int run(const bm::Theme& theme) {
         bool pulse=state.flash&&state.screen==bm::Screen::Playing&&pad.connected;
         if(vibrating!=pulse){motors(pulse);vibrating=pulse;}
         if(state.quit)break;
-        if(frame%300==299)xsdk_log_write("FPS: %u",state.fps);
+        if(frame%300==299)xsdk_log_write("FPS %u draws %u tris %u",state.fps,bm::scene.draws,bm::scene.submitted);
         uint32_t address;
         if (!check("xsdk_present_begin", xsdk_present_begin(&address, 5000))) {
             result = 1;
@@ -140,7 +140,7 @@ int run(const bm::Theme& theme) {
         state.draw(xsdk_text_draw);
         xsdk_gpu_resolve(address, bm::width, bm::height, theme.background);
         xsdk_present_end();
-        if (++frame == 1) xsdk_log_write("J2: first frame queued");
+        if (++frame == 1) xsdk_log_write("J3: first frame queued");
     }
 
     if(vibrating)motors(false);
@@ -152,13 +152,13 @@ int run(const bm::Theme& theme) {
     }
     XsdkPresentStats stats{};
     xsdk_present_stats(&stats);
-    xsdk_log_write("J2: queued=%u flips=%u missed=%u", frame, unsigned(stats.flips), unsigned(stats.missed));
+    xsdk_log_write("J3: queued=%u flips=%u missed=%u", frame, unsigned(stats.flips), unsigned(stats.missed));
     return result;
 }
 }
 
 int main() {
-    xsdk_log_write("BLACK MERIDIAN J2 0.2.0.0");
+    xsdk_log_write("BLACK MERIDIAN J3 0.3.0.0");
     bm::Theme theme{};
     if (!bm::loadTheme("game:/assets/theme.bin", theme)) {
         xsdk_log_write("FAIL: game:/assets/theme.bin missing or corrupt");
@@ -174,7 +174,7 @@ int main() {
     uint32_t w{}, h{};
     const NTSTATUS display = xsdk_present_open(XSDK_DISPLAY_720P, 2, 1, &w, &h);
     if (check("xsdk_present_open", display)) {
-        xsdk_log_write("J2: display %ux%u", unsigned(w), unsigned(h));
+        xsdk_log_write("J3: display %ux%u", unsigned(w), unsigned(h));
         if (w == bm::width && h == bm::height && check("xsdk_text_open", xsdk_text_open())) {
             result = run(theme);
             xsdk_text_close();

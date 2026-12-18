@@ -1,6 +1,7 @@
 #pragma once
 #include "diagnostic.hpp"
 #include <cmath>
+#include <cstdio>
 
 namespace bm {
 struct Vec {
@@ -24,7 +25,8 @@ struct Scene {
     Cover walls[80]{};
     unsigned wallCount{};
     Primitive parts[256]{};
-    unsigned batches{},triangles{};
+    unsigned batches{},triangles{},imageBytes{};
+    mutable unsigned draws{},submitted{};
     bool load();
     void show(unsigned model,const Matrix& transform,Vec gain={1,1,1},float haze=.010f) const;
 };
@@ -48,7 +50,34 @@ struct Input {
 };
 enum class Screen {Title,Playing,Pause,Score};
 struct Target { Vec center; float width,phase; };
+struct Weapon {
+    char name[16];
+    unsigned capacity,interval,reload,power;
+    float kick,spread,zoom;
+};
+extern Weapon weapons[3];
+struct Rival {
+    Vec pos{},memory{};
+    float yaw=0,phase=0,speed=0,legs=0;
+    int hp=100,enemy=-1;
+    unsigned cell=0,next=0,goal=0,cooldown=0,respawn=0,focus=0,heard=0,kills=0,muzzle=0,stagger=0,radar=0;
+};
+float trace(Vec from,Vec direction,const Cover& wall);
+bool loadTactics(FILE* file);
 struct Game {
+    bool match=true;
+    unsigned difficulty=1,gun=0,stock[3]{30,40,12},seed=47;
+    unsigned kills=0,deaths=0,revive=0,damage=0,rest=0,frag=0,swap=0;
+    float bearing=0;
+    int hp=100;
+    Rival bots[6]{};
+    unsigned random();
+    unsigned maxKills() const;
+    unsigned duration() const {return match?5400:3600;}
+    void startMatch();
+    void ai();
+    void shotAtRivals(Vec dir,float distance);
+    void showRivals(const Matrix& vp,Vec light) const;
     Camera eye;
     bool quit=false,english=false;
     unsigned fps=0,frames=0;

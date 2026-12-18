@@ -23,8 +23,9 @@ def sleeve(x,y,z,end,r,t,c):
         for i in range(48):
             face([p(i,r),p(i+1,r),p(i+1,r-t),p(i,r-t)],c,CAST,.12,(0,0,-1))
 
-def carbine():
-    g.model=2
+def carbine(kind=0):
+    g.model=(2,20,21)[kind]
+    tan=((.69,.55,.37),(.32,.395,.426),(.52,.535,.37))[kind]
     rod((0,-.013,.018),(0,-.013,.232),.031,oxide,24,.023)
     block(0,.001,.131,.066,.037,.163,rubber,.009)
     for i in range(5):block(0,.019,.082+i*.017,.055,.003,.008,steel)
@@ -62,41 +63,74 @@ def carbine():
         z=.248+.01*i
         block(0,.045,z,.035,.007,.006,steel,.001)
         block(0,.0485,z-.002,.032,.001,.001,rim)
-    # Optic, rear ring, windage controls, clamping hardware.
-    block(0,.052,.341,.062,.019,.105,oxide,.005)
-    block(0,.064,.339,.045,.02,.08,steel,.005)
-    y=.099
-    for z,e,r,t,c in ((.285,.374,.036,.006,oxide),(.278,.288,.038,.009,rubber),(.276,.279,.037,.007,steel),
-                       (.275,.276,.035,.004,oxide),(.283,.285,.0385,.003,rim),(.365,.376,.038,.006,steel)):
-        sleeve(0,y,z,e,r,t,c)
-    for i in range(64):
-        x=.037*sin(i*pi/32); h=.037*cos(i*pi/32)
-        rod((x,y+h,.292),(x,y+h,.312),.0014,steel,6)
-    for k in range(3):
-        v=.132+.004*k
-        rod((0,v,.34),(0,v+.004,.34),.014,steel if k==1 else rubber,24)
-    for s in (-1,1):
-        rod((.031*s,y,.335),(.045*s,y,.335),.013,steel,24)
-        rod((.045*s,y,.335),(.048*s,y,.335),.011,rubber,24)
-        for i in range(4):block((.038+i*.002)*s,.099,.3215,.0009,.006,.002,rubber)
-        for z in (.311,.365):
-            rod((.028*s,.053,z),(.038*s,.053,z),.007,rubber,12)
-            rod((.038*s,.053,z),(.04*s,.053,z),.004,steel,6)
-    block(0,.055,.287,.028,.007,.001,rubber)
-    for i in range(6):box(-.009+i*.003,.055,.286,.001,.003,.001,brass)
-    # Front sight with protective ears.
-    block(0,.055,.687,.036,.017,.024)
-    for s in (-1,1):rod((.013*s,.051,.687),(.017*s,.086,.687),.003,steel)
-    rod((0,.05,.687),(0,.079,.687),.004,rubber,12,.002)
-    box(0,.078,.684,.003,.004,.002,brass)
-    # Witness marks on the etched focus ring and receiver.
-    for i in range(13):
-        a=(i-6)*.104
-        def pos(r):return (-r*sin(a),.099+r*cos(a),.2746)
-        rod(pos(.0317),pos(.0348 if i%3==0 else .0332),.00032,(2.,1.8,1.5),6)
-    for i in range(3):
-        block(-.0296,-.026-.004*i,.365,.001,.0017,.024-.006*i,(1.8,1.7,1.48))
-    block(-.03,-.036,.365,.002,.003,.012,(2,.41,.13))
+    if kind==1:
+        block(0,.054,.363,.067,.017,.089,oxide)
+        block(0,.067,.363,.072,.016,.05,steel)
+        for side in (-1,1):
+            block(side*.034,.1,.369,.008,.072,.044,oxide)
+            rod((.03*side,.107,.342),(.03*side,.115,.342),.0017,brass,6)
+            rod((side*.032,.134,.369),(side*.018,.145,.369),.007,steel)
+        block(0,.144,.369,.043,.01,.042,oxide)
+        for i in range(8):block(.006*i-.021,.063,.335,.002,.003,.003,brass)
+        rod((0,.005,.685),(0,.005,.79),.028,rubber,24)
+        for k in range(6):rod((0,.005,.699+.015*k),(0,.005,.702+.015*k),.029,steel)
+    elif kind==2:
+        block(0,.052,.358,.059,.022,.231,steel)
+        for z in (.29,.428):
+            block(0,.056,z,.064,.021,.032,oxide)
+            sleeve(0,.099,z-.014,z+.014,.049,.009,steel)
+        sleeve(0,.099,.19,.46,.046,.003,oxide)
+        sleeve(0,.099,.184,.236,.05,.006,rubber)
+        sleeve(0,.099,.183,.185,.049,.006,steel)
+        for i in range(48):
+            x=.05*sin(i*pi/24);y=.099+.05*cos(i*pi/24)
+            rod((x,y,.193),(x,y,.23),.0025,steel,8)
+        for i in range(8):
+            rod((0,.145+.005*i,.358),(0,.148+.005*i,.358),.021,steel if i%2 else rubber,24)
+        rod((0,.005,.8),(0,.005,.998),.024,oxide,32)
+        for z in (.803,.81,.953,.978):rod((0,.005,z),(0,.005,z+.006),.026,steel,24)
+    else:
+        # Optic, rear ring, windage controls, clamping hardware.
+        block(0,.052,.341,.062,.019,.105,oxide,.005)
+        block(0,.064,.339,.045,.02,.08,steel,.005)
+        y=.099
+        for z,e,r,t,c in ((.285,.374,.036,.006,oxide),(.278,.288,.038,.009,rubber),(.276,.279,.037,.007,steel),
+                           (.275,.276,.035,.004,oxide),(.283,.285,.0385,.003,rim),(.365,.376,.038,.006,steel)):
+            sleeve(0,y,z,e,r,t,c)
+        for i in range(64):
+            x=.037*sin(i*pi/32); h=.037*cos(i*pi/32)
+            rod((x,y+h,.292),(x,y+h,.312),.0014,steel,6)
+        for k in range(3):
+            v=.132+.004*k
+            rod((0,v,.34),(0,v+.004,.34),.014,steel if k==1 else rubber,24)
+        for s in (-1,1):
+            rod((.031*s,y,.335),(.045*s,y,.335),.013,steel,24)
+            rod((.045*s,y,.335),(.048*s,y,.335),.011,rubber,24)
+            for i in range(4):block((.038+i*.002)*s,.099,.3215,.0009,.006,.002,rubber)
+            for z in (.311,.365):
+                rod((.028*s,.053,z),(.038*s,.053,z),.007,rubber,12)
+                rod((.038*s,.053,z),(.04*s,.053,z),.004,steel,6)
+        block(0,.055,.287,.028,.007,.001,rubber)
+        for i in range(6):box(-.009+i*.003,.055,.286,.001,.003,.001,brass)
+        # Front sight with protective ears.
+        block(0,.055,.687,.036,.017,.024)
+        for s in (-1,1):rod((.013*s,.051,.687),(.017*s,.086,.687),.003,steel)
+        rod((0,.05,.687),(0,.079,.687),.004,rubber,12,.002)
+        box(0,.078,.684,.003,.004,.002,brass)
+        # Witness marks on the etched focus ring and receiver.
+        for i in range(13):
+            a=(i-6)*.104
+            def pos(r):return (-r*sin(a),.099+r*cos(a),.2746)
+            rod(pos(.0317),pos(.0348 if i%3==0 else .0332),.00032,(2.,1.8,1.5),6)
+        for i in range(3):
+            block(-.0296,-.026-.004*i,.365,.001,.0017,.024-.006*i,(1.8,1.7,1.48))
+        block(-.03,-.036,.365,.002,.003,.012,(2,.41,.13))
+    if kind==1:
+        for (model,mat),vertices in g.parts.items():
+            if model==20:
+                for j,(x,y,z,*rest) in enumerate(vertices):
+                    vertices[j]=(x,y,.47+(z-.47)*.595 if z>.47 else z,*rest)
+    if kind:return
     g.model=3
     block(0,-.14,.431,.039,.14,.069,oxide,.007)
     block(0,-.208,.431,.045,.012,.074,rubber)

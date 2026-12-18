@@ -1,35 +1,45 @@
-# BLACK MERIDIAN • J2
+# BLACK MERIDIAN • J3
 
-Stand de tir 3D du Quai 07 pour Xbox 360 RGH/JTAG sous Aurora. La validation sur console appartient au propriétaire. L'exécutable homebrew est non signé. Utiliser uniquement une console déjà préparée, hors Xbox Live.
+FPS solo au Quai 07 pour Xbox 360 RGH/JTAG sous Aurora. La validation sur console appartient au propriétaire. L'exécutable homebrew est non signé. Utiliser uniquement une console déjà préparée, hors Xbox Live.
 
 ## Installer le ZIP
 
-1. Extraire **BlackMeridian-J2.zip** sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.
+1. Extraire **BlackMeridian-J3.zip** sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.
 2. Copier tout le dossier sur un support lisible par Aurora, par exemple `Usb0:\Games\BlackMeridian\` ou `Hdd1:\Games\BlackMeridian\`. En FTP sur le réseau local, quitter le titre avant de transférer en binaire dans `/Hdd1/Games/BlackMeridian/`. Ne pas écraser un dossier existant sans sauvegarde.
 3. Dans les réglages de contenu d'Aurora, ajouter le chemin `Hdd1:\Games\` ou `Usb0:\Games\` en utilisant le nom réel du volume. Choisir une profondeur d'au moins 2, puis rescanner. On peut aussi lancer directement `default.xex` depuis le gestionnaire de fichiers d'Aurora.
 4. Utiliser la manette du port 1. Le titre n'a besoin d'aucune connexion.
 
-## Partie de 60 secondes
+## Jouer à la mêlée
 
-Toucher les silhouettes avant la fin. Un impact au corps rapporte 100 points, à la tête 200. Les cibles se redressent après deux secondes. Les chargeurs de réserve sont illimités. Le record est conservé jusqu'à la fermeture. Le stand possède une carabine et sept cibles. Les adversaires, les missions et le réseau ne sont pas inclus.
+A lance la mêlée générale. Vous affrontez six bots qui se combattent également entre eux. La partie dure 90 secondes au maximum. Le premier à 15 éliminations gagne. À la limite de temps, le meilleur total gagne, les ex æquo en tête partagent la première place. Les points supplémentaires pour les impacts ne changent pas le classement. Les adversaires proches apparaissent brièvement sur le radar lorsqu'ils tirent. Le marqueur rouge indique la direction du tir reçu. La vie remonte après un répit. La réapparition est automatique.
+
+X au menu alterne entre la mêlée et le stand de 60 secondes. Au stand, les silhouettes rapportent 100 points au corps et 200 à la tête. Le meilleur score du stand est conservé pendant la session. Trois armes sont disponibles dans les deux modes. Les chargeurs de réserve sont illimités. Le jeu ne contient pas encore la campagne, les autres cartes ni le réseau.
+
+| Arme | Catégorie | Cartouches | Cadence théorique |
+|---|---|---:|---:|
+| Fracture 06 | Fusil d’assaut | 30 | 600 coups/min |
+| Silex 9 | Pistolet-mitrailleur | 40 | 900 coups/min |
+| Isobar 12 | Fusil à lunette | 12 | 189 coups/min |
 
 | Manette | PC | Action |
 |---|---|---|
 | A | Entrée ou Espace | Démarrer, reprendre, rejouer ou sauter en partie |
 | Sticks gauche et droit | ZQSD ou WASD, flèches et souris | Se déplacer et regarder |
 | LT, RT | Boutons droit, gauche de la souris | Viser, tirer |
-| X | R | Recharger |
+| X | R | Recharger en jeu ou changer de mode au menu |
+| Y | F | Changer d’arme en jeu |
+| LB, RB | Page précédente, Page suivante | Régler la difficulté de la mêlée au menu |
 | Clic gauche maintenu en avançant | Maj gauche | Sprinter |
 | B | Ctrl gauche | S'accroupir, glisser en sprint ou revenir au menu depuis la pause |
 | Start | P | Pause et reprise |
 | Y | F | Langue depuis les menus |
 | Back | Échap | Quitter |
 
-Voir les dix contrôles matériels dans QA-J2.md. Seul le propriétaire peut valider la Xbox.
+Voir les dix contrôles matériels dans QA-J3.md. Seul le propriétaire peut valider la Xbox.
 
 ## Version PC Linux x86-64
 
-Extraire BlackMeridian-J2-PC-Linux.zip. Sur un bureau Linux avec SDL2, OpenGL et un pilote graphique, entrer dans BlackMeridian puis lancer `sh jouer.sh`. Si le support ne permet pas l'exécution, recopier le dossier sur le disque Linux et utiliser `chmod +x meridian`. Le jeu utilise une fenêtre de 1280 × 720. Pour reproduire les captures sur Mesa dans un dossier accessible en écriture, lancer `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 sh jouer.sh --replay`. Cette option écrit six fichiers quai-*.bmp et trois fichiers menu-*.bmp.
+Extraire BlackMeridian-J3-PC-Linux.zip. Sur un bureau Linux avec SDL2, OpenGL et un pilote graphique, entrer dans BlackMeridian puis lancer `sh jouer.sh`. Si le support ne permet pas l'exécution, recopier le dossier sur le disque Linux et utiliser `chmod +x meridian`. Le jeu utilise une fenêtre de 1280 × 720. Pour reproduire les captures sur Mesa dans un dossier accessible en écriture, lancer `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 sh jouer.sh --match`. Cette option écrit six fichiers match-*.bmp et trois fichiers battle-menu-*.bmp. Utiliser --replay pour le stand.
 
 ## Recompiler depuis les sources
 

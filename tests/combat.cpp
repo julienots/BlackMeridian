@@ -1,0 +1,112 @@
+#include "field.hpp"
+#include <SDL.h>
+#include <cstdio>
+#include <cstdlib>
+using namespace bm;
+#define CHECK(test) do { if (!(test)) { std::fprintf(stderr, "line %d: %s\n", __LINE__, #test); std::exit(1); } } while (0)
+constexpr float dt=1.f/60;
+static void press(Game& g,unsigned key){
+    Input input{};
+    input.pad.buttons=key;
+    g.tick(input,dt);
+    g.tick({},dt);
+}
+static void rules(){
+    Game g;
+    press(g,X);
+    CHECK(!g.match);
+    press(g,X);
+    press(g,RB);
+    CHECK(g.match&&g.difficulty==2);
+    press(g,A);
+    CHECK(g.screen==Screen::Playing);
+    for(unsigned i=1;i<=3;i++){
+        press(g,Y);
+        for(int j=0;j<20;j++)g.tick({},dt);
+        CHECK(g.gun==i%3&&g.ammo==weapons[g.gun].capacity);
+    }
+    press(g,Start);
+    CHECK(g.screen==Screen::Pause);
+    press(g,B);
+    CHECK(g.screen==Screen::Title);
+    press(g,A);
+    g.bots[0].pos={0,0,8};
+    CHECK(scene.wallCount<80);
+    scene.walls[scene.wallCount++]={0,4,1,1,2};
+    g.shoot();
+    CHECK(g.hits==0);
+    scene.wallCount--;
+    g.kills=14;
+    g.shoot();
+    CHECK(g.hits==1&&g.kills==15&&g.heads==1&&g.bots[0].respawn);
+    g.tick({},dt);
+    CHECK(g.screen==Screen::Score);
+    press(g,A);
+    CHECK(g.screen==Screen::Playing&&g.kills==0&&g.hp==100);
+    g.hp=0;g.revive=2;
+    g.tick({},dt);
+    CHECK(g.revive==1);
+    g.tick({},dt);
+    CHECK(g.hp==100&&!g.revive);
+    puts("FFA: mode, difficulty, 3 weapons, pause, cover, headshot, victory, restart, respawn checked");
+}
+static unsigned longest,finished,frags,totalSteps;
+static unsigned simulate(unsigned seed,bool stats){
+    Game g;
+    g.difficulty=seed%4;
+    g.seed=seed;
+    press(g,A);
+    Vec last[6]{};
+    unsigned idle[6]{};
+    unsigned h=hashSeed;
+    Input input{};
+    while(g.screen==Screen::Playing){
+        input.pad.rt=(g.step/50)%2?255:0;
+        input.pad.rx=12930;
+        input.pad.ly=(g.step/90)%2?32767:-32767;
+        input.pad.buttons=(g.step%260==0)?Y:0;
+        g.tick(input,dt);
+        CHECK(g.step<=5400&&g.ammo<=weapons[g.gun].capacity);
+        for(unsigned j=0;j<6;j++){
+            auto& b=g.bots[j];
+            if(b.respawn){idle[j]=0;continue;}
+            if((b.pos-last[j]).dot(b.pos-last[j])<.09f)++idle[j];
+            else{last[j]=b.pos;idle[j]=0;}
+            CHECK(idle[j]<=180);
+            if(idle[j]>longest)longest=idle[j];
+            if(g.step%10==0)for(unsigned w=0;w<scene.wallCount;w++){
+                auto& c=scene.walls[w];
+                CHECK(fabsf(b.pos.x-c.x)>=c.w*.5f+.25f||fabsf(b.pos.z-c.z)>=c.d*.5f+.25f);
+            }
+            h=hashPixel(h,unsigned((b.pos.z+5)*50)+b.kills*67+b.hp);
+        }
+    }
+    CHECK(g.screen==Screen::Score&&(g.step==g.duration()||g.maxKills()>=15));
+    CHECK(g.maxKills()>0);
+    if(stats){
+        totalSteps+=g.step;
+        if(g.maxKills()>=15)++finished;
+        for(auto& b:g.bots)frags+=b.kills;
+    }
+    return hashPixel(h,g.kills*100+g.deaths);
+}
+int main(){
+    CHECK(!SDL_Init(SDL_INIT_VIDEO));
+    auto win=SDL_CreateWindow("FFA",0,0,width,height,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+    CHECK(win);
+    auto context=SDL_GL_CreateContext(win);
+    CHECK(context&&rendererOpen());
+    rules();
+    unsigned replayHash=0;
+    for(unsigned i=0;i<100;i++){
+        auto run=simulate(i,true);
+        if(i<4)CHECK(run==simulate(i,false));
+        replayHash=hashPixel(replayHash,run);
+    }
+    printf("FFA: 100 matches without drawing, 6 bots each, 4 duplicate seeds, hash=%08x\n",replayHash);
+    printf("Bot kills=%u, limit reached=%u, timer=%u, ticks=%u, longest <0.3m=%u ticks (limit 180)\n",frags,finished,100-finished,totalSteps,longest);
+    rendererClose();
+    SDL_GL_DeleteContext(context);
+    SDL_DestroyWindow(win);
+    SDL_Quit();
+}
