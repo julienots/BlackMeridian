@@ -45,3 +45,7 @@ Le banc d’essai « Quai 07 » se situe dans une cour industrielle au coucher d
 ## Scène témoin avant J4
 
 Version 0.3.1.0. La zone inspectable du Quai 07 va de −10 à 10 m sur X et de −4 à 16 m sur Z. Le décor environnant reste visible. Une géométrie fixe conserve la pose de la Sentinelle pendant l'inspection. Le script scripts/blender/bake_review.py utilise le BVH de Blender et 72 rayons par position pour écrire assets/review.ao. Chaque octet représente la visibilité ambiante d'un sommet, indépendante de l'ordre des octets. L'assemblage applique ces valeurs aux copies d'inspection et projette une ombre au sol. Relancer ce script via Blender après une modification géométrique de l'arme ou du soldat, avant la génération des deux cibles. Le témoin ne franchit pas à lui seul la validation artistique du propriétaire.
+
+## Reprise collaborative
+
+Le guide AGENTS.md synthétise les contraintes de compilation, de provenance et de validation. Les tâches proposées dans docs/REPRISE.md séparent les composants et indiquent les fichiers à coordonner. Les vues PC de référence du commit be735cd sont conservées dans docs/qa/j3. Le modèle de pull request sépare les résultats par plateforme. Les binaires et la chaîne locale restent hors de l'historique Git.

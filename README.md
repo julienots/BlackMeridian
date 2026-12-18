@@ -2,6 +2,14 @@
 
 FPS solo au Quai 07 pour Xbox 360 RGH/JTAG sous Aurora. La validation sur console appartient au propriétaire. L'exécutable homebrew est non signé. Utiliser uniquement une console déjà préparée, hors Xbox Live.
 
+![Mêlée au Quai 07, capture PC du moteur](docs/qa/j3/match-04.png)
+
+## Reprendre le développement
+
+Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.3.1.0.
+
+**État de la cible Xbox** — La présentation sous Xenia échoue avec `0xC00000B5`. Le lancement sous Aurora et la fluidité sur une Xbox physique restent à confirmer.
+
 ## Installer le ZIP
 
 1. Extraire **BlackMeridian-J3-Temoin.zip** sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.

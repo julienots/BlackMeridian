@@ -1,0 +1,38 @@
+# Reprise de la version 0.3.1.0
+
+Le commit `be735cd` est la référence visuelle de départ. Le menu propose la mêlée contre six bots avec trois armes et le stand de tir. Appuyer sur RS ou V au titre pour entrer dans le témoin. Une seconde pression masque l'arme. Start puis B revient au menu.
+
+| Match sur PC | Inspection sur PC |
+|---|---|
+| ![Mêlée au Quai 07](qa/j3/match-04.png) | ![Équipement et arme de la Sentinelle](qa/j3/temoin-05.png) |
+
+Ces images proviennent de la lecture du framebuffer PC par `--match` et `--review`. Le rendu du textile, de la visée, des gants et des contacts au sol reste à affiner. Voir les [observations de QA](../QA-J3.md).
+
+## Sujets qui peuvent avancer en parallèle
+
+| Sujet | Point de départ | Résultat à vérifier |
+|---|---|---|
+| Affichage Xbox | src/xbox.cpp, src/xenos.cpp, documentation xsdk | Reproduire le délai à l'ouverture, documenter comment isoler l'émulation du matériel et conserver les erreurs dans le log. |
+| Soldat et équipement | scripts/art/operator_mesh.py, scripts/art/review.py, scripts/blender/ | Améliorer plis, raccords, silhouette et prise en main. Comparer les six vues du témoin et mesurer les triangles soumis. |
+| Arme à la première personne | scripts/art/armory.py, src/play.cpp | Corriger les contacts visuels et le mouvement du rechargement. Comparer les visées des trois armes. |
+| Mouvement et IA | src/match.cpp, scripts/art/navigation.py, tests/combat.cpp | Rejouer les scénarios de couverture et les 100 parties, vérifier les durées d'immobilité et la répétabilité à graine fixe. |
+| Audio | src/sound.cpp, tests/range.cpp | Contrôler le mixage 48 kHz, la spatialisation et les impacts. Identifier les tests sur périphérique factice. |
+| QA et compilation | tests/, scripts/build.sh, .github/workflows/build.yml | Conserver les journaux PC et Xbox. Traiter séparément l'endurance en temps réel et le temps simulé. |
+
+Coordonner les retouches de l'arme et du soldat pour régénérer ensemble leur fichier d'occlusion. Les formats communs se trouvent dans scripts/art/compile.py, src/field.hpp et src/field.cpp. La configuration des armes se trouve dans assets/weapons.json.
+
+## Blocage vidéo connu
+
+Pour la version 0.3.1.0, l'essai Xenia Canary sous Vulkan logiciel a utilisé les options suivantes sur un hôte Linux avec écran virtuel.
+
+```text
+bash run.sh --storage_root="$dir/xenia" --log_file="$dir/xenia/xenia.log" --gpu=vulkan --apu=nop --discord=false --headless=true --async_shader_compilation=false --readback_resolve=full --hid=keyboard --keyboard_mode=1 "$dir/Usb0/Games/BlackMeridian/default.xex"
+display: the LUT autofill didn't finish: 0xC00000B5
+FAIL: xsdk_present_open 0xC00000B5
+XamInputGetState port 1: 0x00000000
+cache:/meridian-probe.ppm
+Offscreen RGB-1280x720 7EADCE60
+exit: status 1
+```
+
+Ici, run.sh est le lanceur local de Xenia. Les options après son nom sont à passer au binaire Canary de l'hôte. Le scanner xsdk signale aussi trois instructions ignorées par Xenia dans plan_values et _dtoa_r. L'image de diagnostic ne confirme ni la présentation vidéo ni les performances du jeu. Aurora et la Xbox physique attendent la validation du propriétaire.
