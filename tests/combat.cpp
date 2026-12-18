@@ -12,6 +12,19 @@ static void press(Game& g,unsigned key){
     g.tick({},dt);
 }
 static void rules(){
+    Game inspect;
+    press(inspect,RS);
+    CHECK(inspect.review && inspect.screen==Screen::Playing);
+    press(inspect,RS);
+    CHECK(inspect.holster);
+    Input run{};
+    run.pad.ly=-32767;
+    for(int i=0;i<6000;i++)inspect.tick(run,dt);
+    CHECK(inspect.screen==Screen::Playing&&inspect.feet.z== -4.f);
+    press(inspect,Start);
+    press(inspect,B);
+    CHECK(!inspect.review&&inspect.screen==Screen::Title);
+    puts("Review: entry, holster, boundary, no time limit at 100s, return checked");
     Game g;
     press(g,X);
     CHECK(!g.match);

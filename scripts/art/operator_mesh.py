@@ -1,18 +1,18 @@
 """Rig in metres. Hip, knee and neck pivots are shared with match.cpp."""
 import geometry as g
 from geometry import sin,cos,pi,mul,add,sub,norm,CAST,RUST,WHITE
-cloth=(.8,.74,.58)
+cloth=(.695,.647,.519)
 web=(.48,.46,.39)
 pad=(.28,.27,.25)
 boot=(.195,.19,.175)
 black=(.126,.133,.137)
 metal=(.38,.415,.42)
 tan=(.74,.61,.41)
-flash=(1.68,.54,.11)
+flash=(.91,.355,.094)
 fabric=8
 
 def band(a,b,r,c,r2=None,n=10):
-    g.tube(a,b,r,c,CAST,n,r2,.28)
+    g.tube(a,b,r,c,CAST,n,r2,.28,caps=r>=.014)
 
 def panel(x,y,z,w,h,d,c,bevel=.008):
     g.box(x,y,z,w,h,d,c,CAST,.23,bevel)
@@ -36,6 +36,30 @@ def loft(rows,c,n=14,mat=fabric):
     for sign,row in ((-1,rows[0]),(1,rows[-1])):
         for j in range(1,n-2,2):
             g.face([ring(row,i) for i in (0,j,j+1,j+2)],c,mat,.44,(0,sign,0))
+
+def uniform(a,b,radius,end,n=10):
+    # Tube with gathered fabric at the wrist and elbow, discontinuous creases.
+    axis=norm(sub(b,a))
+    u=norm(g.cross(axis,(0,1,0)))
+    v=g.cross(axis,u)
+    rings=[]
+    for k,t in enumerate((0,.095,.15,.25,.32,.49,.59,.65,.76,.84,.93,1)):
+        ring=[]
+        f=(1,1.05,.95,1.075,.967,1,1.068,.94,1.05,.946,1,.95)[k]
+        for j in range(n):
+            angle=2*pi*j/n
+            normal=add(mul(u,cos(angle)),mul(v,sin(angle)))
+            crease=.025*sin(angle*2.0+1.4*k)
+            center=add(a,mul(sub(b,a),t+crease))
+            point=add(center,mul(normal,(radius+(end-radius)*t)*(f+.03*sin(angle*4+7*k))))
+            shade=g.light(mul((.566,.54,.433),1.0+1.83*(f-1)),normal)
+            ring.append((point,shade))
+        rings.append(ring)
+    for k in range(1,len(rings)):
+        for j in range(n):
+            corners=[(j,k-1),(j+1,k-1),(j+1,k),(j,k)]
+            points=[rings[l][i%n] for i,l in corners]
+            g.quad(fabric,[p for p,c in points],[c for p,c in points],[(i/n,l*.047) for i,l in corners])
 
 def generate():
     g.model=30
@@ -72,10 +96,22 @@ def generate():
         elbow=(.274*s,1.19,.259 if s<0 else .163)
         hand=(-.016 if s<0 else .103,1.398 if s<0 else 1.36,.544 if s<0 else .293)
         band((.162*s,1.398,.051),p,.084,cloth,.093)
-        band(p,elbow,.101,cloth,.077,12)
+        uniform(p,elbow,.096,.078)
+        band((.208*s,1.423,.039),(.227*s,1.373,.101),.063,web,.092)
+        band((.228*s,1.372,.096),(.239*s,1.353,.123),.094,pad,.095)
+        band((.239*s,1.353,.123),(.24*s,1.347,.13),.095,web,.095)
         band(add(p,(0,.015,-.014)),add(p,(.007*s,-.033,.036)),.107,pad,.109)
         band(add(p,(.007*s,-.033,.036)),add(p,(.011*s,-.061,.059)),.11,flash,.105)
-        band(elbow,hand,.078,cloth,.045,12)
+        uniform(elbow,hand,.076,.045)
+        def cuff(t):return add(elbow,mul(sub(hand,elbow),t))
+        band(cuff(.7),cuff(.83),.06,boot,.057)
+        band(cuff(.74),cuff(.784),.061,pad,.06)
+        band(cuff(.83),cuff(.925),.055,web,.051)
+        band(cuff(.91),hand,.053,boot,.049)
+        panel(hand[0]+s*.035,hand[1]+.025,hand[2]+.025,.032,.066,.059,pad)
+        for k in range(3):
+            band((hand[0]+s*.048,hand[1]+.014+k*.012,hand[2]+.012),
+                 (hand[0]+s*.048,hand[1]+.014+k*.012,hand[2]+.042),.006,boot,n=6)
         band(add(elbow,(0,.048,0)),add(elbow,(0,-.055,0)),.081,pad,.065)
         band(add(hand,(-.044*s,-.026,-.036)),hand,.052,boot,.049)
         band(hand,add(hand,(0,.077,.041)),.048,pad,.043)
@@ -99,6 +135,21 @@ def generate():
             band((x-.027,y,z),(x+.038,y,z+.03),.012,boot,n=8)
         for k in range(3):
             band((s*.128,1.421-k*.022,.18),(s*.144,1.411-k*.022,.18),.006,tan,n=8)
+    for side in (-1,1):
+        panel(.081+side*.04,1.477,.315,.007,.024,.139,metal)
+        panel(.081+side*.044,1.477,.317,.005,.014,.134,black)
+        panel(.081+side*.045,1.441,.292,.007,.009,.054,web)
+        for z in (.234,.342,.417):
+            band((.081+side*.041,1.452,z),(.081+side*.048,1.452,z),.006,metal,n=6)
+        for k in range(4):
+            panel(.075+side*.041,1.475,.458+k*.052,.006,.02,.035,black,.003)
+        for k in range(4):
+            panel(.076+side*.027,1.384,.362+k*.016,.004,.083,.005,pad,.001)
+    for z in (.273,.356):
+        band((.075,1.546,z),(.075,1.546,z+.019),.044,pad,n=12)
+    band((.075,1.551,.33),(.075,1.597,.33),.017,black,n=12)
+    band((.075,1.592,.33),(.075,1.601,.33),.018,metal,n=12)
+    for k in range(4):band((.075,1.466,.692+k*.025),(.075,1.466,.702+k*.025),.02,pad)
     # Hood, ear protection, goggles, ballistic helmet and mounting plate.
     g.model=31
     loft([(1.452,.075,.075,0,.083),(1.535,.084,.085,0,.104),
@@ -112,9 +163,20 @@ def generate():
     for s in (-1,1):
         band((.093*s,1.641,.096),(.14*s,1.641,.096),.058,pad,.049,12)
         band((.138*s,1.64,.096),(.146*s,1.64,.096),.042,boot)
+        band((.146*s,1.64,.096),(.15*s,1.64,.096),.036,web,n=12)
+        band((.15*s,1.64,.096),(.153*s,1.64,.096),.02,pad,n=12)
+        band((.151*s,1.64,.045),(.151*s,1.64,.142),.004,boot,n=6)
+        band((.15*s,1.639,.096),(.137*s,1.735,.081),.008,pad,n=8)
+        band((.126*s,1.722,.038),(.126*s,1.72,.18),.018,pad,.021,8)
+        band((.139*s,1.724,.038),(.141*s,1.724,.18),.006,web,n=6)
+        for j in range(4):
+            band((.124*s,1.718,.055+.033*j),(.147*s,1.718,.055+.033*j),.006,black,n=6)
         band((.014*s,1.657,.237),(.091*s,1.657,.191),.046,black,.038)
         band((.012*s,1.658,.25),(.087*s,1.658,.217),.033,(.26,.335,.366),.029)
-        band((.017*s,1.669,.277),(.076*s,1.67,.248),.005,(1.27,1.1,.81),.003,6)
+        band((.017*s,1.67,.276),(.076*s,1.67,.247),.003,(.75,.78,.74),.002,6)
+        band((.014*s,1.633,.247),(.086*s,1.633,.215),.009,pad,.008,8)
+        band((.015*s,1.682,.255),(.09*s,1.682,.213),.009,black,.009,8)
+        band((.018*s,1.789,.02),(.036*s,1.779,.204),.011,pad,.009,8)
     band((-.127,1.617,.095),(-.072,1.558,.247),.006,black,n=6)
     band((-.072,1.558,.247),(-.032,1.568,.252),.012,pad,n=8)
     for s in (-1,1):
@@ -127,12 +189,12 @@ def generate():
         x=s*.112
         loft([(.469,.073,.077,x,.018),(.523,.096,.092,x,.026),(.559,.089,.092,x,.024),
               (.613,.105,.118,x,.017),(.734,.108,.126,x,.01),(.822,.119,.124,x,0),
-              (.908,.096,.102,x,0)],cloth,12)
+              (.908,.096,.102,x,0)],cloth,10)
         panel(x+s*.092,.698,0,.071,.168,.148,web)
         panel(x+s*.122,.756,0,.026,.049,.147,pad)
         g.model+=1
         loft([(.106,.066,.071,x,-.036),(.192,.078,.08,x,-.026),(.216,.068,.07,x,-.021),
-              (.312,.085,.092,x,-.018),(.398,.082,.079,x,-.002),(.515,.091,.092,x,.021)],cloth,12)
+              (.312,.085,.092,x,-.018),(.398,.082,.079,x,-.002),(.515,.091,.092,x,.021)],cloth,10)
         band((x,.384,.003),(x,.404,.003),.088,pad)
         band((x,.412,.086),(x,.532,.101),.065,boot,.076)
         panel(x,.472,.158,.089,.088,.032,pad,.013)

@@ -158,7 +158,7 @@ int run(const bm::Theme& theme) {
 }
 
 int main() {
-    xsdk_log_write("BLACK MERIDIAN J3 0.3.0.0");
+    xsdk_log_write("BLACK MERIDIAN J3 0.3.1.0");
     bm::Theme theme{};
     if (!bm::loadTheme("game:/assets/theme.bin", theme)) {
         xsdk_log_write("FAIL: game:/assets/theme.bin missing or corrupt");

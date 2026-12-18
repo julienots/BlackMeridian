@@ -33,3 +33,22 @@ Animation rigide sans capture de mouvement, IK des pieds ni ragdoll. Des glissem
 - [ ] 8. Vérifier Start, interruption de manette et reprise.
 - [ ] 9. Attendre la fin, lire le classement, puis tester le stand de 60 secondes.
 - [ ] 10. Noter les FPS aux moments chargés, quitter avec Back et récupérer default.log si disponible.
+
+## Scène témoin 0.3.1
+
+La zone mesure 20 × 20 m entre les repères jaunes du Quai 07. RS au titre ouvre la scène. Approcher le personnage, presser RS pour masquer ou montrer le fusil, puis utiliser Start et B pour sortir. Les trois premières vues de --review montrent la silhouette au sol et l'arme. Les trois suivantes sont des vues de détail sans arme au premier plan. Les six points de vue utilisent les mêmes modèles et le même rendu que l'inspection interactive.
+
+Retour sur le premier passage et corrections de la scène témoin
+
+1. Manches cylindriques. Ajout de plis et poignets resserrés.
+2. Coudes très clairs. Réduction de la réflectance du tissu.
+3. Brassard orange vif. Teinte des bandes assourdie.
+4. Camouflage du pantalon trop contrasté. Réduction de la plage de luminance.
+5. Côtés du casque nus. Supports et rails ajoutés.
+6. Coques audio sans articulation. Anneaux, fixation et tige de maintien.
+7. Gants lisses aux poignets. Sangles et nervures de protection.
+8. Garde-main du fusil distant uniforme. Ajout d'ouïes et d'anneaux.
+9. Corps de lunette sans détail. Bagues et tourelle de réglage.
+10. Ombre absente sous le soldat. Projection au sol et occlusion calculée avec Blender.
+
+Les plis sont procéduraux. Le modèle garde des angles visibles et le textile manque de finesse. Les reflets restent fixes, la scène ne propose pas encore le niveau final demandé. Aucune validation artistique n'est présumée.

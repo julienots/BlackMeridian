@@ -4,10 +4,14 @@ FPS solo au Quai 07 pour Xbox 360 RGH/JTAG sous Aurora. La validation sur consol
 
 ## Installer le ZIP
 
-1. Extraire **BlackMeridian-J3.zip** sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.
+1. Extraire **BlackMeridian-J3-Temoin.zip** sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.
 2. Copier tout le dossier sur un support lisible par Aurora, par exemple `Usb0:\Games\BlackMeridian\` ou `Hdd1:\Games\BlackMeridian\`. En FTP sur le réseau local, quitter le titre avant de transférer en binaire dans `/Hdd1/Games/BlackMeridian/`. Ne pas écraser un dossier existant sans sauvegarde.
 3. Dans les réglages de contenu d'Aurora, ajouter le chemin `Hdd1:\Games\` ou `Usb0:\Games\` en utilisant le nom réel du volume. Choisir une profondeur d'au moins 2, puis rescanner. On peut aussi lancer directement `default.xex` depuis le gestionnaire de fichiers d'Aurora.
 4. Utiliser la manette du port 1. Le titre n'a besoin d'aucune connexion.
+
+## Inspecter la scène témoin
+
+Depuis le titre, cliquer sur le stick droit (RS) ou taper V sur PC. Marcher librement dans le périmètre balisé de 20 × 20 mètres. RS ou V masque et réaffiche le Fracture 06. Le soldat est immobile pour faciliter l’inspection. Start puis B revient au menu.
 
 ## Jouer à la mêlée
 
@@ -39,7 +43,7 @@ Voir les dix contrôles matériels dans QA-J3.md. Seul le propriétaire peut val
 
 ## Version PC Linux x86-64
 
-Extraire BlackMeridian-J3-PC-Linux.zip. Sur un bureau Linux avec SDL2, OpenGL et un pilote graphique, entrer dans BlackMeridian puis lancer `sh jouer.sh`. Si le support ne permet pas l'exécution, recopier le dossier sur le disque Linux et utiliser `chmod +x meridian`. Le jeu utilise une fenêtre de 1280 × 720. Pour reproduire les captures sur Mesa dans un dossier accessible en écriture, lancer `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 sh jouer.sh --match`. Cette option écrit six fichiers match-*.bmp et trois fichiers battle-menu-*.bmp. Utiliser --replay pour le stand.
+Extraire BlackMeridian-J3-Temoin-PC-Linux.zip. Sur un bureau Linux avec SDL2, OpenGL et un pilote graphique, entrer dans BlackMeridian puis lancer `sh jouer.sh`. Si le support ne permet pas l'exécution, recopier le dossier sur le disque Linux et utiliser `chmod +x meridian`. Le jeu utilise une fenêtre de 1280 × 720. Pour reproduire les captures sur Mesa dans un dossier accessible en écriture, lancer `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 sh jouer.sh --match`. Cette option écrit six fichiers match-*.bmp et trois fichiers battle-menu-*.bmp. Utiliser --replay pour le stand ou --review pour six vues de la scène témoin.
 
 ## Recompiler depuis les sources
 

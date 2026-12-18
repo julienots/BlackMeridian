@@ -21,7 +21,7 @@ add_custom_command(OUTPUT "${asset}"
           "${CMAKE_CURRENT_SOURCE_DIR}/assets/palette.json" "${asset}" ${order}
   DEPENDS assets/palette.json scripts/colors.py VERBATIM)
 set(field "${CMAKE_CURRENT_BINARY_DIR}/assets/field.bin")
-file(GLOB sources CONFIGURE_DEPENDS assets/materials/* assets/sound/* assets/weapons.json scripts/art/*.py)
+file(GLOB sources CONFIGURE_DEPENDS assets/materials/* assets/sound/* assets/weapons.json assets/review.ao scripts/art/*.py)
 add_custom_command(OUTPUT "${field}"
   COMMAND "${Python3_EXECUTABLE}" scripts/art/compile.py "${field}" ${order}
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -36,7 +36,7 @@ if(XSDK)
   target_sources(meridian PRIVATE src/xbox.cpp src/xenos.cpp)
   xsdk_add_shaders(meridian shaders/field.vert shaders/field.frag)
   target_compile_options(core PUBLIC -fdisable-rtl-combine)
-  xsdk_add_xex(meridian TITLE_ID 0x424D3030 NAME "BLACK MERIDIAN" VERSION 0.3.0.0)
+  xsdk_add_xex(meridian TITLE_ID 0x424D3030 NAME "BLACK MERIDIAN" VERSION 0.3.1.0)
 else()
   target_sources(meridian PRIVATE src/pc.cpp src/gl.cpp)
   find_library(GL_LIBRARY NAMES GL libGL.so.1 REQUIRED)
@@ -60,6 +60,7 @@ else()
   add_test(NAME bots COMMAND bot_tests)
   add_test(NAME scene COMMAND meridian --replay)
   add_test(NAME combat COMMAND meridian --match)
-  set_tests_properties(scene combat range bots PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy;LIBGL_ALWAYS_SOFTWARE=1;MESA_SHADER_CACHE_DISABLE=true")
+  add_test(NAME review COMMAND meridian --review)
+  set_tests_properties(scene combat range bots review PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy;LIBGL_ALWAYS_SOFTWARE=1;MESA_SHADER_CACHE_DISABLE=true")
   add_test(NAME packaging COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/tools_test.py")
 endif()

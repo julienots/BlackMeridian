@@ -40,6 +40,7 @@ void Game::shoot(){
     Vec dir=c.forward();
     float closest=300;
     for(unsigned i=0;i<scene.wallCount;i++)closest=fminf(closest,trace(c.pos,dir,scene.walls[i]));
+    if(review){spark=c.pos+dir*closest;return;}
     if(match){shotAtRivals(dir,closest);return;}
     int winner=-1;
     bool head=false;
@@ -79,12 +80,14 @@ void Game::tick(Input in,float delta){
             if(edge&(Start|A))screen=Screen::Playing;
             if(edge&B){
                 screen=Screen::Title;
-                ads=0;flash=0;
+                ads=0;flash=0;review=false;holster=false;
             }
-        }else if(edge&(A|Start)){
+        }else if(edge&(A|Start|RS)){
             Game fresh;
             fresh.match=match;fresh.difficulty=difficulty;fresh.seed=seed;
-            if(match)fresh.startMatch();
+            fresh.review=edge&RS;
+            if(fresh.review)fresh.eye.pitch=-.155f;
+            else if(match)fresh.startMatch();
             fresh.record=record;fresh.english=english;fresh.previous=p.buttons;
             fresh.screen=Screen::Playing;
             *this=fresh;
@@ -103,13 +106,15 @@ void Game::tick(Input in,float delta){
     }
 }
 void Game::update(Pad p,unsigned edge){
-    if(++step>=duration()){screen=Screen::Score;return;}
-    if(match){
+    if(++step>=duration()&&!review){screen=Screen::Score;return;}
+    if(review){
+        if(edge&RS)holster=!holster;
+    }else if(match){
         ai();
         if(revive||screen!=Screen::Playing)return;
     }
     if(swap)--swap;
-    if((edge&Y)&&!swap){
+    if((edge&Y)&&!swap&&!review){
         stock[gun]=ammo;gun=(gun+1)%3;ammo=stock[gun];
         swap=17;reload=flash=0;
     }
@@ -122,7 +127,7 @@ void Game::update(Pad p,unsigned edge){
     if(!swap&&!reload&&ammo<w.capacity&&((edge&X)||(!ammo&&!delay))){
         reload=w.reload;trigger(Magazine);
     }
-    ads=approach(ads,p.lt>45&&!reload&&!swap?1:0,.103f);
+    ads=approach(ads,p.lt>45&&!reload&&!swap&&!holster?1:0,.103f);
     eye.yaw+=axis(p.rx)*dt*3*(1-.6f*ads);
     eye.pitch=limit(eye.pitch+axis(p.ry)*dt*2*(1-.6f*ads),-1.3f,1.3f);
     float s=sinf(eye.yaw),c=cosf(eye.yaw);
@@ -150,7 +155,11 @@ void Game::update(Pad p,unsigned edge){
         else{feet.z=w.z+copysignf(b,z);velocity.z=0;}
     };
     for(unsigned i=0;i<scene.wallCount;i++)collide(scene.walls[i]);
-    if(!match)for(int i=0;i<count;i++){
+    if(review){
+        feet.x=limit(feet.x,-10,10);
+        feet.z=limit(feet.z,-4,16);
+        collide({0,4,.74f,.85f,2});
+    }else if(!match)for(int i=0;i<count;i++){
         Vec t=target(i).center;
         collide({t.x,t.z,.62f,.32f,2});
     }
@@ -164,7 +173,7 @@ void Game::update(Pad p,unsigned edge){
     kick+=spring*dt;
     eye.pitch=limit(eye.pitch+kick-prev,-1.3f,1.3f);
     eye.pos=feet+Vec{0,1.7f-.61f*crouch+.018f*sinf(walk*2)*(1-ads),0};
-    if(p.rt>45&&!swap&&!delay&&!reload&&ammo){
+    if(p.rt>45&&!holster&&!swap&&!delay&&!reload&&ammo){
         shoot();
         if(match&&kills>=15)screen=Screen::Score;
     }
@@ -180,7 +189,11 @@ void Game::draw(Text text) const {
     Vec light=active?Vec{1,1,1}:Vec{.44f,.51f,.54f};
     scene.show(0,camera.view(fov,true),light,0);
     scene.show(1,vp,light);
-    if(match){
+    if(review){
+        scene.show(45,vp,light);
+        scene.show(41,vp,light);
+        scene.show(40,vp,light);
+    }else if(match){
         if(screen!=Screen::Title)showRivals(vp,light);
     }else for(int i=0;i<count;i++){
         Vec center=target(i).center;
@@ -190,7 +203,7 @@ void Game::draw(Text text) const {
         scene.show(7,base*move({0,.86f,0})*turn(0,tilt)*move({0,-.86f,0}),light);
     }
     if(flash)scene.show(8,vp*move(spark),{2,1.5f,1},0);
-    if(screen!=Screen::Title&&!revive){
+    if(screen!=Screen::Title&&!revive&&!holster){
         Matrix p=lens(1.02f-.14f*ads);
         for(unsigned i=2;i<16;i+=4)p.m[i]*=.35f;
         float hip=1-ads;
@@ -204,9 +217,13 @@ void Game::draw(Text text) const {
             light={1.43f,1.19f,1.03f};
             scene.show(5,weapon*move({0,0,gun==1?-.158f:gun==2?.137f:0}),{2.4f,1.38f,.84f},0);
         }
-        scene.show(gun==0?2:19+gun,weapon,light,0);
-        scene.show(3,weapon*move({0,-reloadMotion*.234f,0}),light,0);
-        scene.show(4,weapon*move({-.09f*reloadMotion,-.2f*reloadMotion,-.14f*reloadMotion-(gun==1?.047f:0)}),light,0);
+        scene.show(review?42:gun==0?2:19+gun,weapon,light,0);
+        scene.show(review?43:3,weapon*move({0,-reloadMotion*.234f,0}),light,0);
+        scene.show(review?44:4,weapon*move({-.09f*reloadMotion,-.2f*reloadMotion,-.14f*reloadMotion-(gun==1?.047f:0)}),light,0);
+    }
+    if(review&&active){
+        if(ads>.9f)text(635,350,1,0xffff4332,"●");
+        return;
     }
     // Orthographic overlay at Z=0, issued before SDK glyphs switch the pipeline.
     constexpr Vec paper{.955f,.958f,.908f},gold{1,.656f,.214f},base{.057f,.079f,.092f};
@@ -332,7 +349,10 @@ void Game::draw(Text text) const {
             snprintf(line,sizeof line,"LB / RB    %s",levels[difficulty+(english?4:0)]);
             if(screen==Screen::Pause)snprintf(line,sizeof line,"15   /   90 SEC");
         }else snprintf(line,sizeof line,"RECORD   %04u",record);
+        if(review)snprintf(line,sizeof line,"20 M  x  20 M");
         label(84,419,2,white,line);
+        if(screen==Screen::Title)
+            label(84,472,1,white,english?"RS   REVIEW BAY   /   20 M x 20 M":"RS   SCÈNE TÉMOIN   /   20 M x 20 M");
         label(84,526,2,amber,screen==Screen::Pause?(english?"A   /   RESUME":"A   /   REPRENDRE"):
               (english?"A   /   START":"A   /   DÉMARRER"));
         label(84,612,1,white,english?"Y   FRANÇAIS       BACK   QUIT":"Y   ENGLISH       BACK   QUITTER");

@@ -65,7 +65,7 @@ struct Rival {
 float trace(Vec from,Vec direction,const Cover& wall);
 bool loadTactics(FILE* file);
 struct Game {
-    bool match=true;
+    bool match=true,review=false,holster=false;
     unsigned difficulty=1,gun=0,stock[3]{30,40,12},seed=47;
     unsigned kills=0,deaths=0,revive=0,damage=0,rest=0,frag=0,swap=0;
     float bearing=0;

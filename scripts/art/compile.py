@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 from geometry import parts
 from yard import yard,obstacles
-import armory, wave, navigation, operator_mesh
+import armory, wave, navigation, operator_mesh, review
 
 root=Path('assets/materials')
 target=Path(sys.argv[1])
@@ -19,7 +19,7 @@ def material(name):
         layer=np.zeros((512,512))
         for n in (10,24,46,74):
             layer+=np.array(Image.fromarray(rng.normal(size=(n,n)).astype('float32')).resize((512,512),Image.Resampling.BICUBIC))
-        values=np.select([layer< -1.6,layer<0,layer<1.6],[69,116,158],210)
+        values=np.select([layer< -1.6,layer<0,layer<1.6],[75,112,147],185)
         weave=values+rng.normal(0,15,values.shape)+np.tile([8,-8],256)
         return Image.fromarray(np.clip(weave,0,255).astype('uint8')).convert('RGB')
     if name=='white':return Image.new('RGB',(16,16),'white')
@@ -49,6 +49,7 @@ for ids in ((2,3,4),(20,3,4),(21,3,4),range(30,36)):
     print('model',ids[0],sum(len(v)//3 for (m,t),v in parts.items() if m in ids),'triangles')
 armory.targets()
 armory.interface()
+review.bake()
 batches=[(model,mat,v[i:i+60000]) for (model,mat),v in parts.items() for i in range(0,len(v),60000)]
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:

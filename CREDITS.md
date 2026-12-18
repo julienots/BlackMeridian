@@ -34,3 +34,5 @@ Les empreintes des fichiers utilisés au build figurent dans assets/SHA256SUMS d
 ## Mêlée J3
 
 Sentinelle, Silex 9, Isobar 12, texture de camouflage, carte de navigation et HUD du match sont des créations du projet. Les modèles des armes partagent des composants du Fracture 06. Les effets audio distants proviennent des mêmes prises CC0 que le stand. Aucune animation externe.
+
+Scène témoin • Occlusion et ombre issues de la géométrie originale. Précalcul hors ligne via Blender 4.3.2, scripts/blender/bake_review.py, sans modèle externe.

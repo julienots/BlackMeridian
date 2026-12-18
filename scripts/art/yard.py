@@ -51,7 +51,7 @@ def ground():
             box(x,.004,z,.075,.005,1.72,(1.28,.97,.45) if abs(x)>2 else (1.33,1.37,1.41),CAST,1.1)
     for z in (1,9,17,25):
         box(0,.007,z,3.8,.005,.09,(1.65,1.2,.57),CAST,1)
-    for _ in range(310):
+    for _ in range(230):
         x=rnd.uniform(-10,10); z=rnd.uniform(-4,28)
         if abs(x)<2:continue
         r=rnd.uniform(.009,.058)

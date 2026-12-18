@@ -4,7 +4,7 @@ import zipfile
 import hashlib
 root=Path(__file__).resolve().parents[1]
 src=root/'build/pc'
-out=root/'dist/BlackMeridian-J3-PC-Linux.zip'
+out=root/'dist/BlackMeridian-J3-Temoin-PC-Linux.zip'
 out.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED) as z:
     for name in ('meridian','assets/theme.bin','assets/field.bin'):

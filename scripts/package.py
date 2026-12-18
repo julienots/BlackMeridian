@@ -45,7 +45,7 @@ def package(sdk):
     commit = subprocess.check_output(['git', '-C', ROOT, 'rev-parse', 'HEAD'], text=True).strip()
     manifest = {'source': commit, 'xsdk': rev, 'sha256': {k: sha(v) for k, v in files.items()}}
     files['manifest.json'] = (json.dumps(manifest, indent=2, sort_keys=True) + '\n').encode()
-    archive = ROOT / 'dist/BlackMeridian-J3.zip'
+    archive = ROOT / 'dist/BlackMeridian-J3-Temoin.zip'
     archive.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(archive, 'w') as stream:
         for name, data in sorted(files.items()):
