@@ -48,6 +48,7 @@ struct Input {
     Pad pad{};
     float dx=0,dy=0;
 };
+enum class Mode {Free,Teams,Last,Range};
 enum class Screen {Title,Playing,Pause,Score};
 struct Target { Vec center; float width,phase; };
 struct Weapon {
@@ -65,7 +66,17 @@ struct Rival {
 float trace(Vec from,Vec direction,const Cover& wall);
 bool loadTactics(FILE* file);
 struct Game {
-    bool match=true,review=false,holster=false;
+    Mode mode=Mode::Free;
+    bool review=false,holster=false;
+    unsigned row=0;
+    bool match() const { return mode!=Mode::Range; }
+    bool teams() const { return mode==Mode::Teams; }
+    bool last() const { return mode==Mode::Last; }
+    int botCount() const { return teams()?5:6; }
+    bool ally(int i) const { return teams() && (i<2 || i==6); }
+    unsigned teamScore(bool ours) const;
+    unsigned survivors() const;
+    bool finished() const;
     unsigned difficulty=1,gun=0,stock[3]{30,40,12},seed=47;
     unsigned kills=0,deaths=0,revive=0,damage=0,rest=0,frag=0,swap=0;
     float bearing=0;
@@ -73,7 +84,7 @@ struct Game {
     Rival bots[6]{};
     unsigned random();
     unsigned maxKills() const;
-    unsigned duration() const {return match?5400:3600;}
+    unsigned duration() const {return !match()?3600:teams()?7200:5400;}
     void startMatch();
     void ai();
     void shotAtRivals(Vec dir,float distance);

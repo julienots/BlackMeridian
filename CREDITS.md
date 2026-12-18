@@ -36,3 +36,9 @@ Les empreintes des fichiers utilisés au build figurent dans assets/SHA256SUMS d
 Sentinelle, Silex 9, Isobar 12, texture de camouflage, carte de navigation et HUD du match sont des créations du projet. Les modèles des armes partagent des composants du Fracture 06. Les effets audio distants proviennent des mêmes prises CC0 que le stand. Aucune animation externe.
 
 Scène témoin • Occlusion et ombre issues de la géométrie originale. Précalcul hors ligne via Blender 4.3.2, scripts/blender/bake_review.py, sans modèle externe.
+
+## 0.3.3 • Quai étendu
+
+- Prises CC0 de kurt, [Gunshots](https://opengameart.org/content/gunshots). Silex 9 utilise 22 Pistol.wav de 0,137 à 0,536 s. Isobar 12 utilise Black Powder.wav de 0,133 à 0,783 s. Fracture 06 utilise report.wav préparé en J2. Les trois tirs combinent une prise principale, une seconde couche plus grave et des réflexions retardées. Les noms des sources ne désignent pas les armes fictives du jeu.
+- SpringySpringo, [Gun Reload Sounds](https://opengameart.org/content/gun-reload-sounds), CC0. Mécanique extraite de shotguncock_0.wav de 0,042 à 0,204 s. Sélecteur issu de magazine.wav de 1,014 à 1,144 s. Conversion PCM mono 48 kHz et fondus avant intégration.
+- Tissage, métal rayé, lunettes et équipements générés dans scripts/art. L’anodisation utilise la photo de métal et les reflets réemploient le panorama CC0 déjà crédités en J1.

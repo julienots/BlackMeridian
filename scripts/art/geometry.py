@@ -20,11 +20,12 @@ def light(c,n):
     x,y,z=n
     if model in (2,3,4,20,21):
         # Warm edge light on anodised steel, softer response for the sleeve.
-        gleam=max(0,-.624*x+.772*y-.12*z)**12
+        gleam=.46*max(0,-.624*x+.772*y-.12*z)**16
+        gleam+=.24*max(0,.39*x+.62*y-.68*z)**28
         if model==4:gleam*=.18
-        fill=.12*max(0,-x)
+        fill=.063*max(0,-x)
         sheen=add(c,mul((1.12,.99,.81),gleam+fill))
-        return tint(sheen,(.97+.54*y,.994+.46*y,1.05+.31*y))
+        return tint(sheen,(.88+.43*y,.93+.42*y,1.02+.31*y))
     sun=max(0,.63*x+.56*y+.54*z)
     return tint(c,(.51+.21*y+.77*sun,.59+.23*y+.53*sun,.69+.26*y+.29*sun))
 

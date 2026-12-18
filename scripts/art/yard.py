@@ -27,8 +27,8 @@ def atmosphere():
     g.model=1
 
 def ground():
-    xs=np.arange(-13,13.01,.25)
-    zs=np.arange(-6,31.01,.25)
+    xs=np.arange(-16,16.01,.4)
+    zs=np.arange(-8,36.01,.4)
     x,z=np.meshgrid(xs,zs)
     light=np.ones_like(x)
     ao=np.ones_like(x)
@@ -40,22 +40,22 @@ def ground():
         b=np.minimum(np.minimum((cx-x+w/2)/1.12,(cz-z+d/2)/.964),h)
         light=np.minimum(light,1-np.clip((b-a)*6,0,1))
     v=ao*(1+.07*np.cos(.38*x+.44*z)+.045*np.sin(1.9*x-z))
-    rgb=np.stack([v*(.83+.96*light),v*(.94+.65*light),v*(1.07+.32*light)],axis=-1).tolist()
+    rgb=np.stack([v*(.6+1.06*light),v*(.735+.82*light),v*(.885+.52*light)],axis=-1).tolist()
     for j,z0 in enumerate(zs[:-1]):
         for i,x0 in enumerate(xs[:-1]):
             corners=[(i,j),(i+1,j),(i+1,j+1),(i,j+1)]
             quad(ROAD,[(xs[a],0,zs[b]) for a,b in corners],[rgb[b][a] for a,b in corners],
                  [((xs[a]+.195*zs[b])/5,(zs[b]-.195*xs[a])/5) for a,b in corners])
-    for x in (-9.8,-1.85,1.85,9.8):
-        for z in range(-4,28,2):
+    for x in (-14.65,-1.85,1.85,14.65):
+        for z in range(-6,35,2):
             box(x,.004,z,.075,.005,1.72,(1.28,.97,.45) if abs(x)>2 else (1.33,1.37,1.41),CAST,1.1)
-    for z in (1,9,17,25):
+    for z in (-5,1,9,17,25,33):
         box(0,.007,z,3.8,.005,.09,(1.65,1.2,.57),CAST,1)
     for _ in range(230):
-        x=rnd.uniform(-10,10); z=rnd.uniform(-4,28)
+        x=rnd.uniform(-15,15); z=rnd.uniform(-7,35)
         if abs(x)<2:continue
         r=rnd.uniform(.009,.058)
-        tube((x,0,z),(x+.012,r*.56,z),r,(.66,.61,.53),SAND,6,r*.67)
+        tube((x,0,z),(x+.012,r*.56,z),r,(.66,.61,.53),SAND,4,r*.67)
 
 def crane(x,z,h,s):
     for k in (-1,1):
@@ -115,7 +115,13 @@ def container(x,z,base,colour):
     for k in (-1,1):
         xx=x+k*1.25
         for i in range(22):
-            box(xx,base+1.3,a+.28+i*.26,.105,2.33,.115,mul(colour,1.3),CAST,2,.014)
+            # Folded corrugation, without hidden backs or caps.
+            t=a+.28+i*.26
+            for (u,r),(v,q),shade in [((-.081,0),(-.05,.049),.69),((-.05,.049),(.05,.049),1.18),((.05,.049),(.081,0),.88)]:
+                xa=xx+k*(r+.012)
+                xb=xx+k*(q+.012)
+                face([(xa,base+.14,t+u),(xa,base+2.44,t+u),(xb,base+2.44,t+v),(xb,base+.14,t+v)],
+                     mul(colour,shade),CAST,2,(k,0,0))
         for y in (base+.067,base+2.52):
             box(xx,y,z,.17,.13,6.12,colour)
             box(x,y,z+k*3,2.56,.13,.14,colour)
@@ -157,26 +163,26 @@ def barrier(x,z,w):
 
 def yard():
     atmosphere()
-    hangar(0,35,18,12,8)
-    hangar(-16,9,10,26,6.2)
-    hangar(16,19,10,24,7.3)
-    hangar(2,-11,28,12,6)
+    hangar(0,42,32,12,8)
+    hangar(-21,9,10,29,6.2)
+    hangar(21,19,10,27,7.3)
+    hangar(0,-14,32,12,6)
     crane(-17,42,19,1); crane(29,35,15,-1)
     for i in range(5):
         h=3.9+.68*i
-        tube((-10.55,h,10),(-10.55,h,28),.16,steel,segments=12)
+        tube((-15.56,h,10),(-15.56,h,28),.16,steel,segments=12)
         for z in range(10,29,3):
-            tube((-10.55,h,z),(-10.55,h,z+.095),.192,zinc,segments=12)
-    for x,z,h in [(-9,33,12),(11,34,11),(13,42,15),(-25,29,18),(14,-1,13)]:
+            tube((-15.56,h,z),(-15.56,h,z+.095),.192,zinc,segments=12)
+    for x,z,h in [(-19,33,12),(19,35,11),(23,42,15),(-25,29,18),(19,-1,13)]:
         tube((x,0,z),(x,h,z),2.9,(1.08,1.15,1.15),CAST,segments=32,scale=6)
         for y in (h-.25,h*.56,h*.31):tube((x,y,z),(x,y+.15,z),2.99,steel,segments=32)
         tube((x,h,z),(x,h+1.3,z),2.96,steel,segments=32,r2=.8)
         tube((x,h,z),(x,h+3,z),.35,steel)
-    for x in (-10.9,10.9):
-        box(x,1.42,12,.28,2.84,34,wall,CAST)
+    for x in (-15.9,15.9):
+        box(x,1.42,14,.28,2.84,44,wall,CAST)
         for y in (2.96,3.36,3.8,4.25):
-            tube((x,y,-5),(x,y,29),.032,black)
-        for z in range(-5,30,3):
+            tube((x,y,-8),(x,y,36),.032,black)
+        for z in range(-8,37,3):
             tube((x,0,z),(x,4.36,z),.066,steel)
         for z in (2,22):
             tube((x,0,z),(x,8,z),.14,steel,r2=.073)
@@ -185,10 +191,10 @@ def yard():
                 for j in range(2):box(x-.63+i*.42,7.52+j*.53,z-.10,.35,.37,.08,(2.3,2,1.52))
             cable((x,7.23,z),(-x,7.56,z-.32),1.22 if x<0 else 1.57)
         for i in range(3):cable((x,7.2+i*.2,2),(x,7.6,22),1+i*.36)
-    for x,z,c in [(-7,8,blue),(7,13,red),(-7,21,red),(5,24,blue),(8,24,blue)]:
+    for x,z,c in [(-12,15,red),(12,4,blue),(12,28,red),(-7,8,blue),(7,13,red),(-7,21,red),(5,24,blue),(8,24,blue)]:
         container(x,z,0,c)
         if z in (8,24):container(x,z,2.58,(.66,.59,.42) if z==8 else red)
-    for x,z,w in [(-3,6,2.6),(3.3,8,2.8),(.2,14,3.7),(-3.3,20,2.4),(2.6,20,2.4),(-7,1,4),(7,4,3.5)]:
+    for x,z,w in [(-3,6,2.6),(3.3,8,2.8),(.2,14,3.7),(-3.3,20,2.4),(2.6,20,2.4),(-7,1,4),(7,4,3.5),(-12,5,3.8),(12,13,3.5),(-12,25,3.9),(12,20,3.6),(-6,30,4),(2,31,4),(7,-3,4),(-4,-4,4)]:
         barrier(x,z,w)
     for x,z in [(-8,3),(8,8),(-6,14),(4,16),(-4,25)]:
         for i in range(2):
@@ -197,8 +203,37 @@ def yard():
             for y in (.04,.29,.62,.9):tube((xx,y,z),(xx,y+.024,z),.316,steel,segments=20)
             tube((xx,.43,z),(xx,.54,z),.301,paint,segments=20)
         obstacles.append((x+.32,z,1.25,.62,.94))
+    # Two pump islands break up the new outer routes. Keep all pipework
+    # inside the same collision footprint as the concrete plinth.
+    for x,z in ((-11,-2),(10,33),(-11,31),(12,17)):
+        obstacles.append((x,z,3.5,2.2,3.4))
+        box(x,.24,z,3.5,.48,2.2,wall,CAST,1.6,.15)
+        for side in (-1,1):
+            xx=x+side*.84
+            tube((xx,.47,z),(xx,3.15,z),.78,(.62,.76,.76),CAST,20,scale=2)
+            tube((xx,3.15,z),(xx,3.4,z),.78,steel,WHITE,20,.36)
+            for y in (.63,1.31,2.99):
+                tube((xx,y,z),(xx,y+.075,z),.795,paint if y==1.31 else steel,WHITE,16,caps=False)
+            tube((xx,.55,z-.82),(xx,2.8,z-.82),.061,steel)
+        tube((x-.84,2.8,z-.82),(x+.84,2.8,z-.82),.062,paint)
     # Service bay stencil, fitted to the front of the centre shed.
     for i,mask in enumerate(("1110111","1010001","1010010","1010010","1110010")):
         for j,k in enumerate(mask):
-            if k=="1":box((j-3)*.31,6.9-.32*i,28.57,.304,.317,.025,(1.8,1.48,.93))
+            if k=="1":box((j-3)*.31,6.9-.32*i,35.57,.304,.317,.025,(1.8,1.48,.93))
+    # Cast drains and bundles of service hoses at the lane entrances.
+    for x,z in [(-2,3),(7,6),(-10,22),(10,10),(-1,28),(8,19),(-6,13)]:
+        box(x,.008,z,1.34,.011,.375,black,CAST,.43)
+        for j in range(19):
+            box(x-.63+j*.07,.016,z,.036,.012,.342,steel,RUST,.43)
+        for s in (-1,1):
+            box(x,.017,z+s*.181,1.36,.017,.024,steel,RUST,.48)
+    for x,z in [(-6,4),(7,9),(-7,17),(12,23)]:
+        for i in range(2):
+            last=(x,.027,z)
+            for k in range(1,33):
+                t=k/32
+                angle=t*2*pi
+                end=(x+sin(angle)*(1+t*.23)+i*.052,.026+.012*i,z+(cos(angle)-1)*(.54+.08*t))
+                tube(last,end,.024,black if not i else (.34,.205,.117),segments=6,caps=False)
+                last=end
     ground()

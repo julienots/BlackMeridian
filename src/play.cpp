@@ -32,7 +32,7 @@ float trace(Vec from,Vec direction,const Cover& wall){
 void Game::shoot(){
     const auto& w=weapons[gun];
     --ammo; ++shots; delay=w.interval; flash=3; spring+=w.kick;
-    trigger(Report);
+    trigger(gun==0?Report:gun==1?Smg:Precision);
     Camera c=eye;
     float spread=(1-ads)*(w.spread+kick*.13f);
     c.yaw+=spread*sinf(shots*37.f);
@@ -41,7 +41,7 @@ void Game::shoot(){
     float closest=300;
     for(unsigned i=0;i<scene.wallCount;i++)closest=fminf(closest,trace(c.pos,dir,scene.walls[i]));
     if(review){spark=c.pos+dir*closest;return;}
-    if(match){shotAtRivals(dir,closest);return;}
+    if(match()){shotAtRivals(dir,closest);return;}
     int winner=-1;
     bool head=false;
     for(int i=0;i<count;i++){
@@ -70,24 +70,41 @@ void Game::tick(Input in,float delta){
     previous=p.buttons;
     if(edge&Back){quit=true;return;}
     if(screen!=Screen::Playing){
-        if(edge&Y)english=!english;
-        if(screen!=Screen::Pause){
-            if(edge&(Left|Right|X)){match=!match;screen=Screen::Title;}
-            if(edge&LB)difficulty=(difficulty+3)%4;
-            if(edge&RB)difficulty=(difficulty+1)%4;
-        }
+        if(edge&(Up|Down|Left|Right|LB|RB|A|B|Y|X))trigger(Selector);
         if(screen==Screen::Pause){
-            if(edge&(Start|A))screen=Screen::Playing;
-            if(edge&B){
+            if(edge&(Up|Down|Left|Right))row^=1;
+            if((edge&B)||((edge&A)&&row)){
                 screen=Screen::Title;
-                ads=0;flash=0;review=false;holster=false;
-            }
-        }else if(edge&(A|Start|RS)){
+                ads=0;flash=0;review=false;holster=false;row=0;
+            }else if(edge&(Start|A)){screen=Screen::Playing;row=0;}
+            return;
+        }
+        if(screen==Screen::Score && (edge&(B|Up|Down|Left|Right))){
+            screen=Screen::Title;row=0;ads=0;flash=0;
+            return;
+        }
+        if(edge&Y)english=!english;
+        if(edge&X){mode=match()?Mode::Range:Mode::Free;row=0;screen=Screen::Title;}
+        if(edge&LB)difficulty=(difficulty+3)%4;
+        if(edge&RB)difficulty=(difficulty+1)%4;
+        if(edge&(Up|Down))row=(row+((edge&Up)?3:1))%4;
+        if(!match()&&row==2)row=(edge&Up)?1:3;
+        if(edge&(Left|Right)){
+            bool back=edge&Left;
+            if(row==0)mode=Mode((unsigned(mode)+(back?3:1))%4);
+            if(row==1)gun=(gun+(back?2:1))%3;
+            if(row==2)difficulty=(difficulty+(back?3:1))%4;
+            if(row==3)english=!english;
+        }
+        if(edge&(A|Start|RS)){
             Game fresh;
-            fresh.match=match;fresh.difficulty=difficulty;fresh.seed=seed;
+            fresh.mode=mode;fresh.difficulty=difficulty;fresh.seed=seed;
             fresh.review=edge&RS;
+            fresh.gun=fresh.review?0:gun;
+            for(unsigned i=0;i<3;i++)fresh.stock[i]=weapons[i].capacity;
+            fresh.ammo=fresh.stock[fresh.gun];
             if(fresh.review)fresh.eye.pitch=-.155f;
-            else if(match)fresh.startMatch();
+            else if(match())fresh.startMatch();
             fresh.record=record;fresh.english=english;fresh.previous=p.buttons;
             fresh.screen=Screen::Playing;
             *this=fresh;
@@ -109,13 +126,14 @@ void Game::update(Pad p,unsigned edge){
     if(++step>=duration()&&!review){screen=Screen::Score;return;}
     if(review){
         if(edge&RS)holster=!holster;
-    }else if(match){
+    }else if(match()){
         ai();
         if(revive||screen!=Screen::Playing)return;
     }
     if(swap)--swap;
-    if((edge&Y)&&!swap&&!review){
-        stock[gun]=ammo;gun=(gun+1)%3;ammo=stock[gun];
+    if((edge&(Y|Left|Right))&&!swap&&!review){
+        stock[gun]=ammo;gun=(gun+((edge&Left)?2:1))%3;ammo=stock[gun];
+        trigger(Selector);
         swap=17;reload=flash=0;
     }
     const auto& w=weapons[gun];
@@ -145,8 +163,8 @@ void Game::update(Pad p,unsigned edge){
     Vec old=feet;
     feet=feet+velocity*dt;
     if(feet.y<=0){feet.y=0;velocity.y=0;}
-    feet.x=limit(feet.x,-10.36f,10.36f);
-    feet.z=limit(feet.z,-4.36f,28.28f);
+    feet.x=limit(feet.x,-15.36f,15.36f);
+    feet.z=limit(feet.z,-7.36f,35.28f);
     auto collide=[&](Cover w){
         float x=feet.x-w.x,z=feet.z-w.z;
         float a=w.w*.5f+.31f,b=w.d*.5f+.31f;
@@ -159,7 +177,7 @@ void Game::update(Pad p,unsigned edge){
         feet.x=limit(feet.x,-10,10);
         feet.z=limit(feet.z,-4,16);
         collide({0,4,.74f,.85f,2});
-    }else if(!match)for(int i=0;i<count;i++){
+    }else if(!match())for(int i=0;i<count;i++){
         Vec t=target(i).center;
         collide({t.x,t.z,.62f,.32f,2});
     }
@@ -175,25 +193,35 @@ void Game::update(Pad p,unsigned edge){
     eye.pos=feet+Vec{0,1.7f-.61f*crouch+.018f*sinf(walk*2)*(1-ads),0};
     if(p.rt>45&&!holster&&!swap&&!delay&&!reload&&ammo){
         shoot();
-        if(match&&kills>=15)screen=Screen::Score;
+        if(match()&&finished())screen=Screen::Score;
     }
 }
 void Game::draw(Text text) const {
     scene.draws=scene.submitted=0;
     bool active=screen==Screen::Playing;
     Camera camera=eye;
-    if(screen==Screen::Title)camera={{-4.92f,1.52f,2.1f},.385f,.088f};
+    bool title=screen==Screen::Title;
+    if(title)camera={{1.21f,1.52f,2.43f},-1.10f,-.19f};
     const auto& w=weapons[gun];
-    float fov=1.05f-w.zoom*ads;
+    float fov=title?.78f:1.05f-w.zoom*ads;
     Matrix vp=camera.view(fov);
-    Vec light=active?Vec{1,1,1}:Vec{.44f,.51f,.54f};
+    Vec light=active?Vec{.94f,.953f,.99f}:Vec{.365f,.435f,.485f};
     scene.show(0,camera.view(fov,true),light,0);
     scene.show(1,vp,light);
-    if(review){
+    if(title){
+        if(row==1){
+            float distance=gun==1?1.67f:gun==2?2.23f:1.98f;
+            auto preview=lens(.78f)*move({.376f*distance,.092f,distance})*turn(-1.58f,-.08f,-.09f)*
+                         move({0,0,gun==1?-.36f:gun==2?-.54f:-.43f});
+            scene.show(gun==0?2:19+gun,preview,{1.34f,1.31f,1.28f},0);
+            scene.show(24,preview,{1.14f,1.16f,1.18f},0);
+            scene.show(3,preview,{1.23f,1.20f,1.18f},0);
+        }else scene.show(40,vp,{1.27f,1.25f,1.21f});
+    }else if(review){
         scene.show(45,vp,light);
         scene.show(41,vp,light);
         scene.show(40,vp,light);
-    }else if(match){
+    }else if(match()){
         if(screen!=Screen::Title)showRivals(vp,light);
     }else for(int i=0;i<count;i++){
         Vec center=target(i).center;
@@ -202,7 +230,7 @@ void Game::draw(Text text) const {
         float tilt=down[i]?limit(fminf(float(130-down[i]),float(down[i]))*.12f,0,1.52f):0;
         scene.show(7,base*move({0,.86f,0})*turn(0,tilt)*move({0,-.86f,0}),light);
     }
-    if(flash)scene.show(8,vp*move(spark),{2,1.5f,1},0);
+    if(active&&flash)scene.show(8,vp*move(spark),{2,1.5f,1},0);
     if(screen!=Screen::Title&&!revive&&!holster){
         Matrix p=lens(1.02f-.14f*ads);
         for(unsigned i=2;i<16;i+=4)p.m[i]*=.35f;
@@ -213,11 +241,12 @@ void Game::draw(Text text) const {
                    -.099f-.071f*hip-.21f*sinf(swap*3.14159f/17)+.002f*hip*sinf(step*.038f)-reloadMotion*.014f,
                    .012f-kick*1.1f};
         Matrix weapon=p*move(origin)*turn(-.132f*hip-.36f*reloadMotion,.036f*hip+kick*2+.23f*reloadMotion,-.055f*hip+.94f*reloadMotion);
-        if(flash){
+        if(active&&flash){
             light={1.43f,1.19f,1.03f};
             scene.show(5,weapon*move({0,0,gun==1?-.158f:gun==2?.137f:0}),{2.4f,1.38f,.84f},0);
         }
         scene.show(review?42:gun==0?2:19+gun,weapon,light,0);
+        if(ads<.38f&&gun!=1)scene.show(gun==0?22:23,weapon,{1,1,1},0);
         scene.show(review?43:3,weapon*move({0,-reloadMotion*.234f,0}),light,0);
         scene.show(review?44:4,weapon*move({-.09f*reloadMotion,-.2f*reloadMotion,-.14f*reloadMotion-(gun==1?.047f:0)}),light,0);
     }
@@ -239,29 +268,54 @@ void Game::draw(Text text) const {
         }
     };
     if(!active){
-        if(screen==Screen::Score&&match)rect(791,110,412,451,base);
+        if(title){
+            rect(68,62,644,594,{.045f,.069f,.083f});
+            rect(68,62,6,129,gold);
+            rect(103,201,573,2,{.2f,.25f,.27f});
+            for(unsigned i=0;i<4;i++){
+                float y=224+i*65;
+                rect(99,y,580,59,i==row?Vec{.96f,.678f,.259f}:Vec{.092f,.127f,.144f});
+            }
+            rect(100,553,577,2,{.2f,.25f,.27f});
+            if(row==1){
+                rect(753,481,447,108,base);
+                rect(753,481,4,108,gold);
+            }
+        }else{
+        if(screen==Screen::Score&&match())rect(791,110,412,451,base);
         rect(67,155,4,28,gold);
-        rect(68,508,355,72,base);
-        rect(68,508,4,72,gold);
+        if(screen==Screen::Score){
+            rect(68,508,355,72,base);
+            rect(68,508,4,72,gold);
+        }
+        if(screen==Screen::Pause){
+            rect(68,394,420,65,row?base:gold);
+            rect(68,468,420,65,row?gold:base);
+        }
+        }
     }else{
         rect(66,40,168,65,base);
         rect(66,40,4,65,gold);
-        if(match){
-            digits(kills,2,82,50,1,paper);
-            digits(maxKills(),2,168,50,1,gold);
+        if(match()){
+            digits(teams()?teamScore(true):kills,2,82,50,1,paper);
+            digits(teams()?teamScore(false):last()?survivors():maxKills(),2,168,50,1,gold);
             rect(140,46,2,48,gold);
             // North-up minimap. Only audible shots disclose an opponent.
             rect(1084,40,126,180,base);
             rect(1090,48,114,164,{.14f,.17f,.18f});
             for(unsigned j=0;j<scene.wallCount;j++){
                 const auto& c=scene.walls[j];
-                if(fabsf(c.x)>10.5f||c.z< -4||c.z>28)continue;
-                rect(1147+4.9f*(c.x-c.w*.5f),190-4.9f*(c.z+c.d*.5f),
-                     c.w*4.9f,fmaxf(2,c.d*4.9f),{.36f,.405f,.407f});
+                if(fabsf(c.x)>15.5f||c.z< -7||c.z>35)continue;
+                rect(1147+3.52f*(c.x-c.w*.5f),179-3.52f*(c.z+c.d*.5f),
+                     c.w*3.52f,fmaxf(2,c.d*3.52f),{.36f,.405f,.407f});
             }
-            for(const auto& b:bots)if(b.radar&&!b.respawn&&(b.pos-feet).length()<16)
-                rect(1144+4.9f*b.pos.x,187-4.9f*b.pos.z,6,6,{1,.287f,.112f});
-            float px=1147+4.9f*feet.x,py=190-4.9f*feet.z;
+            for(int i=0;i<botCount();i++){
+                auto& b=bots[i];
+                if(!b.respawn&&(ally(i)||(b.radar&&(b.pos-feet).length()<16)))
+                    rect(1144+3.52f*b.pos.x,176-3.52f*b.pos.z,6,6,
+                         ally(i)?Vec{.28f,.86f,1}:Vec{1,.287f,.112f});
+            }
+            float px=1147+3.52f*feet.x,py=179-3.52f*feet.z;
             rect(px-3,py-3,7,7,paper);
             rect(px-1+7*sinf(eye.yaw),py-1-7*cosf(eye.yaw),3,3,gold);
             if(damage){
@@ -281,8 +335,8 @@ void Game::draw(Text text) const {
         rect(638,55,4,4,gold);
         rect(638,64,4,4,gold);
         rect(66,602,180,69,base);
-        digits(match?unsigned(hp<0?0:hp):hits,3,81,614,.94f,match&&hp<40?gold:paper);
-        digits(match?deaths:shots,3,163,614,.94f,paper);
+        digits(match()?unsigned(hp<0?0:hp):hits,3,81,614,.94f,match()&&hp<40?gold:paper);
+        digits(match()?deaths:shots,3,163,614,.94f,paper);
         rect(145,612,1,47,gold);
         rect(1012,585,198,86,base);
         rect(1084,611,2,21,gold);
@@ -312,64 +366,98 @@ void Game::draw(Text text) const {
         text(x+2,y+2,size,ink,s);text(x,y,size,color,s);
     };
     char line[80];
+    if(title){
+        label(105,86,1,amber,english?"QUAY 07   /   SOLO    +    OFFLINE":"QUAI 07   /   SOLO    +    HORS LIGNE");
+        label(101,111,4,white,"BLACK MERIDIAN");
+        const char* labels[]={"MODE","ARME","NIVEAU","LANGUE","MODE","WEAPON","SKILL","LANGUAGE"};
+        const char* modes[]={"MÊLÉE","ÉQUIPES 3 VS 3","ÉLIMINATION","STAND DE TIR",
+                             "FREE FOR ALL","TEAMS 3 VS 3","LAST STANDING","FIRING RANGE"};
+        const char* levels[]={"RECRUE","RÉGULIER","VÉTÉRAN","ÉLITE","ROOKIE","REGULAR","VETERAN","ELITE"};
+        const char* rules[]={"6 BOTS   /   15 ÉLIMINATIONS   /   90 S","BLEUS CONTRE ROUGES   /   30 ÉLIMS   /   120 S",
+                             "UNE VIE   /   DERNIER SURVIVANT   /   90 S","7 CIBLES   /   SCORE LIBRE   /   60 S",
+                             "6 BOTS   /   15 KILLS   /   90 S","BLUE VS RED   /   30 KILLS   /   120 S",
+                             "ONE LIFE   /   LAST ONE ALIVE   /   90 S","7 TARGETS   /   SCORE ATTACK   /   60 S"};
+        int offset=english?4:0;
+        const char* values[]={modes[offset+unsigned(mode)],w.name,match()?levels[offset+difficulty]:"-",
+                              english?"ENGLISH":"FRANÇAIS"};
+        for(unsigned i=0;i<4;i++){
+            int y=234+65*i;
+            unsigned color=i==row?ink:!match()&&i==2?0xff64747b:white;
+            text(117,y,2,color,labels[offset+i]);
+            text(343,y,2,color,values[i]);
+            if(i==row){text(304,y,2,ink,"<");text(646,y,2,ink,">");}
+        }
+        if(row==1){
+            text(779,497,2,white,w.name);
+            snprintf(line,sizeof line,english?"%u ROUNDS    %u RPM    %u DMG":"%u BALLES    %u CPM    %u DÉGÂTS",
+                     w.capacity,3600/w.interval,w.power);
+            text(780,553,1,amber,line);
+        }
+        text(105,503,1,white,rules[offset+unsigned(mode)]);
+        text(105,566,2,amber,english?"A  PLAY":"A  JOUER");
+        text(342,576,1,white,english?"UP/DOWN    < > CHANGE":"HAUT/BAS    < > MODIFIER");
+        text(105,618,1,white,english?"RS   INSPECTION       BACK   QUIT":"RS   INSPECTION       BACK   QUITTER");
+        return;
+    }
     if(!active){
         label(84,150,2,amber,english?"07   /   INDUSTRIAL DOCK":"07   /   QUAI INDUSTRIEL");
         label(80,202,5,white,screen==Screen::Title?"BLACK MERIDIAN":screen==Screen::Pause?"PAUSE":english?"RESULTS":"RÉSULTATS");
-        if(screen==Screen::Score){
-            if(match){
-                unsigned rank=1;
-                for(const auto& b:bots)rank+=b.kills>kills;
-                const char* verdict=kills==maxKills()?(english?"FIRST":"PREMIER"):(english?"DEFEAT":"DÉFAITE");
-                snprintf(line,sizeof line,"%s     %u / 7     %u PTS",verdict,rank,score);
-                label(821,137,1,amber,english?"RANK   OPERATOR         KILLS":"RANG   OPÉRATEUR        ÉLIMS");
-                unsigned order[7]={6,0,1,2,3,4,5};
-                auto points=[&](unsigned i){return i==6?kills:bots[i].kills;};
-                for(int i=1;i<7;i++){
-                    for(int j=i;j>0&&points(order[j])>points(order[j-1]);j--){
-                        unsigned tmp=order[j];order[j]=order[j-1];order[j-1]=tmp;
-                    }
-                }
-                const char* names[]={"RIVE","BRUME","SUIE","SILEX","FALAISE","NORD",english?"YOU":"TOI"};
-                for(int j=0;j<7;j++){
-                    char row[48];
-                    snprintf(row,sizeof row,"%d  %-8s  %02u",j+1,names[order[j]],points(order[j]));
-                    label(820,172+54*j,2,order[j]==6?amber:white,row);
-                }
-            }else snprintf(line,sizeof line,"%04u PTS    %u / %u    %u %%",score,hits,shots,shots?hits*100/shots:0);
-            label(84,330,2,white,line);
-        }else if(screen==Screen::Pause){
-            label(84,330,2,white,english?"B   /   MAIN MENU":"B   /   MENU PRINCIPAL");
-        }else{
-            label(84,322,2,white,match?(english?"FREE FOR ALL   /   6 BOTS":"MÊLÉE GÉNÉRALE   /   6 BOTS"):
-                  (english?"FIRING RANGE   /   60 SEC":"STAND DE TIR   /   60 SEC"));
-            label(84,376,1,amber,english?"X   CHANGE MODE":"X   CHANGER DE MODE");
+        if(screen==Screen::Pause){
+            label(84,321,2,white,review?"20 M x 20 M":w.name);
+            text(90,406,2,row?white:ink,english?"RESUME":"REPRENDRE");
+            text(90,480,2,row?ink:white,english?"MAIN MENU":"MENU PRINCIPAL");
+            label(84,578,1,amber,english?"UP / DOWN    A  CONFIRM":"HAUT / BAS    A  VALIDER");
+            return;
         }
-        if(match){
-            const char* levels[]={"RECRUE","RÉGULIER","VÉTÉRAN","ÉLITE","ROOKIE","REGULAR","VETERAN","ELITE"};
-            snprintf(line,sizeof line,"LB / RB    %s",levels[difficulty+(english?4:0)]);
-            if(screen==Screen::Pause)snprintf(line,sizeof line,"15   /   90 SEC");
-        }else snprintf(line,sizeof line,"RECORD   %04u",record);
-        if(review)snprintf(line,sizeof line,"20 M  x  20 M");
-        label(84,419,2,white,line);
-        if(screen==Screen::Title)
-            label(84,472,1,white,english?"RS   REVIEW BAY   /   20 M x 20 M":"RS   SCÈNE TÉMOIN   /   20 M x 20 M");
-        label(84,526,2,amber,screen==Screen::Pause?(english?"A   /   RESUME":"A   /   REPRENDRE"):
-              (english?"A   /   START":"A   /   DÉMARRER"));
-        label(84,612,1,white,english?"Y   FRANÇAIS       BACK   QUIT":"Y   ENGLISH       BACK   QUITTER");
+        if(match()){
+            unsigned order[7]={6,0,1,2,3,4,5};
+            auto points=[&](unsigned i){return i==6?kills:bots[i].kills;};
+            auto alive=[&](unsigned i){return i==6?hp>0:bots[i].hp>0;};
+            auto better=[&](unsigned i,unsigned j){
+                if(last()&&alive(i)!=alive(j))return alive(i);
+                return points(i)>points(j);
+            };
+            for(int i=1;i<=botCount();i++)
+                for(int j=i;j>0&&better(order[j],order[j-1]);j--){
+                    unsigned tmp=order[j];order[j]=order[j-1];order[j-1]=tmp;
+                }
+            const char* names[]={"RIVE","BRUME","SUIE","SILEX","FALAISE","NORD",english?"YOU":"TOI"};
+            label(820,137,1,amber,english?"RANK   OPERATOR         KILLS":"RANG   OPÉRATEUR        ÉLIMS");
+            unsigned rank=1;
+            for(int j=0;j<=botCount();j++){
+                unsigned who=order[j];
+                if(better(who,6))rank++;
+                snprintf(line,sizeof line,"%d  %-8s  %02u",j+1,names[who],points(who));
+                unsigned color=who==6?amber:teams()?(ally(who)?0xff79d8fa:0xfffa9474):white;
+                label(820,172+54*j,2,color,line);
+            }
+            const char* win=english?"VICTORY":"VICTOIRE";
+            const char* defeat=english?"DEFEAT":"DÉFAITE";
+            const char* draw=english?"DRAW":"ÉGALITÉ";
+            if(teams()){
+                unsigned a=teamScore(true),b=teamScore(false);
+                snprintf(line,sizeof line,"%s    %u - %u",a==b?draw:a>b?win:defeat,a,b);
+            }else if(last()){
+                snprintf(line,sizeof line,"%s   /   %u PTS",hp<=0?defeat:survivors()==1?win:draw,score);
+            }else snprintf(line,sizeof line,"%s   %u / 7   %u PTS",rank==1?win:defeat,rank,score);
+        }else snprintf(line,sizeof line,"%04u PTS    %u / %u    %u %%",score,hits,shots,shots?hits*100/shots:0);
+        label(84,330,2,white,line);
+        label(84,421,2,white,english?"B  /  MAIN MENU":"B  /  MENU PRINCIPAL");
+        label(84,526,2,amber,english?"A  /  PLAY AGAIN":"A  /  REJOUER");
         return;
     }
-    if(match){
-        label(82,80,1,amber,english?"YOU     LEAD":"TOI     MAX");
+    if(match()){
+        label(82,80,1,amber,teams()?(english?"BLUE    RED":"BLEU    ROUGE"):last()?(english?"KILLS   LEFT":"ÉLIMS   VIFS"):(english?"YOU     LEAD":"TOI     MAX"));
         if(revive)label(467,407,2,amber,english?"RESPAWNING":"RETOUR EN JEU");
         else if(frag)label(530,436,2,amber,english?"ELIMINATION":"ÉLIMINATION");
     }else label(82,80,1,amber,english?"SCORE / RANGE":"SCORE / QUAI 07");
     label(1028,648,1,white,w.name);
-    label(81,643,1,amber,match?(english?"HP      DEATHS":"VIE     MORTS"):(english?"HITS    SHOTS":"IMPACTS TIRS"));
+    label(81,643,1,amber,match()?(english?"HP      DEATHS":"VIE     MORTS"):(english?"HITS    SHOTS":"IMPACTS TIRS"));
     if(marker){
         label(615,330,1,amber,"\\   /");
         label(615,370,1,amber,"/   \\");
     }
     if(reload&&!revive)label(519,508,2,amber,english?"RELOADING":"RECHARGEMENT");
-    if(fps){snprintf(line,sizeof line,"%u FPS",fps);label(1126,match?226:45,1,white,line);}
+    if(fps){snprintf(line,sizeof line,"%u FPS",fps);label(1126,match()?226:45,1,white,line);}
 }
 }

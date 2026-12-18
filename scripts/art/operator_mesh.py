@@ -15,7 +15,7 @@ def band(a,b,r,c,r2=None,n=10):
     g.tube(a,b,r,c,CAST,n,r2,.28,caps=r>=.014)
 
 def panel(x,y,z,w,h,d,c,bevel=.008):
-    g.box(x,y,z,w,h,d,c,CAST,.23,bevel)
+    g.box(x,y,z,w,h,d,c,10 if c in (web,cloth,pad,boot) else 9,.31,bevel)
 
 def loft(rows,c,n=14,mat=fabric):
     def ring(row,i):
@@ -172,7 +172,16 @@ def generate():
         for j in range(4):
             band((.124*s,1.718,.055+.033*j),(.147*s,1.718,.055+.033*j),.006,black,n=6)
         band((.014*s,1.657,.237),(.091*s,1.657,.191),.046,black,.038)
-        band((.012*s,1.658,.25),(.087*s,1.658,.217),.033,(.26,.335,.366),.029)
+        # Continuous curved lens with a cool horizon and warm reflected sky.
+        for j in range(6):
+            def lens(k,l):
+                u=k/6
+                v=l/4
+                return (s*(.006+.089*u),1.627+.062*v+.005*u,.284-.044*u-.015*u*u-.01*(2*v-1)**2)
+            hues=[(.082,.10,.118),(.132,.169,.192),(.63,.457,.29),(.34,.48,.54),(.14,.20,.27)]
+            for l in range(4):
+                g.quad(WHITE,[lens(j,l),lens(j+1,l),lens(j+1,l+1),lens(j,l+1)],
+                       [hues[l]]*2+[hues[l+1]]*2,[(0,0)]*4)
         band((.017*s,1.67,.276),(.076*s,1.67,.247),.003,(.75,.78,.74),.002,6)
         band((.014*s,1.633,.247),(.086*s,1.633,.215),.009,pad,.008,8)
         band((.015*s,1.682,.255),(.09*s,1.682,.213),.009,black,.009,8)

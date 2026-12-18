@@ -24,14 +24,14 @@ Animation rigide sans capture de mouvement, IK des pieds ni ragdoll. Des glissem
 ## Contrôle console réservé au propriétaire
 
 - [ ] 1. Lancer Games/BlackMeridian/default.xex sur la clé depuis Aurora et vérifier le chargement puis le menu en 720p.
-- [ ] 2. Vérifier la lisibilité à trois mètres et la langue via Y.
-- [ ] 3. Choisir la mêlée et sa difficulté avec X puis LB ou RB. Démarrer avec A.
-- [ ] 4. Tester les deux sticks, sprint, saut, glissade et collisions contre le béton.
+- [ ] 2. Parcourir les quatre lignes avec haut et bas puis changer la langue avec gauche et droite.
+- [ ] 3. Choisir le 3 contre 3, le Silex et la difficulté avec la croix. Appuyer sur A.
+- [ ] 4. Tester les deux sticks, le sprint et les collisions près des pompes en bord de carte.
 - [ ] 5. Viser et tirer, vérifier recul, vibration, pas et tirs latéraux.
-- [ ] 6. Passer par les trois armes avec Y, contrôler 30, 40 et 12 cartouches et X pour recharger.
-- [ ] 7. Contrôler radar, tirs reçus, retour en jeu et progression des scores.
+- [ ] 6. Changer d’arme avec gauche, droite et Y. Comparer les trois sons de tir puis recharger avec X.
+- [ ] 7. Vérifier les alliés bleus, le radar et les deux compteurs d’équipe.
 - [ ] 8. Vérifier Start, interruption de manette et reprise.
-- [ ] 9. Attendre la fin, lire le classement, puis tester le stand de 60 secondes.
+- [ ] 9. Lire le classement puis tester la mort définitive en élimination, la mêlée et le stand.
 - [ ] 10. Noter les FPS aux moments chargés, quitter avec Back et récupérer default.log si disponible.
 
 ## Scène témoin 0.3.1
@@ -52,3 +52,22 @@ Retour sur le premier passage et corrections de la scène témoin
 10. Ombre absente sous le soldat. Projection au sol et occlusion calculée avec Blender.
 
 Les plis sont procéduraux. Le modèle garde des angles visibles et le textile manque de finesse. Les reflets restent fixes, la scène ne propose pas encore le niveau final demandé. Aucune validation artistique n'est présumée.
+
+## Quai étendu 0.3.3
+
+Les replays PC --match et --review fournissent chacun six captures. --modes parcourt les lignes du menu, montre le Silex, démarre le 3 contre 3, passe à l’Isobar et lance l’élimination. Les tests sans dessin ajoutent 20 parties par nouveau mode. Ils contrôlent notamment les cibles de l’IA, la mort définitive et le passage dans les extensions.
+
+| Défaut observé | Correction |
+|---|---|
+| Le menu obligeait à mémoriser plusieurs raccourcis | Quatre lignes activables à la croix, ligne active contrastée |
+| Le haut du casque et le fusil sortaient du cadre du menu | Changement d’angle et recul de la caméra |
+| La crosse manquait dans l’aperçu | Ajout de la crosse et de la poignée basse |
+| L’aperçu du Silex touchait le bord droit | Distance de caméra par arme |
+| Aucun indice visuel pour identifier son équipe | Teinte froide et repère au-dessus des alliés |
+| Le radar coupait les extensions | Recalcul de l’échelle et du centre |
+| L’intérieur de la lunette à la hanche présentait une coupure noire | Réflexion du panorama sur le verre, passage en vue dégagée lors de la visée |
+| La manche formait une suite d’anneaux disjoints | Sections raccordées et plis décalés |
+| Le tissu et la carcasse avaient le même grain | Matériaux de tissage et de métal rayé séparés |
+| Les bords de carte offraient peu de repères | Ajout de pompes, gaines, caniveaux et passages latéraux |
+
+La géométrie des mains reste anguleuse. Les ombres de contact et les reflets restent précalculés. Cette révision conserve le blocage de la validation artistique avant le jalon suivant.

@@ -208,8 +208,8 @@ int run(Video& video,const bm::Theme& theme) {
         if(!pad.connected&&state.screen==bm::Screen::Playing)state.screen=bm::Screen::Pause;
         state.tick({pad},dt);
         if(before!=state.screen || state.quit)
-            xsdk_log_write("Screen=%u match=%u review=%u shots=%u quit=%u",unsigned(state.screen),
-                unsigned(state.match),unsigned(state.review),state.shots,unsigned(state.quit));
+            xsdk_log_write("Screen=%u mode=%u review=%u shots=%u quit=%u gun=%u",unsigned(state.screen),
+                unsigned(state.mode),unsigned(state.review),state.shots,unsigned(state.quit),state.gun);
         bool pulse=state.flash&&state.screen==bm::Screen::Playing&&pad.connected;
         if(vibrating!=pulse){motors(pulse);vibrating=pulse;}
         if(state.quit)break;
@@ -264,7 +264,7 @@ int run(Video& video,const bm::Theme& theme) {
 }
 
 int main() {
-    xsdk_log_write("BLACK MERIDIAN J3 0.3.2.0");
+    xsdk_log_write("BLACK MERIDIAN J3 0.3.3.0");
     if (!check("xsdk_gpu_open", xsdk_gpu_open())) return 1;
     Video video{};
     bm::Theme theme{};

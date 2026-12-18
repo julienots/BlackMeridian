@@ -12,15 +12,29 @@ root=Path('assets/materials')
 target=Path(sys.argv[1])
 order={'big':'>','little':'<'}[sys.argv[2]]
 names=['white','concrete_layers_02','asphalt_02','metal_plate_02','blue_metal_plate',
-       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth']
+       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth','anodized','webbing']
 def material(name):
+    if name in ('anodized','webbing'):
+        rng=np.random.default_rng(907)
+        y,x=np.mgrid[:1024,:1024]
+        if name=='webbing':
+            h=176+18*np.sin(1.7*x+.83*y)+14*np.cos(1.28*y-1.6*x)
+            h+=np.where((x%59<3)|(y%59<3),-17,0)+rng.normal(0,12,x.shape)
+        else:
+            h=160+rng.normal(0,11,x.shape)+np.sin(y*2.7+.004*x)*4
+            for _ in range(720):
+                u,v=rng.integers(0,1024,2)
+                t=np.arange(rng.integers(2,59))
+                h[(v+(t*rng.normal(0,.45)).astype(int))%1024,(u+t)%1024]+=rng.uniform(14,79)
+            h+=np.array(Image.open(root/'metal_plate_02-Diffuse.jpg').convert('L').resize((1024,1024)))*.21
+        return Image.fromarray(np.clip(h,0,255).astype('uint8')).convert('RGB')
     if name=='fieldcloth':
         rng=np.random.default_rng(411)
         layer=np.zeros((512,512))
         for n in (10,24,46,74):
             layer+=np.array(Image.fromarray(rng.normal(size=(n,n)).astype('float32')).resize((512,512),Image.Resampling.BICUBIC))
         values=np.select([layer< -1.6,layer<0,layer<1.6],[75,112,147],185)
-        weave=values+rng.normal(0,15,values.shape)+np.tile([8,-8],256)
+        weave=values*.77+27+np.sin(layer*12)*5+rng.normal(0,14,values.shape)+np.tile([9,-9],256)
         return Image.fromarray(np.clip(weave,0,255).astype('uint8')).convert('RGB')
     if name=='white':return Image.new('RGB',(16,16),'white')
     if name=='industrial_sunset':
@@ -53,7 +67,7 @@ review.bake()
 batches=[(model,mat,v[i:i+60000]) for (model,mat),v in parts.items() for i in range(0,len(v),60000)]
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:
-    f.write(struct.pack(order+'3I',0x424d3303,len(names),len(batches)))
+    f.write(struct.pack(order+'3I',0x424d3304,len(names),len(batches)))
     for name in names:write_texture(f,material(name))
     for model,mat,vertices in batches:
         assert len(vertices)%3==0
@@ -62,7 +76,7 @@ with target.open('wb') as f:
     f.write(struct.pack(order+'I',len(obstacles)))
     for bounds in obstacles:f.write(struct.pack(order+'5f',*bounds))
     navigation.bake(f,order,obstacles)
-    for name in ('report','magazine','impact','left','right'):
+    for name in ('rifle','magazine','impact','left','right','smg','precision','selector'):
         with wave.open('assets/sound/'+name+'.wav') as source:
             assert (source.getframerate(),source.getnchannels(),source.getsampwidth())==(48000,1,2)
             n=source.getnframes()

@@ -10,10 +10,10 @@ tan=(.69,.55,.37)
 brass=(1.34,.83,.26)
 
 def block(x,y,z,w,h,d,c=oxide,b=.002):
-    box(x,y,z,w,h,d,c,CAST,.155,b)
+    box(x,y,z,w,h,d,c,9,.21,b)
 
 def rod(a,b,r,c,segments=16,r2=None,caps=True):
-    tube(a,b,r,c,CAST,segments,r2,.16,caps)
+    tube(a,b,r,c,10 if g.model==4 else 9,segments,r2,.21,caps)
 
 def sleeve(x,y,z,end,r,t,c):
     rod((x,y,z),(x,y,end),r,c,48,caps=False)
@@ -21,7 +21,7 @@ def sleeve(x,y,z,end,r,t,c):
     for plane in (z,end):
         def p(i,radius):return (x+cos(i*pi/24)*radius,y+sin(i*pi/24)*radius,plane)
         for i in range(48):
-            face([p(i,r),p(i+1,r),p(i+1,r-t),p(i,r-t)],c,CAST,.12,(0,0,-1))
+            face([p(i,r),p(i+1,r),p(i+1,r-t),p(i,r-t)],c,9,.12,(0,0,-1))
 
 def carbine(kind=0):
     g.model=(2,20,21)[kind]
@@ -140,11 +140,31 @@ def carbine(kind=0):
     cloth=(.42,.385,.30)
     a=(-.28,-.262,.12); b=(-.104,-.055,.474)
     def wrist(t):return add(a,mul(g.sub(b,a),t))
-    for k in range(12):
-        r=.077-.002*k+.002*sin(k*7.6)
-        rod(wrist(k/12),wrist((k+1)/12),r,cloth,18,r-.004)
-    rod(wrist(.88),wrist(1.03),.058,rubber,24,.046)
-    for k in range(4):rod(wrist(.88+k*.03),wrist(.897+k*.03),.059-k*.002,oxide,20)
+    # Joined cross sections avoid overlapping cuffs and the old hard seams.
+    axis=g.norm(g.sub(b,a))
+    side=g.norm(g.cross(axis,(0,1,0)))
+    up=g.cross(axis,side)
+    rings=[]
+    for k in range(19):
+        t=k/20
+        ring=[]
+        for i in range(21):
+            theta=2*pi*i/20
+            n=add(mul(side,cos(theta)),mul(up,sin(theta)))
+            f=.0045*sin(2.62*k+2.7*sin(theta))+.0025*cos(k*1.52-3*theta)
+            v=add(wrist(t+.012*sin(theta*2+k*.6)),mul(n,.079-.025*t+f))
+            ring.append((v,g.light(mul(cloth,1+f*32),n),(i/20,t)))
+        rings.append(ring)
+    for k in range(18):
+        for i in range(20):
+            q=[rings[k][i],rings[k+1][i],rings[k+1][i+1],rings[k][i+1]]
+            g.quad(8,*zip(*q))
+    rod(wrist(.83),wrist(1.03),.064,rubber,24,.051)
+    for k in range(3):
+        t=.852+k*.058
+        rod(wrist(t),wrist(t+.032),.064-k*.003,oxide,24,.062-k*.003)
+    for i in range(2):
+        rod(wrist(.84+i*.129),wrist(.847+i*.129),.065-i*.007,cloth,24)
     for k in range(3):
         rod((-.119+.01*k,-.004,.475+.009*k),(-.081+.008*k,-.008,.498+.009*k),.005,cloth,8)
     for i in range(18):
@@ -162,6 +182,39 @@ def carbine(kind=0):
     rod((-.065,.019,.536),(-.049,.031,.582),.018,oxide,16,.015)
     rod((-.049,.031,.582),(-.033,.031,.6),.015,rubber,16,.009)
     rod((-.072,.024,.539),(-.059,.038,.57),.009,steel,12,.007)
+    # Raised knuckle guards, contrasting topstitching and leather edging.
+    for i in range(4):
+        z=.532+.022*i
+        rod((-.082+.005*i,-.003,z),(-.067+.005*i,.003,z+.009),.010,rubber,8,.009)
+        for j in range(3):
+            p=(-.086+.005*i+.006*j,-.001+.003*j,z+.005*j)
+            rod(p,add(p,(.004,.002,.003)),.001,(.55,.47,.33),4)
+    for i in range(5):
+        a=(-.08+.005*i,.018+.003*i,.533+.008*i)
+        rod(a,add(a,(-.003,.009,.006)),.0025,rubber,6)
+    # Stock and lower grip visible in the full-length armory preview.
+    g.model=24
+    block(0,-.045,.023,.064,.148,.025,rubber,.006)
+    block(0,-.039,.061,.061,.089,.065,oxide,.009)
+    rod((0,-.092,.047),(0,-.035,.188),.018,steel,10)
+    rod((0,-.065,.316),(0,-.17,.273),.023,rubber,12,.028)
+    for i in range(6):
+        block(0,-.106-.012*i,.299-.005*i,.049,.004,.046,steel)
+    block(0,-.173,.272,.054,.009,.061,oxide)
+    block(0,-.093,.361,.024,.009,.087,oxide)
+    block(0,-.069,.343,.012,.026,.008,rubber)
+    # Scope reflection at oblique viewing angles, clear opening in ADS.
+    for model,z,r in ((22,.277,.0294),(23,.184,.042)):
+        g.model=model
+        def point(i,t):
+            a=pi*i/20
+            x,y=t*cos(a),t*sin(a)
+            col=g.tint((.40,.53,.575),(.92-.48*t*t,1-.59*t*t,1-.55*t*t))
+            return (x*r,.099+y*r,z),col,(.68+x*.136,.484-y*.14)
+        for k in range(4):
+            for i in range(40):
+                q=[point(i,k/4),point(i+1,k/4),point(i+1,(k+1)/4),point(i,(k+1)/4)]
+                g.quad(g.SKY,*zip(*q))
     g.model=5
     from random import Random
     rnd=Random(1706)

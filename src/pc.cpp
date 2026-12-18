@@ -116,14 +116,14 @@ bool capture(const bm::Theme& theme) {
     return true;
 }
 
-bool snapshot(int index,bool combat=false,bool review=false){
+bool snapshot(int index,bool combat=false,bool review=false,bool modes=false){
     static uint32_t pixels[bm::height][bm::width];
     glReadPixels(0,0,bm::width,bm::height,GL_BGRA,GL_UNSIGNED_BYTE,pixels);
     if(glGetError())return false;
     for(int y=0;y<bm::height;y++)
         memcpy(static_cast<char*>(screen->pixels)+screen->pitch*y,pixels[bm::height-y-1],bm::width*4);
     char path[40];
-    if(index>=0)snprintf(path,sizeof path,review?"temoin-%02d.bmp":combat?"match-%02d.bmp":"quai-%02d.bmp",index+1);
+    if(index>=0)snprintf(path,sizeof path,modes?"modes-%02d.bmp":review?"temoin-%02d.bmp":combat?"match-%02d.bmp":"quai-%02d.bmp",index+1);
     else snprintf(path,sizeof path,combat?"battle-menu-%d.bmp":"menu-%d.bmp",-index);
     return SDL_SaveBMP(screen,path)==0;
 }
@@ -183,7 +183,24 @@ void reviewFrame(bm::Game& game,int n){
     game.feet={game.eye.pos.x,0,game.eye.pos.z};
     if(n==3){in.pad.buttons=bm::RS;game.tick(in,1.f/60);}
 }
-bool play(bool replay,bool combat,bool review){
+void modeFrame(bm::Game& game,int n){
+    auto press=[&](uint16_t button){
+        bm::Input input{};
+        input.pad.buttons=button;
+        game.tick(input,1.f/60);
+        game.tick({},1.f/60);
+    };
+    switch(n){
+        case 0:press(bm::Right);break;
+        case 1:press(bm::Down);press(bm::Right);break;
+        case 2:press(bm::A);break;
+        case 3:press(bm::Right);for(int i=0;i<20;i++)game.tick({},1.f/60);break;
+        case 4:press(bm::Start);press(bm::Down);press(bm::A);press(bm::Right);break;
+        case 5:press(bm::A);break;
+    }
+    game.fps=0;
+}
+bool play(bool replay,bool combat,bool review,bool modes){
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,24);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
     auto* window=SDL_CreateWindow("BLACK MERIDIAN / Quai 07",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
@@ -207,7 +224,7 @@ bool play(bool replay,bool combat,bool review){
     uint64_t previous=SDL_GetPerformanceCounter();
     bool ok=true;
     int index=0;
-    if(replay&&!review){
+    if(replay&&!review&&!modes){
         auto screenShot=[&](int i){
             bm::rendererBegin();
             SDL_FillRect(screen,nullptr,0);
@@ -215,7 +232,7 @@ bool play(bool replay,bool combat,bool review){
             bm::composite(screen->pixels);
             return snapshot(-i,combat);
         };
-        game.match=combat;
+        game.mode=combat?bm::Mode::Free:bm::Mode::Range;
         if(!screenShot(1))return false;
         replayFrame(game,0);
         bm::Input control{};
@@ -229,7 +246,7 @@ bool play(bool replay,bool combat,bool review){
         for(unsigned i=0;i<game.duration();i++)game.tick(control,1.f/60);
         if(game.screen!=bm::Screen::Score||(!combat&&!game.score)||!screenShot(3))return false;
         printf("UI: menu, pause, score=%u, audio device=%s\n",game.score,device?"open":"unavailable");
-        game=bm::Game{};game.match=combat;
+        game=bm::Game{};game.mode=combat?bm::Mode::Free:bm::Mode::Range;
     }
     while(!game.quit){
         bm::Input input{};
@@ -253,10 +270,15 @@ bool play(bool replay,bool combat,bool review){
         input.dx=mx*.0022f; input.dy=-my*.0022f;
         if(buttons&SDL_BUTTON_LMASK)p.rt=255;
         if(buttons&SDL_BUTTON_RMASK)p.lt=255;
-        if(k[SDL_SCANCODE_W]||k[SDL_SCANCODE_UP])p.ly=32767;
-        if(k[SDL_SCANCODE_S]||k[SDL_SCANCODE_DOWN])p.ly=-32767;
-        if(k[SDL_SCANCODE_A]||k[SDL_SCANCODE_LEFT])p.lx=-32767;
-        if(k[SDL_SCANCODE_D]||k[SDL_SCANCODE_RIGHT])p.lx=32767;
+        if(k[SDL_SCANCODE_W])p.ly=32767;
+        if(k[SDL_SCANCODE_S])p.ly=-32767;
+        if(k[SDL_SCANCODE_A])p.lx=-32767;
+        if(k[SDL_SCANCODE_D])p.lx=32767;
+        if(k[SDL_SCANCODE_UP])p.buttons|=bm::Up;
+        if(k[SDL_SCANCODE_DOWN])p.buttons|=bm::Down;
+        if(k[SDL_SCANCODE_LEFT])p.buttons|=bm::Left;
+        if(k[SDL_SCANCODE_RIGHT])p.buttons|=bm::Right;
+        if(k[SDL_SCANCODE_BACKSPACE])p.buttons|=bm::B;
         if(k[SDL_SCANCODE_SPACE]||k[SDL_SCANCODE_RETURN])p.buttons|=bm::A;
         if(k[SDL_SCANCODE_LSHIFT])p.buttons|=bm::LS;
         if(k[SDL_SCANCODE_LCTRL])p.buttons|=bm::B;
@@ -272,7 +294,7 @@ bool play(bool replay,bool combat,bool review){
         float dt=float(now-previous)/float(SDL_GetPerformanceFrequency());
         previous=now;
         if(replay){
-            if(review)reviewFrame(game,index);else if(combat)combatFrame(game,index);else replayFrame(game,index);
+            if(modes)modeFrame(game,index);else if(review)reviewFrame(game,index);else if(combat)combatFrame(game,index);else replayFrame(game,index);
             printf("Snapshot %d: tick=%u shots=%u hits=%u score=%u ammo=%u ads=%d reload=%u\n",
                    index+1,game.step,game.shots,game.hits,game.score,game.ammo,int(game.ads*100),game.reload);
         }
@@ -285,7 +307,7 @@ bool play(bool replay,bool combat,bool review){
         if(replay){
             printf("Frame: %u draws %u triangles, texture bytes=%u, mesh bytes=%u\n",
                    bm::scene.draws,bm::scene.submitted,bm::scene.imageBytes,bm::scene.triangles*96);
-            ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review);
+            ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review,modes);
             if(!ok||index==6)break;
         }
         SDL_GL_SwapWindow(window);
@@ -310,11 +332,12 @@ int main(int argc,char** argv){
         return 1;
     }
     screen=SDL_CreateRGBSurfaceWithFormat(0,bm::width,bm::height,32,SDL_PIXELFORMAT_ARGB8888);
+    const bool modes=argc==2&&!strcmp(argv[1],"--modes");
     const bool combat=argc==2&&!strcmp(argv[1],"--match");
     const bool review=argc==2&&!strcmp(argv[1],"--review");
     const bool replay=argc==2&&!strcmp(argv[1],"--replay");
     bool ok=screen && (argc==2&&!strcmp(argv[1],"--capture")?capture(theme):
-                      play(combat||review||replay,combat,review));
+                      play(combat||review||replay||modes,combat,review,modes));
     if(!ok)fprintf(stderr,"PC display/input failure: %s\n",SDL_GetError());
     SDL_FreeSurface(screen);
     SDL_Quit();

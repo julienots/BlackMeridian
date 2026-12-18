@@ -9,9 +9,12 @@ def bake():
     for ids in (range(30,36),(2,3,4)):
         for (m,material),batch in list(g.parts.items()):
             if m not in ids:continue
-            for x,y,z,r,green,b,u,v in batch:
+            for i,(x,y,z,r,green,b,u,v) in enumerate(batch):
                 visibility=ao[offset]/255
                 offset+=1
+                # Bake contact shading into gameplay meshes too.
+                shade=.43+.72*visibility
+                batch[i]=(x,y,z,r*shade,green*shade,b*shade,u,v)
                 if m<30:
                     gain=.46+.74*visibility
                     g.parts[m+40,material].append((x,y,z,r*gain,green*gain,b*gain,u,v))

@@ -2,6 +2,7 @@
 #include <SDL.h>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 using namespace bm;
 #define CHECK(test) do { if (!(test)) { std::fprintf(stderr, "line %d: %s\n", __LINE__, #test); std::exit(1); } } while (0)
 constexpr float dt=1.f/60;
@@ -27,10 +28,10 @@ static void rules(){
     puts("Review: entry, holster, boundary, no time limit at 100s, return checked");
     Game g;
     press(g,X);
-    CHECK(!g.match);
+    CHECK(!g.match());
     press(g,X);
     press(g,RB);
-    CHECK(g.match&&g.difficulty==2);
+    CHECK(g.match()&&g.difficulty==2);
     press(g,A);
     CHECK(g.screen==Screen::Playing);
     for(unsigned i=1;i<=3;i++){
@@ -103,6 +104,76 @@ static unsigned simulate(unsigned seed,bool stats){
     }
     return hashPixel(h,g.kills*100+g.deaths);
 }
+static void expandedRules(){
+    Game menu;
+    press(menu,Right);
+    CHECK(menu.teams()&&menu.botCount()==5);
+    press(menu,Down);
+    press(menu,Left);
+    CHECK(menu.row==1&&menu.gun==2);
+    press(menu,Down);press(menu,Right);
+    CHECK(menu.difficulty==2);
+    press(menu,Down);press(menu,Right);
+    CHECK(menu.english);
+    press(menu,A);
+    CHECK(menu.screen==Screen::Playing&&menu.gun==2&&menu.ammo==12);
+    press(menu,Left);
+    CHECK(menu.gun==1&&menu.ammo==40);
+    for(int i=0;i<20;i++)menu.tick({},dt);
+    press(menu,Right);
+    CHECK(menu.gun==2&&menu.ammo==12);
+    press(menu,Start);press(menu,Down);press(menu,A);
+    CHECK(menu.screen==Screen::Title&&menu.row==0);
+    press(menu,Right);press(menu,Right);
+    CHECK(!menu.match());
+    press(menu,Down);press(menu,Down);
+    CHECK(menu.row==3);
+    press(menu,Up);press(menu,Up);press(menu,Right);
+    CHECK(menu.mode==Mode::Free);
+    Game team;
+    team.mode=Mode::Teams;
+    press(team,A);
+    team.bots[0].pos={0,0,3};
+    team.bots[2].pos={0,0,6};
+    team.shoot();
+    CHECK(team.bots[0].hp==100&&team.bots[2].hp<=0&&team.teamScore(true)==1);
+    team.bots[1].kills=29;
+    CHECK(team.finished()&&team.teamScore(false)==0);
+    Game last;
+    last.mode=Mode::Last;
+    press(last,A);
+    for(auto& bot:last.bots){bot.hp=0;bot.respawn=2;}
+    last.tick({},dt);
+    CHECK(last.screen==Screen::Score&&last.survivors()==1);
+    press(last,B);
+    CHECK(last.screen==Screen::Title);
+    for(auto mode:{Mode::Teams,Mode::Last}){
+        unsigned deaths=0,outer=0;
+        for(int seed=1;seed<=20;seed++){
+            Game g;
+            g.mode=mode;g.seed=seed;g.difficulty=seed%4;
+            press(g,A);
+            bool dead[6]{};
+            while(g.screen==Screen::Playing){
+                g.tick({},dt);
+                CHECK(g.step<=g.duration());
+                for(int i=0;i<g.botCount();++i){
+                    auto& b=g.bots[i];
+                    if(g.teams()&&b.enemy>=0)CHECK(g.ally(i)!=g.ally(b.enemy));
+                    if(g.last()&&dead[i])CHECK(b.hp<=0);
+                    if(!dead[i]&&b.hp<=0){dead[i]=true;deaths++;}
+                    if(fabsf(b.pos.x)>11||b.pos.z>29||b.pos.z< -5)outer++;
+                }
+            }
+            CHECK(g.screen==Screen::Score&&(g.finished()||g.step==g.duration()));
+            if(g.last())CHECK(g.deaths<=1);
+        }
+        CHECK(deaths>0&&outer>0);
+        printf("Mode %u: 20 matches, %u first deaths, %u bot ticks outside old bounds\n",
+               unsigned(mode),deaths,outer);
+    }
+    puts("D-pad menu, loadout, pause, teams, friendly fire, last survivor and new routes checked");
+}
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));
     auto win=SDL_CreateWindow("FFA",0,0,width,height,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
@@ -110,6 +181,7 @@ int main(){
     auto context=SDL_GL_CreateContext(win);
     CHECK(context&&rendererOpen());
     rules();
+    expandedRules();
     unsigned replayHash=0;
     for(unsigned i=0;i<100;i++){
         auto run=simulate(i,true);

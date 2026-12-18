@@ -7,7 +7,7 @@ import json
 def bake(f,order,walls):
     def clear(x,z):
         return all(abs(x-u)>w/2+.39 or abs(z-v)>d/2+.39 for u,v,w,d,h in walls)
-    cells=[(x,z) for x in range(-10,11) for z in range(-4,29) if clear(x,z)]
+    cells=[(x,z) for x in range(-15,16) for z in range(-7,36) if clear(x,z)]
     lookup={p:i for i,p in enumerate(cells)}
     edges=[[] for p in cells]
     for i,(x,z) in enumerate(cells):
@@ -30,7 +30,7 @@ def bake(f,order,walls):
     remap=np.cumsum(island)-1
     n=int(island.sum())
     print('nav cells',n,'orphan cells omitted',len(cells)-n)
-    assert 180<n<=700
+    assert 700<n<=1400
     f.write(struct.pack(order+'I',n))
     f.write(np.asarray(cells,dtype=order+'f4')[island].tobytes())
     f.write(remap[routes[island][:,island]].astype(order+'u2').tobytes())
