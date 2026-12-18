@@ -18,6 +18,13 @@ def cross(a,b):
 
 def light(c,n):
     x,y,z=n
+    if model in (2,3,4):
+        # Warm edge light on anodised steel, softer response for the sleeve.
+        gleam=max(0,-.624*x+.772*y-.12*z)**12
+        if model==4:gleam*=.18
+        fill=.12*max(0,-x)
+        sheen=add(c,mul((1.12,.99,.81),gleam+fill))
+        return tint(sheen,(.97+.54*y,.994+.46*y,1.05+.31*y))
     sun=max(0,.63*x+.56*y+.54*z)
     return tint(c,(.51+.21*y+.77*sun,.59+.23*y+.53*sun,.69+.26*y+.29*sun))
 

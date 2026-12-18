@@ -1,3 +1,4 @@
+#include "sound.hpp"
 #include "field.hpp"
 #include <SDL_opengl.h>
 namespace bm { void composite(void*); }
@@ -122,10 +123,33 @@ bool snapshot(int index){
     for(int y=0;y<bm::height;y++)
         memcpy(static_cast<char*>(screen->pixels)+screen->pitch*y,pixels[bm::height-y-1],bm::width*4);
     char path[40];
-    snprintf(path,sizeof path,"quai-%02d.bmp",index+1);
+    if(index>=0)snprintf(path,sizeof path,"quai-%02d.bmp",index+1);
+    else snprintf(path,sizeof path,"menu-%d.bmp",-index);
     return SDL_SaveBMP(screen,path)==0;
 }
 
+void audioCallback(void*,Uint8* stream,int bytes){
+    bm::mix(reinterpret_cast<float*>(stream),bytes/(2*sizeof(float)),false);
+}
+void replayFrame(bm::Game& game,int index){
+    bm::Input input{};
+    auto& p=input.pad;
+    auto advance=[&](int n){
+        for(int i=0;i<n;i++){
+            game.tick(input,1.f/60);
+            input.dx=input.dy=0;
+        }
+    };
+    switch(index){
+    case 0:p.buttons=bm::A;advance(1);p.buttons=0;advance(1);break;
+    case 1:p.rt=255;advance(2);break;
+    case 2:p.lx=-32767;advance(41);input.dx=.35f; p.lx=0;advance(9);break;
+    case 3:p.lt=255;input.dx=-.36f;input.dy=-.055f;advance(16);break;
+    case 4:p.buttons=bm::X;advance(28);break;
+    case 5:advance(76);p.ly=32767;advance(62);p.ly=0;input.dx=.50f;advance(13);p.lt=255;advance(15);break;
+    }
+    game.fps=0; // Fixed ticks per snapshot are not a frame-rate benchmark.
+}
 bool play(bool replay){
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,24);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
@@ -137,10 +161,42 @@ bool play(bool replay){
     SDL_GL_SetSwapInterval(replay?0:1);
     SDL_SetRelativeMouseMode(replay?SDL_FALSE:SDL_TRUE);
     SDL_GameController* pad=nullptr;
+    SDL_AudioSpec format{};
+    format.freq=48000;format.channels=2;format.format=AUDIO_F32SYS;
+    format.samples=512;format.callback=audioCallback;
+    SDL_AudioDeviceID device=0;
+    if(!SDL_InitSubSystem(SDL_INIT_AUDIO)){
+        device=SDL_OpenAudioDevice(nullptr,0,&format,nullptr,0);
+        if(device)SDL_PauseAudioDevice(device,0);
+    }
+    if(!device)fprintf(stderr,"Audio: %s\n",SDL_GetError());
     bm::Game game{};
     uint64_t previous=SDL_GetPerformanceCounter();
     bool ok=true;
     int index=0;
+    if(replay){
+        auto screenShot=[&](int i){
+            bm::rendererBegin();
+            SDL_FillRect(screen,nullptr,0);
+            game.draw(text);
+            bm::composite(screen->pixels);
+            return snapshot(-i);
+        };
+        if(!screenShot(1))return false;
+        replayFrame(game,0);
+        bm::Input control{};
+        control.pad.buttons=bm::Start;
+        game.tick(control,1.f/60);
+        if(game.screen!=bm::Screen::Pause||!screenShot(2))return false;
+        game.tick({},1.f/60);
+        game.tick(control,1.f/60);
+        control.pad.buttons=0;
+        control.pad.rt=255;
+        for(int i=0;i<3600;i++)game.tick(control,1.f/60);
+        if(game.screen!=bm::Screen::Score||!game.score||!screenShot(3))return false;
+        printf("UI: menu, pause, score=%u, audio device=%s\n",game.score,device?"open":"unavailable");
+        game=bm::Game{};
+    }
     while(!game.quit){
         bm::Input input{};
         SDL_Event e;
@@ -150,6 +206,7 @@ bool play(bool replay){
             if(e.type==SDL_CONTROLLERDEVICEREMOVED&&pad&&!SDL_GameControllerGetAttached(pad)){
                 SDL_GameControllerClose(pad);
                 pad=nullptr;
+                if(game.screen==bm::Screen::Playing)game.screen=bm::Screen::Pause;
             }
         }
         if(game.quit)break;
@@ -177,12 +234,12 @@ bool play(bool replay){
         float dt=float(now-previous)/float(SDL_GetPerformanceFrequency());
         previous=now;
         if(replay){
-            const bm::Camera views[]={{{0,1.7f,0},0,.04f},{{-4.8f,1.7f,8},.52f,.095f},{{4.2f,1.7f,18},-2.7f,.08f},
-                {{-5,1.7f,3},-.53f,0},{{3.8f,1.7f,11},.69f,.08f},{{-2,1.7f,19},.2f,.15f}};
-            game.eye=views[index];
-            input={};
+            replayFrame(game,index);
+            printf("Snapshot %d: tick=%u shots=%u hits=%u score=%u ammo=%u ads=%d reload=%u\n",
+                   index+1,game.step,game.shots,game.hits,game.score,game.ammo,int(game.ads*100),game.reload);
         }
-        game.tick(input,dt);
+        else game.tick(input,dt);
+        if(pad&&!replay&&game.screen==bm::Screen::Playing&&game.flash==3)SDL_GameControllerRumble(pad,16000,9000,55);
         bm::rendererBegin();
         SDL_FillRect(screen,nullptr,0);
         game.draw(text);
@@ -194,6 +251,7 @@ bool play(bool replay){
         SDL_GL_SwapWindow(window);
     }
     printf("Quai 07: %u mesh triangles, %u batches, %d captures\n",bm::scene.triangles,bm::scene.batches,index);
+    if(device)SDL_CloseAudioDevice(device);
     if(pad)SDL_GameControllerClose(pad);
     bm::rendererClose();
     SDL_GL_DeleteContext(context);

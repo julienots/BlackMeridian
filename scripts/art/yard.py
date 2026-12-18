@@ -109,7 +109,8 @@ def hangar(x,z,w,d,h):
 def container(x,z,base,colour):
     w,d,h=2.52,6,2.58
     a=z-3
-    if base==0:obstacles.append((x,z,w,d,h))
+    if base==0:obstacles.append((x,z,w+.14,d+.22,h))
+    else:obstacles[-1]=(x,z,w+.14,d+.22,base+h)
     box(x,base+1.29,z,w,h,d,colour,CAST,3,.04)
     for k in (-1,1):
         xx=x+k*1.25
@@ -126,6 +127,12 @@ def container(x,z,base,colour):
                 tube((x+i*k,base+.14,zz+.081*end),(x+i*k,base+2.43,zz+.081*end),.028,zinc)
                 box(x+i*k,base+.9,zz+.12*end,.29,.055,.05,steel)
             for y in (.37,1.3,2.2):box(xx-k*.12,base+y,zz+.1*end,.224,.098,.07,zinc)
+    for side in (-1,1):
+        for i in range(4):
+            box(x+side*1.314,base+2.35,a+.48+i*.13,.012,.09,.08,warm)
+        for t in (a+.24,a+5.76):
+            for h0 in (.065,2.52):
+                box(x+side*1.337,base+h0,t,.01,.079,.13,black)
     box(x+.58,base+1.8,a-.06,.43,.22,.022,paint)
     for i in range(5):box(x-.59,base+2.18-i*.065,a-.06,.32 if i%2 else .26,.033,.02,zinc)
 
@@ -155,6 +162,11 @@ def yard():
     hangar(16,19,10,24,7.3)
     hangar(2,-11,28,12,6)
     crane(-17,42,19,1); crane(29,35,15,-1)
+    for i in range(5):
+        h=3.9+.68*i
+        tube((-10.55,h,10),(-10.55,h,28),.16,steel,segments=12)
+        for z in range(10,29,3):
+            tube((-10.55,h,z),(-10.55,h,z+.095),.192,zinc,segments=12)
     for x,z,h in [(-9,33,12),(11,34,11),(13,42,15),(-25,29,18),(14,-1,13)]:
         tube((x,0,z),(x,h,z),2.9,(1.08,1.15,1.15),CAST,segments=32,scale=6)
         for y in (h-.25,h*.56,h*.31):tube((x,y,z),(x,y+.15,z),2.99,steel,segments=32)

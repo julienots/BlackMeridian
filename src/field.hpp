@@ -19,7 +19,10 @@ Matrix turn(float yaw,float pitch=0,float roll=0);
 Matrix lens(float fov);
 struct Vertex { Vec position, color; float u,v; };
 struct Primitive { unsigned model, texture, count; };
+struct Cover {float x,z,w,d,height;};
 struct Scene {
+    Cover walls[80]{};
+    unsigned wallCount{};
     Primitive parts[256]{};
     unsigned batches{},triangles{};
     bool load();
@@ -43,12 +46,24 @@ struct Input {
     Pad pad{};
     float dx=0,dy=0;
 };
+enum class Screen {Title,Playing,Pause,Score};
+struct Target { Vec center; float width,phase; };
 struct Game {
     Camera eye;
-    bool quit=false;
-    unsigned fps=0, frames=0;
-    float elapsed=0;
+    bool quit=false,english=false;
+    unsigned fps=0,frames=0;
+    float elapsed=0,carry=0;
+    Screen screen=Screen::Title;
+    unsigned previous=0,pressed=0,step=0,shots=0,hits=0,heads=0,score=0,record=0;
+    unsigned ammo=30,delay=0,reload=0,flash=0,marker=0,slide=0,foot=0;
+    float crouch=0,ads=0,walk=0,stride=0,spring=0,kick=0;
+    Vec feet{},velocity{},spark{};
+    static constexpr int count=7;
+    unsigned down[count]{};
+    Target target(int i) const;
     void tick(Input in,float dt);
+    void update(Pad p,unsigned edge);
+    void shoot();
     void draw(Text text) const;
 };
 }

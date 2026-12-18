@@ -26,3 +26,11 @@ Les deux révisions sont figées dans `versions.env`. Revive360 reste une réfé
 
 ## J1
 Le banc d’essai « Quai 07 » se situe dans une cour industrielle au coucher du soleil. Il est distinct du port pluvieux de la carte finale. Un fichier natif par plateforme contient sommets, couleurs précalculées, UV et chaînes de mipmaps. Le premier pipeline utilise des scans en ARGB8, avec éclairage hors ligne simplifié et ombres au sol. DXT, matériaux spéculaires et éclairage dynamique restent à mesurer avant validation artistique. Même projection en mètres et mêmes lots de triangles sur OpenGL et Xenos, sans MSAA.
+
+## J2
+- Un défi de 60 secondes rend le stand rejouable. Sept silhouettes dont six mobiles, 100 points au corps, 200 à la tête. Record en mémoire de session. Les cibles ne sont pas des bots.
+- Simulation à 60 Hz, collisions horizontales avec les volumes précalculés, recul amorti et rayon contre couvertures et plaques à courte portée. Déplacement à 4 m/s, sprint à 6 et visée à 1,6. Aucun chargement de fichier pendant le combat.
+- Mixage PCM à 48 kHz avec seize voix fixes, stéréo identique à gauche et à droite. Sur Xbox, le thread du SDK alimente les deux voies avant par blocs de 256 échantillons. Référence dans samples/sound/main.c et include/xsdk/{audio,thread}.h. Les événements identiques dans un bloc sont regroupés.
+- Rendu 3D avec matériels procéduraux et scans, prévisualisation de l'arme et de la manche en caméra subjective. Les accessoires, le rig final, la balistique longue distance et le mixage spatial ne sont pas validés. Les ressources d'essai ne remplacent pas la scène de validation artistique.
+- Lecture des contrôles sur le premier port, pause à la déconnexion. Journal Xbox toutes les 300 images. Pour diagnostiquer une erreur de présentation d'affichage, une seule image du stand est lue hors écran. Si le journal est dans cache:, une copie PPM de cette image y est déposée. Le code de sortie reste en erreur.
+- Les certificats de compilation sont locaux tant que le dépôt GitHub de destination reste inconnu. Le workflow prépare séparément les ZIP Linux et Xbox.

@@ -1,0 +1,169 @@
+"""Original 86 cm carbine, 30 mm reflex sight, range plates and first-person arms."""
+from geometry import box, tube, face, CAST, WHITE, RUST, mul, add, sin, cos, pi
+import geometry as g
+
+oxide=(.24,.248,.239)
+steel=(.39,.395,.38)
+rubber=(.083,.085,.089)
+rim=(.62,.63,.625)
+tan=(.69,.55,.37)
+brass=(1.34,.83,.26)
+
+def block(x,y,z,w,h,d,c=oxide,b=.002):
+    box(x,y,z,w,h,d,c,CAST,.155,b)
+
+def rod(a,b,r,c,segments=16,r2=None,caps=True):
+    tube(a,b,r,c,CAST,segments,r2,.16,caps)
+
+def sleeve(x,y,z,end,r,t,c):
+    rod((x,y,z),(x,y,end),r,c,48,caps=False)
+    rod((x,y,z),(x,y,end),r-t,rubber,48,caps=False)
+    for plane in (z,end):
+        def p(i,radius):return (x+cos(i*pi/24)*radius,y+sin(i*pi/24)*radius,plane)
+        for i in range(48):
+            face([p(i,r),p(i+1,r),p(i+1,r-t),p(i,r-t)],c,CAST,.12,(0,0,-1))
+
+def carbine():
+    g.model=2
+    rod((0,-.013,.018),(0,-.013,.232),.031,oxide,24,.023)
+    block(0,.001,.131,.066,.037,.163,rubber,.009)
+    for i in range(5):block(0,.019,.082+i*.017,.055,.003,.008,steel)
+    for z,r,c in [(.203,.032,steel),(.215,.032,rubber),(.228,.03,oxide),(.237,.032,steel)]:
+        rod((0,0,z),(0,0,z+.011),r,c,32)
+    block(0,-.018,.347,.058,.068,.228,tan,.007)
+    rod((0,.006,.234),(0,.006,.487),.033,tan,12)
+    block(0,.014,.366,.066,.038,.245,tan,.004)
+    block(0,-.061,.308,.038,.095,.049,rubber,.009)
+    block(0,-.065,.421,.047,.097,.067,steel)
+    for s in (-1,1):
+        block(.033*s,.009,.318,.004,.018,.131,rubber)
+        block(.036*s,.011,.321,.003,.009,.118,oxide)
+        block(.034*s,-.013,.43,.005,.021,.063,oxide)
+        for i in range(8):block(.037*s,-.012,.405+i*.007,.002,.013,.003,steel)
+        for z,y in ((.264,-.019),(.318,-.03),(.382,-.033),(.472,.009),(.47,-.035)):
+            rod((.029*s,y,z),(.035*s,y,z),.005,steel)
+            rod((.035*s,y,z),(.0355*s,y,z),.0025,rubber,6)
+        rod((.03*s,.014,.27),(.066*s,.016,.258),.007,oxide,12,.011)
+        for k in range(7):
+            block(s*(.041+.003*k),.016,.246+.001*(6-k),.002,.013,.003,steel)
+    # Free-floating handguard, accessory rails, gas block, compensator.
+    rod((0,.008,.485),(0,.008,.704),.036,oxide,12)
+    for i in range(15):
+        z=.492+.014*i
+        for s in (-1,1):
+            block(s*.034,.013,z,.009,.029,.009,steel)
+            block(s*.028,.026,z,.003,.006,.009,rubber)
+        block(0,-.028,z,.031,.009,.009,steel)
+    rod((0,.005,.7),(0,.005,.824),.011,steel,24)
+    for z in (.704,.715,.788,.81,.828,.836):rod((0,.005,z),(0,.005,z+.008),.016,rubber)
+    sleeve(0,.005,.841,.861,.015,.007,steel)
+    block(0,.036,.47,.03,.012,.455,rubber)
+    for i in range(45):
+        z=.248+.01*i
+        block(0,.045,z,.035,.007,.006,steel,.001)
+        block(0,.0485,z-.002,.032,.001,.001,rim)
+    # Optic, rear ring, windage controls, clamping hardware.
+    block(0,.052,.341,.062,.019,.105,oxide,.005)
+    block(0,.064,.339,.045,.02,.08,steel,.005)
+    y=.099
+    for z,e,r,t,c in ((.285,.374,.036,.006,oxide),(.278,.288,.038,.009,rubber),(.276,.279,.037,.007,steel),
+                       (.275,.276,.035,.004,oxide),(.283,.285,.0385,.003,rim),(.365,.376,.038,.006,steel)):
+        sleeve(0,y,z,e,r,t,c)
+    for i in range(64):
+        x=.037*sin(i*pi/32); h=.037*cos(i*pi/32)
+        rod((x,y+h,.292),(x,y+h,.312),.0014,steel,6)
+    for k in range(3):
+        v=.132+.004*k
+        rod((0,v,.34),(0,v+.004,.34),.014,steel if k==1 else rubber,24)
+    for s in (-1,1):
+        rod((.031*s,y,.335),(.045*s,y,.335),.013,steel,24)
+        rod((.045*s,y,.335),(.048*s,y,.335),.011,rubber,24)
+        for i in range(4):block((.038+i*.002)*s,.099,.3215,.0009,.006,.002,rubber)
+        for z in (.311,.365):
+            rod((.028*s,.053,z),(.038*s,.053,z),.007,rubber,12)
+            rod((.038*s,.053,z),(.04*s,.053,z),.004,steel,6)
+    block(0,.055,.287,.028,.007,.001,rubber)
+    for i in range(6):box(-.009+i*.003,.055,.286,.001,.003,.001,brass)
+    # Front sight with protective ears.
+    block(0,.055,.687,.036,.017,.024)
+    for s in (-1,1):rod((.013*s,.051,.687),(.017*s,.086,.687),.003,steel)
+    rod((0,.05,.687),(0,.079,.687),.004,rubber,12,.002)
+    box(0,.078,.684,.003,.004,.002,brass)
+    # Witness marks on the etched focus ring and receiver.
+    for i in range(13):
+        a=(i-6)*.104
+        def pos(r):return (-r*sin(a),.099+r*cos(a),.2746)
+        rod(pos(.0317),pos(.0348 if i%3==0 else .0332),.00032,(2.,1.8,1.5),6)
+    for i in range(3):
+        block(-.0296,-.026-.004*i,.365,.001,.0017,.024-.006*i,(1.8,1.7,1.48))
+    block(-.03,-.036,.365,.002,.003,.012,(2,.41,.13))
+    g.model=3
+    block(0,-.14,.431,.039,.14,.069,oxide,.007)
+    block(0,-.208,.431,.045,.012,.074,rubber)
+    for i in range(6):block(0,-.139,.405+.01*i,.041,.108,.004,rubber)
+    g.model=4
+    # Forearm with folds, glove, separate finger segments and thumb.
+    cloth=(.42,.385,.30)
+    a=(-.28,-.262,.12); b=(-.104,-.055,.474)
+    def wrist(t):return add(a,mul(g.sub(b,a),t))
+    for k in range(12):
+        r=.077-.002*k+.002*sin(k*7.6)
+        rod(wrist(k/12),wrist((k+1)/12),r,cloth,18,r-.004)
+    rod(wrist(.88),wrist(1.03),.058,rubber,24,.046)
+    for k in range(4):rod(wrist(.88+k*.03),wrist(.897+k*.03),.059-k*.002,oxide,20)
+    for k in range(3):
+        rod((-.119+.01*k,-.004,.475+.009*k),(-.081+.008*k,-.008,.498+.009*k),.005,cloth,8)
+    for i in range(18):
+        t=i/22
+        rod(add(wrist(t),(-.036,.048,-.008)),add(wrist(t+.027),(-.036,.048,-.008)),.0016,tan,6)
+    rod(b,(-.044,-.029,.56),.05,oxide,18,.041)
+    for k in range(4):
+        z=.548+k*.022
+        p=(-.061,-.013,z); q=(.007,-.048,z); r=(.044,-.022,z)
+        rod(p,q,.017,oxide,12,.012)
+        rod(q,r,.012,rubber,12,.011)
+        rod(r,(.043,.005,z),.011,oxide,12,.008)
+        rod((-.071,-.011,z),(-.057,-.027,z),.011,steel,12,.008)
+    rod((-.079,-.04,.5),(-.065,.019,.536),.023,rubber,16,.017)
+    rod((-.065,.019,.536),(-.049,.031,.582),.018,oxide,16,.015)
+    rod((-.049,.031,.582),(-.033,.031,.6),.015,rubber,16,.009)
+    rod((-.072,.024,.539),(-.059,.038,.57),.009,steel,12,.007)
+    g.model=5
+    from random import Random
+    rnd=Random(1706)
+    for i in range(38):
+        x=rnd.uniform(-.041,.041); h=rnd.uniform(-.05,.05)
+        end=.91+rnd.random()*.15
+        tube((0,.005,.853),(x,.005+h,end),.006,(3.7,1.2,.19),segments=6,r2=.0002)
+    tube((0,.005,.855),(0,.005,1.01),.019,(5,4,2),segments=12,r2=.001)
+def targets():
+    g.model=6
+    tube((0,0,0),(0,1.4,0),.035,steel)
+    box(0,.032,0,.62,.064,.32,oxide,CAST,.4,.04)
+    for s in (-1,1):tube((s*.286,.045,0),(0,.46,0),.022,steel)
+    g.model=7
+    profile=[(-.23,.86),(-.32,1.46),(-.232,1.55),(-.135,1.56),(-.135,1.795),(-.085,1.85)]
+    profile+=[(-x,y) for x,y in reversed(profile)]
+    for i,(x,y) in enumerate(profile):
+        u,v=profile[i-1]
+        face([(x,y,-.031),(u,v,-.031),(u,v,.031),(x,y,.031)],steel)
+        for s in (-1,1):
+            face([(x,y,s*.031),(u,v,s*.031),(0,1.37,s*.031),(x,y,s*.031)],(1.2,1.24,1.21),CAST,.67,(0,0,s))
+    for y,r in [(1.26,.214),(1.691,.089)]:
+        for i in range(4):
+            t=.033+.003*i
+            tube((0,y,-t),(0,y,t),r*(1-.235*i),[(.15,.16,.17),(1.6,1.45,1.19),(.17,.18,.18),(2.1,.42,.12)][i],segments=32)
+    g.model=8
+    for i in range(12):
+        a=i*pi/6
+        tube((0,0,0),(.18*sin(a),.18*cos(a),.14*sin(3*a)),.006,(4,2,.56),segments=4,r2=.001)
+
+def interface():
+    # Unit quad in screen space, transformed in pixels by the shared HUD.
+    g.model=9
+    g.quad(WHITE,[(0,0,0),(1,0,0),(1,1,0),(0,1,0)],[(1,1,1)]*4,[(0,0)]*4)
+    for i,mask in enumerate((0x3f,6,0x5b,0x4f,0x66,0x6d,0x7d,7,0x7f,0x6f)):
+        g.model=10+i
+        for bit,(x,y,w,h) in enumerate(((1,0,12,3),(11,1,3,11),(11,13,3,11),(1,22,12,3),(0,13,3,11),(0,1,3,11),(1,11,12,3))):
+            if mask & (1<<bit):
+                g.quad(WHITE,[(a/14,b/25,0) for a,b in [(x,y),(x+w,y),(x+w,y+h),(x,y+h)]],[(1,1,1)]*4,[(0,0)]*4)

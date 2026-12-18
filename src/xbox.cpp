@@ -1,3 +1,8 @@
+#include <cstdio>
+#include <cstring>
+#include "sound.hpp"
+#include <xsdk/audio.h>
+#include <xsdk/thread.h>
 #include "field.hpp"
 #include <time.h>
 #include <xsdk/gpu.h>
@@ -16,7 +21,7 @@ bool check(const char* function, NTSTATUS status) {
     return false;
 }
 
-[[maybe_unused]] void motors(bool on) {
+void motors(bool on) {
     INPUT_VIBRATION v{};
     if (on) {
         v.left_motor_speed = 0x5000;
@@ -42,6 +47,10 @@ void probeOffscreen(const bm::Theme& theme) {
     bm::Game state{};
     uint32_t previous = ~0u;
     state.tick({poll(previous)},0);
+    bm::Input start{};
+    start.pad.buttons=bm::A;
+    state.tick(start,0);
+    state.tick({},1.f/60);
     if (!check("xsdk_text_open", xsdk_text_open())) return;
     XsdkTexture frame{};
     if (check("xsdk_texture_create", xsdk_texture_create(
@@ -55,10 +64,24 @@ void probeOffscreen(const bm::Theme& theme) {
         if (check("xsdk_gpu_wait", xsdk_gpu_wait(xsdk_gpu_fence(), 5000))) {
             uint32_t row[bm::width];
             uint32_t hash = bm::hashSeed;
+            const char* path=xsdk_log_path();
+            FILE* evidence=path&&strncmp(path,"cache:",6)==0?fopen("cache:/meridian-probe.ppm","wb"):nullptr;
+            if(evidence)fprintf(evidence,"P6\n1280 720\n255\n");
             for (int y = 0; y < bm::height; ++y) {
                 xsdk_texture_download_rows(&frame, 0, y, 1, row, sizeof row);
-                for (auto rgba : row) hash = bm::hashPixel(hash, rgba >> 8);
+                unsigned char rgb[bm::width*3];
+                unsigned k=0;
+                for (auto rgba : row){
+                    hash=bm::hashPixel(hash,rgba>>8);
+                    rgb[k++]=rgba>>24;
+                    rgb[k++]=rgba>>16;
+                    rgb[k++]=rgba>>8;
+                }
+                if(evidence&&fwrite(rgb,1,sizeof rgb,evidence)!=sizeof rgb){
+                    fclose(evidence);evidence=nullptr;
+                }
             }
+            if(evidence&&fclose(evidence)==0)xsdk_log_write("cache:/meridian-probe.ppm");
             xsdk_log_write("Offscreen RGB-1280x720 %08X", unsigned(hash));
             xsdk_texture_free(&frame);
         }
@@ -66,7 +89,23 @@ void probeOffscreen(const bm::Theme& theme) {
     xsdk_text_close();
 }
 
+uint32_t audioWorker(void*){
+    for(;;){
+        float* frame;
+        auto status=xsdk_audio_next_frame(100,&frame);
+        if(status==STATUS_IO_TIMEOUT)continue;
+        if(status!=STATUS_SUCCESS)return 0;
+        bm::mix(frame,XSDK_AUDIO_FRAME_SAMPLES,true);
+        xsdk_audio_queue_frame();
+    }
+}
+
 int run(const bm::Theme& theme) {
+    HANDLE feeder=0;
+    if(check("xsdk_audio_open",xsdk_audio_open(0)) &&
+       !check("xsdk_thread_create",xsdk_thread_create(&feeder,65536,audioWorker,nullptr)))
+        xsdk_audio_close();
+    bool vibrating=false;
     bm::Game state{};
     uint32_t previous = ~0u;
     unsigned frame = 0;
@@ -79,7 +118,11 @@ int run(const bm::Theme& theme) {
         clock_gettime(CLOCK_MONOTONIC,&now);
         float dt=float(now.tv_sec-last.tv_sec)+float(now.tv_nsec-last.tv_nsec)*1e-9f;
         last=now;
-        state.tick({poll(previous)},dt);
+        auto pad=poll(previous);
+        if(!pad.connected&&state.screen==bm::Screen::Playing)state.screen=bm::Screen::Pause;
+        state.tick({pad},dt);
+        bool pulse=state.flash&&state.screen==bm::Screen::Playing&&pad.connected;
+        if(vibrating!=pulse){motors(pulse);vibrating=pulse;}
         if(state.quit)break;
         if(frame%300==299)xsdk_log_write("FPS: %u",state.fps);
         uint32_t address;
@@ -97,18 +140,25 @@ int run(const bm::Theme& theme) {
         state.draw(xsdk_text_draw);
         xsdk_gpu_resolve(address, bm::width, bm::height, theme.background);
         xsdk_present_end();
-        if (++frame == 1) xsdk_log_write("J1: first frame queued");
+        if (++frame == 1) xsdk_log_write("J2: first frame queued");
     }
 
+    if(vibrating)motors(false);
+    if(feeder){
+        check("xsdk_audio_close",xsdk_audio_close());
+        const int64_t timeout=-50000000;
+        check("audio join",NtWaitForSingleObjectEx(feeder,USER_MODE,0,&timeout));
+        NtClose(feeder);
+    }
     XsdkPresentStats stats{};
     xsdk_present_stats(&stats);
-    xsdk_log_write("J1: queued=%u flips=%u missed=%u", frame, unsigned(stats.flips), unsigned(stats.missed));
+    xsdk_log_write("J2: queued=%u flips=%u missed=%u", frame, unsigned(stats.flips), unsigned(stats.missed));
     return result;
 }
 }
 
 int main() {
-    xsdk_log_write("BLACK MERIDIAN J1 0.1.0.0");
+    xsdk_log_write("BLACK MERIDIAN J2 0.2.0.0");
     bm::Theme theme{};
     if (!bm::loadTheme("game:/assets/theme.bin", theme)) {
         xsdk_log_write("FAIL: game:/assets/theme.bin missing or corrupt");
@@ -124,7 +174,7 @@ int main() {
     uint32_t w{}, h{};
     const NTSTATUS display = xsdk_present_open(XSDK_DISPLAY_720P, 2, 1, &w, &h);
     if (check("xsdk_present_open", display)) {
-        xsdk_log_write("J1: display %ux%u", unsigned(w), unsigned(h));
+        xsdk_log_write("J2: display %ux%u", unsigned(w), unsigned(h));
         if (w == bm::width && h == bm::height && check("xsdk_text_open", xsdk_text_open())) {
             result = run(theme);
             xsdk_text_close();

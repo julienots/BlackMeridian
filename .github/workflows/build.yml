@@ -1,4 +1,4 @@
-name: BLACK MERIDIAN J1
+name: BLACK MERIDIAN J2
 on:
   push:
   workflow_dispatch:
@@ -23,6 +23,14 @@ jobs:
           echo /usr/bin >> "$GITHUB_PATH"
       - name: PC debug, virtual pad, replays and asset tests
         run: scripts/build.sh pc
+      - name: PC Linux archive
+        run: python3 scripts/package_pc.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: BlackMeridian-J2-PC-Linux
+          path: dist/BlackMeridian-J2-PC-Linux.zip
+          archive: false
+          if-no-files-found: error
       - name: Restore powerpc-xsdk-elf
         id: gcc
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -42,14 +50,14 @@ jobs:
       - name: Console package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: BlackMeridian-J1
-          path: dist/BlackMeridian-J1.zip
+          name: BlackMeridian-J2
+          path: dist/BlackMeridian-J2.zip
           archive: false
           if-no-files-found: error
       - name: PC evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: J1-PC
+          name: J2-PC
           path: |
             build/pc/*.bmp
             build/pc/Testing/Temporary/LastTest.log

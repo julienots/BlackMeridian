@@ -1,6 +1,6 @@
-# Crédits et provenance • J1
+# Crédits et provenance • J2
 
-Le titre, la composition de l'écran, la palette et les textes de diagnostic sont des créations pour BLACK MERIDIAN. Aucun modèle, logo, enregistrement ou décor d'un jeu existant. Les captures représentent le rendu logiciel de la version PC.
+Le titre, la composition de l'écran, la palette et les textes de diagnostic sont des créations pour BLACK MERIDIAN. Aucun modèle, logo, enregistrement ou décor d'un jeu existant. Les captures PC proviennent du rendu du jeu avec Mesa. La sonde Xenia est identifiée séparément.
 
 | Élément | Origine et droits |
 |---|---|
@@ -19,3 +19,14 @@ Géométrie originale générée par scripts/art. Photos et scans [Poly Haven, C
 - Rob Tuytel — [asphalte](https://polyhaven.com/a/asphalt_02), [béton](https://polyhaven.com/a/concrete_layers_02), [tôle](https://polyhaven.com/a/metal_plate_02), [métal bleu](https://polyhaven.com/a/blue_metal_plate), [gravier](https://polyhaven.com/a/gravel_ground_01).
 - Charlotte Baglioni, Dario Barresi et Rico Cilliers — [rideau métallique](https://polyhaven.com/a/painted_metal_shutter).
 - Sergej Majboroda — [panorama industriel](https://polyhaven.com/a/industrial_sunset), version tonemapped réduite à 2048 × 1024.
+
+## Stand J2
+
+Modèles du fusil Fracture 06, viseur, gant, cibles et chiffres du HUD créés pour ce projet dans scripts/art/armory.py. Sources audio OpenGameArt sous CC0, extraits convertis en PCM mono 16 bits à 48 kHz, fondus de sortie et préparation dans l'ordre des octets de chaque machine.
+
+- kurt — [Gunshots](https://opengameart.org/content/gunshots), extrait 0,229–0,879 s de 22 Magnum.wav pour report.wav.
+- SpringySpringo — [Gun Reload Sounds](https://opengameart.org/content/gun-reload-sounds), assaultriflereload1_0.wav pour magazine.wav.
+- Fantozzi — [Fantozzi's Footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone), StoneL1 et StoneR1 pour left.wav et right.wav.
+- Eldritch Grim — [Impacts/GunSFX](https://opengameart.org/content/impactsgunsfx), début de Impact Gun 3.wav pour impact.wav.
+
+Les empreintes des fichiers utilisés au build figurent dans assets/SHA256SUMS dans les sources.

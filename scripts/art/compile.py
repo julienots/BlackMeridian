@@ -5,7 +5,8 @@ import sys
 import numpy as np
 from PIL import Image
 from geometry import parts
-from yard import yard
+from yard import yard,obstacles
+import armory, wave
 
 root=Path('assets/materials')
 target=Path(sys.argv[1])
@@ -34,13 +35,24 @@ def write_texture(f,tex):
         tex=tex.resize((w,h),Image.Resampling.BOX)
 
 yard()
+armory.carbine()
+armory.targets()
+armory.interface()
 batches=[(model,mat,v[i:i+60000]) for (model,mat),v in parts.items() for i in range(0,len(v),60000)]
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:
-    f.write(struct.pack(order+'3I',0x424d3301,len(names),len(batches)))
+    f.write(struct.pack(order+'3I',0x424d3302,len(names),len(batches)))
     for name in names:write_texture(f,material(name))
     for model,mat,vertices in batches:
         assert len(vertices)%3==0
         f.write(struct.pack(order+'3I',model,mat,len(vertices)))
         f.write(np.asarray(vertices,dtype=order+'f4').tobytes())
+    f.write(struct.pack(order+'I',len(obstacles)))
+    for bounds in obstacles:f.write(struct.pack(order+'5f',*bounds))
+    for name in ('report','magazine','impact','left','right'):
+        with wave.open('assets/sound/'+name+'.wav') as source:
+            assert (source.getframerate(),source.getnchannels(),source.getsampwidth())==(48000,1,2)
+            n=source.getnframes()
+            f.write(struct.pack(order+'I',n))
+            f.write(np.frombuffer(source.readframes(n),'<i2').astype(order+'i2').tobytes())
 print('field:',sys.argv[2],sum(len(v)//3 for _,_,v in batches),'triangles',len(batches),'batches',target.stat().st_size,'bytes')

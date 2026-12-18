@@ -1,3 +1,4 @@
+#include "sound.hpp"
 #include "field.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -31,7 +32,7 @@ Matrix Camera::view(float fov,bool sky) const {
 
 static bool loadData(FILE* f,Scene& s,void* scratch){
     unsigned header[3];
-    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3301 || !header[1] ||
+    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3302 || !header[1] ||
        header[1]>20 || !header[2] || header[2]>256) return false;
     for(unsigned i=0;i<header[1];i++){
         unsigned spec[3];
@@ -53,6 +54,9 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
            !uploadVertices(i,static_cast<Vertex*>(scratch),p.count)) return false;
         s.triangles+=p.count/3;
     }
+    static_assert(sizeof(Cover)==20);
+    if(fread(&s.wallCount,4,1,f)!=1||s.wallCount>80||
+       fread(s.walls,20,s.wallCount,f)!=s.wallCount||!loadAudio(f))return false;
     return fgetc(f)==EOF && !ferror(f);
 }
 bool Scene::load(){
