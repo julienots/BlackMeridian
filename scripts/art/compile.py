@@ -1,0 +1,46 @@
+"""Build the field's native-endian vertex buffers and ARGB mip chains."""
+from pathlib import Path
+import struct
+import sys
+import numpy as np
+from PIL import Image
+from geometry import parts
+from yard import yard
+
+root=Path('assets/materials')
+target=Path(sys.argv[1])
+order={'big':'>','little':'<'}[sys.argv[2]]
+names=['white','concrete_layers_02','asphalt_02','metal_plate_02','blue_metal_plate',
+       'painted_metal_shutter','gravel_ground_01','industrial_sunset']
+def material(name):
+    if name=='white':return Image.new('RGB',(16,16),'white')
+    if name=='industrial_sunset':
+        return Image.open(root/(name+'-tonemapped.jpg')).convert('RGB').resize((2048,1024),Image.Resampling.LANCZOS)
+    base=np.array(Image.open(root/(name+'-Diffuse.jpg')).convert('RGB'),dtype=np.float32)
+    n=np.array(Image.open(root/(name+'-nor_gl.jpg')).convert('RGB'),dtype=np.float32)/127.5-1
+    # Bake raking light from the normal scan into the diffuse response.
+    value=np.clip(.97+n[:,:,0]*.78+n[:,:,1]*.6+(.55*(n[:,:,2]-1)),.27,1.65)
+    return Image.fromarray(np.clip(base*value[:,:,None],0,255).astype('uint8'))
+
+def write_texture(f,tex):
+    w,h=tex.size
+    levels=min(8,min(w,h).bit_length()-2)
+    f.write(struct.pack(order+'3I',w,h,levels))
+    for _ in range(levels):
+        rgb=np.asarray(tex,dtype=np.uint32)
+        pixels=(255<<24)|(rgb[:,:,0]<<16)|(rgb[:,:,1]<<8)|rgb[:,:,2]
+        f.write(pixels.astype(order+'u4').tobytes())
+        w//=2; h//=2
+        tex=tex.resize((w,h),Image.Resampling.BOX)
+
+yard()
+batches=[(model,mat,v[i:i+60000]) for (model,mat),v in parts.items() for i in range(0,len(v),60000)]
+target.parent.mkdir(exist_ok=True,parents=True)
+with target.open('wb') as f:
+    f.write(struct.pack(order+'3I',0x424d3301,len(names),len(batches)))
+    for name in names:write_texture(f,material(name))
+    for model,mat,vertices in batches:
+        assert len(vertices)%3==0
+        f.write(struct.pack(order+'3I',model,mat,len(vertices)))
+        f.write(np.asarray(vertices,dtype=order+'f4').tobytes())
+print('field:',sys.argv[2],sum(len(v)//3 for _,_,v in batches),'triangles',len(batches),'batches',target.stat().st_size,'bytes')

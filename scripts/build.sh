@@ -27,9 +27,9 @@ case "${1:-}" in
         ctest --test-dir build/pc --output-on-failure -V
         ;;
     xbox)
-        make -C "$XSDK_ROOT" -j "$JOBS" TOOLCHAIN="$PREFIX/bin/powerpc-xsdk-elf-" build/libxsdk.a
+        make -C "$XSDK_ROOT" -j "$JOBS" TOOLCHAIN="$PREFIX/bin/powerpc-xsdk-elf-" build/libxsdk.a build/host/libxsc.so
         cmake -S . -B build/xbox -G Ninja -DCMAKE_TOOLCHAIN_FILE="$XSDK_ROOT/cmake/xsdk.cmake" \
-            -DXSDK_TOOLCHAIN="$PREFIX" -DCMAKE_BUILD_TYPE=RelWithDebInfo
+            -DXSDK_TOOLCHAIN="$PREFIX" -DXSDK_GLSLANG="$(command -v glslangValidator)" -DCMAKE_BUILD_TYPE=RelWithDebInfo
         cmake --build build/xbox -j "$JOBS" --clean-first
         python3 scripts/verify_xex.py build/xbox/meridian.xex
         python3 scripts/package.py "$XSDK_ROOT"

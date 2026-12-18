@@ -36,7 +36,7 @@ def package(sdk):
     print('Rejected truncation and damaged header/payload')
     theme = (build / 'assets/theme.bin').read_bytes()
     require(theme == encode((ROOT / 'assets/palette.json').read_text(), 'big'), 'console asset mismatch')
-    files = {'default.xex': xex, 'assets/theme.bin': theme, 'versions.env': lock,
+    files = {'default.xex': xex, 'assets/theme.bin': theme, 'assets/field.bin': (build/'assets/field.bin').read_bytes(), 'versions.env': lock,
              'licenses/xsdk.txt': (sdk / 'LICENSE').read_bytes(),
              'licenses/THIRD_PARTY_NOTICES.md': (sdk / 'THIRD_PARTY_NOTICES.md').read_bytes()}
     for name in ['README.md', 'CREDITS.md', 'licenses/COPYING3', 'licenses/COPYING.RUNTIME',
@@ -45,7 +45,7 @@ def package(sdk):
     commit = subprocess.check_output(['git', '-C', ROOT, 'rev-parse', 'HEAD'], text=True).strip()
     manifest = {'source': commit, 'xsdk': rev, 'sha256': {k: sha(v) for k, v in files.items()}}
     files['manifest.json'] = (json.dumps(manifest, indent=2, sort_keys=True) + '\n').encode()
-    archive = ROOT / 'dist/BlackMeridian-J0.zip'
+    archive = ROOT / 'dist/BlackMeridian-J1.zip'
     archive.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(archive, 'w') as stream:
         for name, data in sorted(files.items()):

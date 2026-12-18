@@ -1,4 +1,4 @@
-# Crédits et provenance • J0
+# Crédits et provenance • J1
 
 Le titre, la composition de l'écran, la palette et les textes de diagnostic sont des créations pour BLACK MERIDIAN. Aucun modèle, logo, enregistrement ou décor d'un jeu existant. Les captures représentent le rendu logiciel de la version PC.
 
@@ -11,3 +11,11 @@ Le titre, la composition de l'écran, la palette et les textes de diagnostic son
 | Référence de conception | [Revive360 devkit](https://github.com/revive360/devkit/tree/6e2cda595a3bb465fcd4a833ce3093ed178aab68), MIT. Aucun binaire de ce modèle distribué. |
 
 Aucun scan ou son externe n'a été importé en J0. Pour les étapes artistiques, consigner individuellement URL de la fiche, auteur, licence, empreinte, date et transformations avant intégration.
+
+## Décor J1
+
+Géométrie originale générée par scripts/art. Photos et scans [Poly Haven, CC0](https://polyhaven.com/license), versions JPEG, normales OpenGL précalculées dans la couleur, mipmaps et conversion ARGB au build.
+
+- Rob Tuytel — [asphalte](https://polyhaven.com/a/asphalt_02), [béton](https://polyhaven.com/a/concrete_layers_02), [tôle](https://polyhaven.com/a/metal_plate_02), [métal bleu](https://polyhaven.com/a/blue_metal_plate), [gravier](https://polyhaven.com/a/gravel_ground_01).
+- Charlotte Baglioni, Dario Barresi et Rico Cilliers — [rideau métallique](https://polyhaven.com/a/painted_metal_shutter).
+- Sergej Majboroda — [panorama industriel](https://polyhaven.com/a/industrial_sunset), version tonemapped réduite à 2048 × 1024.

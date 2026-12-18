@@ -1,4 +1,6 @@
-#include "diagnostic.hpp"
+#include "field.hpp"
+#include <SDL_opengl.h>
+namespace bm { void composite(void*); }
 #include <SDL.h>
 #include <algorithm>
 #include <cstdio>
@@ -113,82 +115,106 @@ bool capture(const bm::Theme& theme) {
     return true;
 }
 
-bool interactive(const bm::Theme& theme) {
-    SDL_Window* window = SDL_CreateWindow("BLACK MERIDIAN / J0", SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED, bm::width, bm::height, SDL_WINDOW_RESIZABLE);
-    if (!window) return false;
-    SDL_GameController* pad = nullptr;
-    bm::State state{};
-    bool ok = true;
-    bool keyboard = false;
-    while (!state.quit) {
-        SDL_Event event;
-        while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_QUIT) state.quit = true;
-            if (event.type == SDL_KEYDOWN && event.key.keysym.scancode == SDL_SCANCODE_F1 &&
-                !event.key.repeat && !pad) {
-                keyboard = !keyboard;
-                state.update({});
-            }
-            if (event.type == SDL_CONTROLLERDEVICEREMOVED && pad && !SDL_GameControllerGetAttached(pad)) {
+bool snapshot(int index){
+    static uint32_t pixels[bm::height][bm::width];
+    glReadPixels(0,0,bm::width,bm::height,GL_BGRA,GL_UNSIGNED_BYTE,pixels);
+    if(glGetError())return false;
+    for(int y=0;y<bm::height;y++)
+        memcpy(static_cast<char*>(screen->pixels)+screen->pitch*y,pixels[bm::height-y-1],bm::width*4);
+    char path[40];
+    snprintf(path,sizeof path,"quai-%02d.bmp",index+1);
+    return SDL_SaveBMP(screen,path)==0;
+}
+
+bool play(bool replay){
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,24);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
+    auto* window=SDL_CreateWindow("BLACK MERIDIAN / Quai 07",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
+        bm::width,bm::height,SDL_WINDOW_OPENGL|(replay?SDL_WINDOW_HIDDEN:0));
+    if(!window)return false;
+    auto context=SDL_GL_CreateContext(window);
+    if(!context||!bm::rendererOpen())return false;
+    SDL_GL_SetSwapInterval(replay?0:1);
+    SDL_SetRelativeMouseMode(replay?SDL_FALSE:SDL_TRUE);
+    SDL_GameController* pad=nullptr;
+    bm::Game game{};
+    uint64_t previous=SDL_GetPerformanceCounter();
+    bool ok=true;
+    int index=0;
+    while(!game.quit){
+        bm::Input input{};
+        SDL_Event e;
+        while(SDL_PollEvent(&e)){
+            if(e.type==SDL_QUIT)game.quit=true;
+            if(e.type==SDL_CONTROLLERDEVICEADDED&&!pad)pad=SDL_GameControllerOpen(e.cdevice.which);
+            if(e.type==SDL_CONTROLLERDEVICEREMOVED&&pad&&!SDL_GameControllerGetAttached(pad)){
                 SDL_GameControllerClose(pad);
-                pad = nullptr;
-                state.update({});
-            }
-            if (event.type == SDL_CONTROLLERDEVICEADDED && !pad) {
-                pad = SDL_GameControllerOpen(event.cdevice.which);
-                if (pad) {
-                    keyboard = false;
-                    state.update({});
-                }
+                pad=nullptr;
             }
         }
-        if (state.quit) break;
-        auto next = readPad(pad);
-        auto keys = SDL_GetKeyboardState(nullptr);
-        if (keys[SDL_SCANCODE_ESCAPE]) break;
-        if (keyboard) {
-            next.connected = true;
-            if (keys[SDL_SCANCODE_SPACE]) next.buttons |= bm::A;
-            if (keys[SDL_SCANCODE_X]) next.buttons |= bm::X;
-            if (keys[SDL_SCANCODE_RETURN]) next.buttons |= bm::Start;
-            next.lx = (keys[SDL_SCANCODE_RIGHT] - keys[SDL_SCANCODE_LEFT]) * 32767;
-            next.ly = (keys[SDL_SCANCODE_UP] - keys[SDL_SCANCODE_DOWN]) * 32767;
-            next.lt = keys[SDL_SCANCODE_Q] * 255;
-            next.rt = keys[SDL_SCANCODE_E] * 255;
+        if(game.quit)break;
+        input.pad=readPad(pad);
+        auto k=SDL_GetKeyboardState(nullptr);
+        if(k[SDL_SCANCODE_ESCAPE])break;
+        auto& p=input.pad;
+        int mx,my;
+        auto buttons=SDL_GetRelativeMouseState(&mx,&my);
+        input.dx=mx*.0022f; input.dy=-my*.0022f;
+        if(buttons&SDL_BUTTON_LMASK)p.rt=255;
+        if(buttons&SDL_BUTTON_RMASK)p.lt=255;
+        if(k[SDL_SCANCODE_W]||k[SDL_SCANCODE_UP])p.ly=32767;
+        if(k[SDL_SCANCODE_S]||k[SDL_SCANCODE_DOWN])p.ly=-32767;
+        if(k[SDL_SCANCODE_A]||k[SDL_SCANCODE_LEFT])p.lx=-32767;
+        if(k[SDL_SCANCODE_D]||k[SDL_SCANCODE_RIGHT])p.lx=32767;
+        if(k[SDL_SCANCODE_SPACE]||k[SDL_SCANCODE_RETURN])p.buttons|=bm::A;
+        if(k[SDL_SCANCODE_LSHIFT])p.buttons|=bm::LS;
+        if(k[SDL_SCANCODE_LCTRL])p.buttons|=bm::B;
+        if(k[SDL_SCANCODE_R])p.buttons|=bm::X;
+        if(k[SDL_SCANCODE_P])p.buttons|=bm::Start;
+        if(k[SDL_SCANCODE_F])p.buttons|=bm::Y;
+        if(k[SDL_SCANCODE_Q])p.buttons|=bm::Back;
+        auto now=SDL_GetPerformanceCounter();
+        float dt=float(now-previous)/float(SDL_GetPerformanceFrequency());
+        previous=now;
+        if(replay){
+            const bm::Camera views[]={{{0,1.7f,0},0,.04f},{{-4.8f,1.7f,8},.52f,.095f},{{4.2f,1.7f,18},-2.7f,.08f},
+                {{-5,1.7f,3},-.53f,0},{{3.8f,1.7f,11},.69f,.08f},{{-2,1.7f,19},.2f,.15f}};
+            game.eye=views[index];
+            input={};
         }
-        const unsigned before = state.pulse;
-        state.update(next);
-        if (pad && state.pulse > before) SDL_GameControllerRumble(pad, 0x5000, 0x2800, 160);
-        paint(theme, state);
-        SDL_SetWindowTitle(window, pad ? "BLACK MERIDIAN / J0" :
-                           keyboard ? "BLACK MERIDIAN / J0 / KEYBOARD" : "BLACK MERIDIAN / J0 / F1 = clavier");
-        if (SDL_BlitScaled(screen, nullptr, SDL_GetWindowSurface(window), nullptr) || SDL_UpdateWindowSurface(window)) {
-            ok = false;
-            break;
+        game.tick(input,dt);
+        bm::rendererBegin();
+        SDL_FillRect(screen,nullptr,0);
+        game.draw(text);
+        bm::composite(screen->pixels);
+        if(replay){
+            ok=snapshot(index++);
+            if(!ok||index==6)break;
         }
-        SDL_Delay(16);
+        SDL_GL_SwapWindow(window);
     }
-    if (pad) SDL_GameControllerClose(pad);
+    printf("Quai 07: %u mesh triangles, %u batches, %d captures\n",bm::scene.triangles,bm::scene.batches,index);
+    if(pad)SDL_GameControllerClose(pad);
+    bm::rendererClose();
+    SDL_GL_DeleteContext(context);
     SDL_DestroyWindow(window);
     return ok;
 }
 }
-
-int main(int argc, char** argv) {
+int main(int argc,char** argv){
     bm::Theme theme{};
-    if (!bm::loadTheme("assets/theme.bin", theme)) {
-        std::fputs("Missing or corrupt assets/theme.bin. Run from the build directory.\n", stderr);
+    if(!bm::loadTheme("assets/theme.bin",theme)){
+        fprintf(stderr,"Missing or corrupt assets/theme.bin\n");
         return 1;
     }
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER)) {
-        std::fprintf(stderr, "%s\n", SDL_GetError());
+    if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER)){
+        fprintf(stderr,"%s\n",SDL_GetError());
         return 1;
     }
-    screen = SDL_CreateRGBSurfaceWithFormat(0, bm::width, bm::height, 32, SDL_PIXELFORMAT_ARGB8888);
-    const bool ok = screen && (argc == 2 && !std::strcmp(argv[1], "--capture") ? capture(theme) : interactive(theme));
-    if (!ok) std::fprintf(stderr, "PC display/input failure: %s\n", SDL_GetError());
+    screen=SDL_CreateRGBSurfaceWithFormat(0,bm::width,bm::height,32,SDL_PIXELFORMAT_ARGB8888);
+    bool ok=screen && (argc==2&&!strcmp(argv[1],"--capture")?capture(theme):play(argc==2&&!strcmp(argv[1],"--replay")));
+    if(!ok)fprintf(stderr,"PC display/input failure: %s\n",SDL_GetError());
     SDL_FreeSurface(screen);
     SDL_Quit();
-    return ok ? 0 : 1;
+    return ok?0:1;
 }

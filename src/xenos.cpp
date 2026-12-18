@@ -1,0 +1,81 @@
+#include "field.hpp"
+#include <cstring>
+#include <xsdk/gpu.h>
+#include <xsdk/texture.h>
+#include <xsdk/shader.h>
+#include "meridian_shaders.h"
+
+namespace bm {
+static XsdkTexture images[20];
+static volatile uint32_t* streams[256];
+static XsdkShader vertex,pixel;
+static XsdkSamplerState filter;
+static XsdkDepthStencilState depth;
+bool createImage(unsigned id,unsigned w,unsigned h,unsigned levels){
+    return NT_SUCCESS(xsdk_texture_create(images+id,XSDK_FORMAT_A8R8G8B8,w,h,levels,true));
+}
+void upload(unsigned id,unsigned level,unsigned w,unsigned,const uint32_t* pixels){
+    auto& t=images[id];
+    xsdk_texture_upload(&t,level,pixels,w*4);
+    if(level+1==t.levels)xsdk_gpu_invalidate(t.address,t.size_bytes);
+}
+bool uploadVertices(unsigned id,const Vertex* v,unsigned n){
+    uint32_t bytes=n*sizeof(Vertex);
+    auto* out=streams[id]=xsdk_gpu_alloc(bytes);
+    if(!out)return false;
+    for(unsigned i=0;i<bytes/4;i++){
+        uint32_t word;
+        memcpy(&word,reinterpret_cast<const char*>(v)+4*i,4);
+        out[i]=word;
+    }
+    xsdk_gpu_invalidate(xsdk_gpu_address(out),bytes);
+    return true;
+}
+bool rendererOpen(){
+    XsdkVertexElement elem[3]{};
+    elem[0].usage=XSDK_USAGE_POSITION;
+    elem[0].format=XSDK_VERTEX_FLOAT3;
+    elem[1].usage=XSDK_USAGE_COLOR;
+    elem[1].format=XSDK_VERTEX_FLOAT3;
+    elem[1].offset_bytes=12;
+    elem[2].usage=XSDK_USAGE_TEXCOORD;
+    elem[2].format=XSDK_VERTEX_FLOAT2;
+    elem[2].offset_bytes=24;
+    const uint32_t stride=sizeof(Vertex);
+    XsdkDepthStencil d{};
+    d.depth_test=d.depth_write=true;
+    d.depth_compare=XSDK_COMPARE_LESS_EQUAL;
+    xsdk_gpu_depth_stencil_state(&depth,&d);
+    XsdkSampler s{};
+    s.mag_filter=s.min_filter=s.mip_filter=XSDK_FILTER_LINEAR;
+    s.address_u=s.address_v=XSDK_ADDRESS_WRAP;
+    s.max_anisotropy=4;
+    xsdk_texture_sampler_state(&filter,&s);
+    return NT_SUCCESS(xsdk_shader_load(&vertex,field_vert.container,field_vert.container_bytes)) &&
+           NT_SUCCESS(xsdk_shader_load(&pixel,field_frag.container,field_frag.container_bytes)) &&
+           NT_SUCCESS(xsdk_shader_set_vertex_layout(&vertex,elem,3,&stride)) && scene.load();
+}
+void rendererBegin(){
+    xsdk_gpu_set_depth_stencil(&depth);
+    xsdk_gpu_set_shaders(&vertex,&pixel);
+    xsdk_built_shader_set_literals(&field_vert);
+    xsdk_built_shader_set_literals(&field_frag);
+}
+void renderPart(unsigned i,const Matrix& transform,Vec gain,float haze){
+    static_assert(FIELD_VERT_PUSH_REGISTERS==5);
+    float constants[20];
+    memcpy(constants,transform.m,64);
+    constants[16]=gain.x; constants[17]=gain.y; constants[18]=gain.z; constants[19]=haze;
+    xsdk_gpu_set_vertex_constants(FIELD_VERT_PUSH,constants,5);
+    auto part=scene.parts[i];
+    xsdk_gpu_set_texture(FIELD_FRAG_SAMPLER_0_0,images+part.texture,&filter);
+    xsdk_gpu_set_vertices(0,xsdk_gpu_address(streams[i]),part.count*sizeof(Vertex));
+    xsdk_gpu_draw(XSDK_PRIMITIVE_TRIANGLE_LIST,part.count);
+}
+void rendererClose(){
+    for(auto* s:streams)if(s)xsdk_gpu_free(s);
+    for(auto& image:images)if(image.texels)xsdk_texture_free(&image);
+    xsdk_shader_free(&pixel);
+    xsdk_shader_free(&vertex);
+}
+}

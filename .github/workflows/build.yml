@@ -1,4 +1,4 @@
-name: BLACK MERIDIAN J0
+name: BLACK MERIDIAN J1
 on:
   push:
   workflow_dispatch:
@@ -19,7 +19,8 @@ jobs:
       - name: Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev curl xz-utils patch python3 cmake ninja-build git libsdl2-dev
+          sudo apt-get install -y --no-install-recommends build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev curl xz-utils patch python3 cmake ninja-build git libsdl2-dev libgl-dev libgl1-mesa-dri python3-pil python3-numpy glslang-tools
+          echo /usr/bin >> "$GITHUB_PATH"
       - name: PC debug, virtual pad, replays and asset tests
         run: scripts/build.sh pc
       - name: Restore powerpc-xsdk-elf
@@ -41,14 +42,14 @@ jobs:
       - name: Console package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: BlackMeridian-J0
-          path: dist/BlackMeridian-J0.zip
+          name: BlackMeridian-J1
+          path: dist/BlackMeridian-J1.zip
           archive: false
           if-no-files-found: error
       - name: PC evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: J0-PC
+          name: J1-PC
           path: |
             build/pc/*.bmp
             build/pc/Testing/Temporary/LastTest.log

@@ -1,4 +1,5 @@
-#include "diagnostic.hpp"
+#include "field.hpp"
+#include <time.h>
 #include <xsdk/gpu.h>
 #include <xsdk/kernel.h>
 #include <xsdk/log.h>
@@ -15,7 +16,7 @@ bool check(const char* function, NTSTATUS status) {
     return false;
 }
 
-void motors(bool on) {
+[[maybe_unused]] void motors(bool on) {
     INPUT_VIBRATION v{};
     if (on) {
         v.left_motor_speed = 0x5000;
@@ -38,9 +39,9 @@ bm::Pad poll(uint32_t& previous) {
 // A failed display still leaves an open GPU on which we can diagnose text and input.
 // Never report successful presentation from this path.
 void probeOffscreen(const bm::Theme& theme) {
-    bm::State state{};
+    bm::Game state{};
     uint32_t previous = ~0u;
-    state.update(poll(previous));
+    state.tick({poll(previous)},0);
     if (!check("xsdk_text_open", xsdk_text_open())) return;
     XsdkTexture frame{};
     if (check("xsdk_texture_create", xsdk_texture_create(
@@ -48,7 +49,8 @@ void probeOffscreen(const bm::Theme& theme) {
         xsdk_gpu_set_target(bm::width, bm::height);
         xsdk_gpu_resolve_texture(&frame, theme.background);
         xsdk_gpu_set_target(bm::width, bm::height);
-        bm::draw(state, theme, xsdk_text_draw);
+        bm::rendererBegin();
+        state.draw(xsdk_text_draw);
         xsdk_gpu_resolve_texture(&frame, theme.background);
         if (check("xsdk_gpu_wait", xsdk_gpu_wait(xsdk_gpu_fence(), 5000))) {
             uint32_t row[bm::width];
@@ -65,20 +67,21 @@ void probeOffscreen(const bm::Theme& theme) {
 }
 
 int run(const bm::Theme& theme) {
-    bm::State state{};
+    bm::Game state{};
     uint32_t previous = ~0u;
     unsigned frame = 0;
-    bool vibrating = false;
+    timespec last{};
+    clock_gettime(CLOCK_MONOTONIC,&last);
+
     int result = 0;
     for (;;) {
-        const unsigned count = state.presses;
-        state.update(poll(previous));
-        if (state.quit) break;
-        if (state.presses != count) xsdk_log_write("A: %u", state.presses);
-        if (vibrating != (state.pulse > 0)) {
-            vibrating = state.pulse > 0;
-            motors(vibrating);
-        }
+        timespec now{};
+        clock_gettime(CLOCK_MONOTONIC,&now);
+        float dt=float(now.tv_sec-last.tv_sec)+float(now.tv_nsec-last.tv_nsec)*1e-9f;
+        last=now;
+        state.tick({poll(previous)},dt);
+        if(state.quit)break;
+        if(frame%300==299)xsdk_log_write("FPS: %u",state.fps);
         uint32_t address;
         if (!check("xsdk_present_begin", xsdk_present_begin(&address, 5000))) {
             result = 1;
@@ -90,32 +93,38 @@ int run(const bm::Theme& theme) {
             xsdk_gpu_resolve(address, bm::width, bm::height, theme.background);
         }
         xsdk_gpu_set_target(bm::width, bm::height);
-        bm::draw(state, theme, xsdk_text_draw);
+        bm::rendererBegin();
+        state.draw(xsdk_text_draw);
         xsdk_gpu_resolve(address, bm::width, bm::height, theme.background);
         xsdk_present_end();
-        if (++frame == 1) xsdk_log_write("J0: first frame queued");
+        if (++frame == 1) xsdk_log_write("J1: first frame queued");
     }
-    if (vibrating) motors(false);
+
     XsdkPresentStats stats{};
     xsdk_present_stats(&stats);
-    xsdk_log_write("J0: queued=%u flips=%u missed=%u", frame, unsigned(stats.flips), unsigned(stats.missed));
+    xsdk_log_write("J1: queued=%u flips=%u missed=%u", frame, unsigned(stats.flips), unsigned(stats.missed));
     return result;
 }
 }
 
 int main() {
-    xsdk_log_write("BLACK MERIDIAN J0 0.1.0.0");
+    xsdk_log_write("BLACK MERIDIAN J1 0.1.0.0");
     bm::Theme theme{};
     if (!bm::loadTheme("game:/assets/theme.bin", theme)) {
         xsdk_log_write("FAIL: game:/assets/theme.bin missing or corrupt");
         return 1;
     }
     if (!check("xsdk_gpu_open", xsdk_gpu_open())) return 1;
+    if (!bm::rendererOpen()) {
+        xsdk_log_write("FAIL: field renderer or assets/field.bin");
+        return 1;
+    }
+    xsdk_log_write("Meshes: %u triangles, %u batches",bm::scene.triangles,bm::scene.batches);
     int result = 1;
     uint32_t w{}, h{};
     const NTSTATUS display = xsdk_present_open(XSDK_DISPLAY_720P, 2, 1, &w, &h);
     if (check("xsdk_present_open", display)) {
-        xsdk_log_write("J0: display %ux%u", unsigned(w), unsigned(h));
+        xsdk_log_write("J1: display %ux%u", unsigned(w), unsigned(h));
         if (w == bm::width && h == bm::height && check("xsdk_text_open", xsdk_text_open())) {
             result = run(theme);
             xsdk_text_close();
@@ -124,6 +133,7 @@ int main() {
     } else if (display == STATUS_IO_TIMEOUT || display == STATUS_NOT_SUPPORTED) {
         probeOffscreen(theme);
     }
+    bm::rendererClose();
     if (!check("xsdk_gpu_close", xsdk_gpu_close())) result = 1;
     return result;
 }
