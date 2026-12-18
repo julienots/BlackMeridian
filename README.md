@@ -6,16 +6,24 @@ FPS solo au Quai 07 pour Xbox 360 RGH/JTAG sous Aurora. La validation sur consol
 
 ## Reprendre le développement
 
-Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.3.1.0.
+Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.3.2.0.
 
-**État de la cible Xbox** — La présentation sous Xenia échoue avec `0xC00000B5`. Le lancement sous Aurora et la fluidité sur une Xbox physique restent à confirmer.
+**État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 
 ## Installer le ZIP
 
-1. Extraire **BlackMeridian-J3-Temoin.zip** sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.
+1. Télécharger [BlackMeridian-J3-Temoin.zip](https://github.com/julienots/BlackMeridian/releases/download/v0.3.2/BlackMeridian-J3-Temoin.zip) dans les fichiers de la version 0.3.2. Les archives « Source code » contiennent les sources. Extraire le ZIP du jeu sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.
 2. Copier tout le dossier sur un support lisible par Aurora, par exemple `Usb0:\Games\BlackMeridian\` ou `Hdd1:\Games\BlackMeridian\`. En FTP sur le réseau local, quitter le titre avant de transférer en binaire dans `/Hdd1/Games/BlackMeridian/`. Ne pas écraser un dossier existant sans sauvegarde.
 3. Dans les réglages de contenu d'Aurora, ajouter le chemin `Hdd1:\Games\` ou `Usb0:\Games\` en utilisant le nom réel du volume. Choisir une profondeur d'au moins 2, puis rescanner. On peut aussi lancer directement `default.xex` depuis le gestionnaire de fichiers d'Aurora.
-4. Utiliser la manette du port 1. Le titre n'a besoin d'aucune connexion.
+4. Régler la Xbox sur **720p** si disponible et utiliser la manette du port 1. Le titre fonctionne hors ligne. Attendre « Chargement du Quai 07… » puis le menu. A lance la mêlée.
+
+Sur une clé FAT32 déjà reconnue par Aurora, conserver l’arborescence suivante, avec les autres fichiers du ZIP. Il est inutile de reformater une clé déjà lisible.
+
+```text
+Usb0:\Games\BlackMeridian\default.xex
+Usb0:\Games\BlackMeridian\assets\field.bin
+Usb0:\Games\BlackMeridian\assets\theme.bin
+```
 
 ## Inspecter la scène témoin
 
@@ -55,10 +63,12 @@ Extraire BlackMeridian-J3-Temoin-PC-Linux.zip. Sur un bureau Linux avec SDL2, Op
 
 ## Recompiler depuis les sources
 
-Sur Linux, utiliser les paquets de la section Dependencies de .github/workflows/build.yml. Depuis la racine d'un dépôt Git, lancer successivement `scripts/build.sh pc`, `python3 scripts/package_pc.py`, `scripts/build.sh toolchain` puis `scripts/build.sh xbox`. L'archive des sources contient aussi les scripts d'assets. En cas d'extraction sans historique Git, utiliser le bundle joint par la livraison ou initialiser un dépôt et créer un commit local pour le manifeste. La première compilation télécharge xsdk et les sources de la chaîne. Le paquet Xbox contient le XEX2 produit par le convertisseur xsdk, les assets big-endian et les licences. Ne jamais mélanger les fichiers PC et Xbox.
+Sur Linux, utiliser les paquets de la section Dependencies de .github/workflows/build.yml. Depuis la racine d'un dépôt Git, lancer successivement `scripts/build.sh pc`, `python3 scripts/package_pc.py`, `scripts/build.sh toolchain` puis `scripts/build.sh xbox`. L'archive des sources contient aussi les scripts d'assets. En cas d'extraction sans historique Git, utiliser le bundle joint par la livraison ou initialiser un dépôt et créer un commit local pour le manifeste. La première compilation télécharge xsdk et les sources de la chaîne. Avec dosfstools et mtools, `scripts/check_usb.sh` copie et relit le contenu dans une image FAT32 temporaire. Le paquet Xbox contient le XEX2 produit par le convertisseur xsdk, les assets big-endian et les licences. Ne jamais mélanger les fichiers PC et Xbox.
 
 ## Dépannage
 
 Si le jeu est absent de la bibliothèque, contrôler profondeur, volume et absence de double dossier. L'identifiant local est 424D3030. En cas de retour immédiat, lire `default.log` près du XEX sur un support inscriptible. Une erreur de palette indique un fichier manquant, modifié ou issu de la version PC. Recopier l'archive entière. En cas de blocage, conserver la dernière ligne et le code d'erreur avant de relancer. Une sortie normale par Back devrait se terminer par `exit: status 0`. La mention « first frame queued » indique une soumission à l'affichage, elle ne suffit pas à valider l'image.
+
+Le jeu demande la sortie 720p. Si le système conserve un autre mode, le jeu adapte l’image au format de l’écran pour les tailles prises en charge, dont 640 × 480. Si le journal mentionne `unsupported output`, sélectionner 720p dans les paramètres de la console. L’indication `startup flips` compte les présentations signalées par le pilote, sans garantir l’image sur le téléviseur.
 
 Vérifier la présence de assets/field.bin et assets/theme.bin. Une erreur xsdk_present_open indique que la présentation vidéo n'a pas démarré. Xenia peut échouer pendant l'initialisation de la LUT. En cas de retour au tableau de bord, relever le modèle, le mode vidéo et les dernières lignes du journal. Un rendu hors écran ne confirme pas le fonctionnement de la sortie vidéo.

@@ -27,7 +27,7 @@ struct Scene {
     Primitive parts[256]{};
     unsigned batches{},triangles{},imageBytes{};
     mutable unsigned draws{},submitted{};
-    bool load();
+    bool load(const char* path="assets/field.bin");
     void show(unsigned model,const Matrix& transform,Vec gain={1,1,1},float haze=.010f) const;
 };
 extern Scene scene;

@@ -1,6 +1,6 @@
 # Contribuer à BLACK MERIDIAN
 
-La base de travail est le jalon J3, version 0.3.1.0. La mêlée du Quai 07, le stand et l'inspection de 20 × 20 m partagent le même moteur. Le propriétaire souhaite d'abord rendre le témoin plus propre. La décision de passer à J4 lui appartient.
+La base de travail est le jalon J3, version 0.3.2.0. La mêlée du Quai 07, le stand et l'inspection de 20 × 20 m partagent le même moteur. Le propriétaire souhaite d'abord rendre le témoin plus propre. La décision de passer à J4 lui appartient.
 
 Lire [SPEC.md](SPEC.md), [DECISIONS.md](DECISIONS.md) et [QA-J3.md](QA-J3.md) avant de choisir une tâche. Les limites connues et les chantiers indépendants figurent dans [docs/REPRISE.md](docs/REPRISE.md).
 

@@ -4,6 +4,7 @@
 #include <xsdk/audio.h>
 #include <xsdk/thread.h>
 #include "field.hpp"
+#include "xenos.hpp"
 #include <time.h>
 #include <xsdk/gpu.h>
 #include <xsdk/kernel.h>
@@ -11,6 +12,9 @@
 #include <xsdk/present.h>
 #include <xsdk/text.h>
 #include <xsdk/texture.h>
+extern "C" {
+#include "gpu_private.h"
+}
 
 namespace {
 static_assert(unsigned(bm::A) == INPUT_GAMEPAD_A && unsigned(bm::Back) == INPUT_GAMEPAD_BACK &&
@@ -100,7 +104,87 @@ uint32_t audioWorker(void*){
     }
 }
 
-int run(const bm::Theme& theme) {
+// Native presentation always takes precedence. The VdSwap-only test path needs
+// an explicit opt-in beside the XEX and is never enabled in the Aurora ZIP.
+struct Video {
+    uint32_t width{}, height{};
+    volatile uint32_t* emulated[2]{};
+    unsigned index{};
+    bool native{},probe{},wide{};
+
+    bool scaled() const { return width!=bm::width || height!=bm::height; }
+
+    bool open() {
+        VIDEO_MODE mode{};
+        VdQueryVideoMode(&mode);
+        wide=mode.is_widescreen;
+        xsdk_log_write("Output %ux%u wide=%u interlaced=%u",unsigned(mode.display_width),
+            unsigned(mode.display_height),unsigned(wide),unsigned(mode.is_interlaced));
+        auto status=xsdk_present_open(XSDK_DISPLAY_720P,2,1,&width,&height);
+        native=NT_SUCCESS(status);
+        if(native) {
+            xsdk_log_write("Display: %ux%u",unsigned(width),unsigned(height));
+            // xsdk_gpu_resolve needs 32-pixel pitch alignment. Keep colour
+            // and depth inside eDRAM even for unexpected kernel modes.
+            if(width>=512 && height>=360 && width<=1280 && height<=720 && width%32==0)
+                return true;
+            xsdk_log_write("FAIL: unsupported output, select 720p");
+            return false;
+        }
+        check("xsdk_present_open",status);
+        if(status!=STATUS_IO_TIMEOUT && status!=STATUS_NOT_SUPPORTED)return false;
+        FILE* file=fopen("game:/xenia.txt","rb");
+        if(!file){probe=true;return false;}
+        const bool sd=fgetc(file)=='4';
+        fclose(file);
+        width=sd?640:bm::width;
+        height=sd?480:bm::height;
+        xsdk_log_write("Xenia test: VdSwap only, no hardware scanout");
+        for(auto& buffer:emulated) {
+            buffer=xsdk_gpu_alloc(xsdk_gpu_resolve_bytes(width,height));
+            if(!buffer){xsdk_log_write("FAIL: Xenia front buffer");return false;}
+        }
+        return true;
+    }
+
+    bool begin(uint32_t& address) {
+        if(native)return check("xsdk_present_begin",xsdk_present_begin(&address,5000));
+        address=xsdk_gpu_address(emulated[index]);
+        return true;
+    }
+
+    bool end() {
+        if(native) {
+            xsdk_present_end();
+            return true;
+        }
+        GpuSurface system{};
+        // A true return indicates that XAM replaced the surface for the Guide.
+        xsdk_gpu_swap(emulated[index],width,height,&system);
+        index^=1;
+        return check("Xenia fence",xsdk_gpu_wait(xsdk_gpu_fence(),5000));
+    }
+
+    void close() {
+        if(native)xsdk_present_close();
+        for(auto* buffer:emulated)if(buffer)xsdk_gpu_free(buffer);
+    }
+
+    bool message(const char* line) {
+        uint32_t address;
+        if(!begin(address))return false;
+        xsdk_gpu_set_target(width,height);
+        xsdk_gpu_resolve(address,width,height,0xff0c1319);
+        xsdk_gpu_set_target(width,height);
+        const int scale=width>=1000?2:1;
+        xsdk_text_draw(width/10,height*4/10,2*scale,0xffe3e9e7,"BLACK MERIDIAN");
+        xsdk_text_draw(width/10,height*6/10,scale,0xffffad52,line);
+        xsdk_gpu_resolve(address,width,height,0xff0c1319);
+        return end();
+    }
+};
+
+int run(Video& video,const bm::Theme& theme) {
     HANDLE feeder=0;
     if(check("xsdk_audio_open",xsdk_audio_open(0)) &&
        !check("xsdk_thread_create",xsdk_thread_create(&feeder,65536,audioWorker,nullptr)))
@@ -109,6 +193,7 @@ int run(const bm::Theme& theme) {
     bm::Game state{};
     uint32_t previous = ~0u;
     unsigned frame = 0;
+    uint32_t systemDraws=0;
     timespec last{};
     clock_gettime(CLOCK_MONOTONIC,&last);
 
@@ -118,29 +203,49 @@ int run(const bm::Theme& theme) {
         clock_gettime(CLOCK_MONOTONIC,&now);
         float dt=float(now.tv_sec-last.tv_sec)+float(now.tv_nsec-last.tv_nsec)*1e-9f;
         last=now;
+        const auto before=state.screen;
         auto pad=poll(previous);
         if(!pad.connected&&state.screen==bm::Screen::Playing)state.screen=bm::Screen::Pause;
         state.tick({pad},dt);
+        if(before!=state.screen || state.quit)
+            xsdk_log_write("Screen=%u match=%u review=%u shots=%u quit=%u",unsigned(state.screen),
+                unsigned(state.match),unsigned(state.review),state.shots,unsigned(state.quit));
         bool pulse=state.flash&&state.screen==bm::Screen::Playing&&pad.connected;
         if(vibrating!=pulse){motors(pulse);vibrating=pulse;}
         if(state.quit)break;
-        if(frame%300==299)xsdk_log_write("FPS %u draws %u tris %u",state.fps,bm::scene.draws,bm::scene.submitted);
+        if(frame%300==299) {
+            XsdkPresentStats stats{};
+            if(video.native)xsdk_present_stats(&stats);
+            xsdk_log_write("FPS %u draws %u tris %u flips %u missed %u",state.fps,
+                bm::scene.draws,bm::scene.submitted,unsigned(stats.flips),unsigned(stats.missed));
+        }
         uint32_t address;
-        if (!check("xsdk_present_begin", xsdk_present_begin(&address, 5000))) {
+        if (!video.begin(address)) {
             result = 1;
             break;
         }
         // Resolve clears eDRAM for the next drawing pass, including the first one.
-        if (!frame) {
+        // The dashboard Guide may overwrite both colour and depth in eDRAM.
+        XsdkGpuStats gpu{};
+        xsdk_gpu_stats(&gpu);
+        if(video.scaled())bm::clearScene(theme.background);
+        else if (!frame || systemDraws!=gpu.system_draws) {
             xsdk_gpu_set_target(bm::width, bm::height);
             xsdk_gpu_resolve(address, bm::width, bm::height, theme.background);
         }
+        systemDraws=gpu.system_draws;
         xsdk_gpu_set_target(bm::width, bm::height);
         bm::rendererBegin();
         state.draw(xsdk_text_draw);
-        xsdk_gpu_resolve(address, bm::width, bm::height, theme.background);
-        xsdk_present_end();
+        if(video.scaled())bm::scaleScene(address,video.width,video.height,video.wide);
+        else xsdk_gpu_resolve(address, bm::width, bm::height, theme.background);
+        if(!video.end()){result=1;break;}
         if (++frame == 1) xsdk_log_write("J3: first frame queued");
+        if(frame==2 && video.native) {
+            XsdkPresentStats stats{};
+            xsdk_present_stats(&stats);
+            xsdk_log_write("J3: startup flips=%u",unsigned(stats.flips));
+        }
     }
 
     if(vibrating)motors(false);
@@ -150,6 +255,7 @@ int run(const bm::Theme& theme) {
         check("audio join",NtWaitForSingleObjectEx(feeder,USER_MODE,0,&timeout));
         NtClose(feeder);
     }
+    if(!video.native){xsdk_log_write("Xenia frames=%u",frame);return result;}
     XsdkPresentStats stats{};
     xsdk_present_stats(&stats);
     xsdk_log_write("J3: queued=%u flips=%u missed=%u", frame, unsigned(stats.flips), unsigned(stats.missed));
@@ -158,31 +264,37 @@ int run(const bm::Theme& theme) {
 }
 
 int main() {
-    xsdk_log_write("BLACK MERIDIAN J3 0.3.1.0");
-    bm::Theme theme{};
-    if (!bm::loadTheme("game:/assets/theme.bin", theme)) {
-        xsdk_log_write("FAIL: game:/assets/theme.bin missing or corrupt");
-        return 1;
-    }
+    xsdk_log_write("BLACK MERIDIAN J3 0.3.2.0");
     if (!check("xsdk_gpu_open", xsdk_gpu_open())) return 1;
-    if (!bm::rendererOpen()) {
-        xsdk_log_write("FAIL: field renderer or assets/field.bin");
-        return 1;
-    }
-    xsdk_log_write("Meshes: %u triangles, %u batches",bm::scene.triangles,bm::scene.batches);
-    int result = 1;
-    uint32_t w{}, h{};
-    const NTSTATUS display = xsdk_present_open(XSDK_DISPLAY_720P, 2, 1, &w, &h);
-    if (check("xsdk_present_open", display)) {
-        xsdk_log_write("J3: display %ux%u", unsigned(w), unsigned(h));
-        if (w == bm::width && h == bm::height && check("xsdk_text_open", xsdk_text_open())) {
-            result = run(theme);
+    Video video{};
+    bm::Theme theme{};
+    int result=1;
+    if(video.open()) {
+        if(check("xsdk_text_open",xsdk_text_open())) {
+            if(video.message("Chargement du Quai 07...")) {
+                xsdk_log_write("Loading game:/assets/");
+                const char* error=nullptr;
+                if(!bm::loadTheme("game:/assets/theme.bin",theme))
+                    error="Erreur assets/theme.bin - recopier le dossier";
+                else if(!bm::rendererOpen())
+                    error="Erreur rendu ou assets/field.bin - voir le log";
+                else if(video.scaled() && !bm::openScaler())
+                    error="Choisir la sortie 720p dans les parametres";
+                if(error) {
+                    xsdk_log_write("FAIL: %s",error);
+                    if(video.message(error))xsdk_thread_sleep(8000);
+                } else {
+                    xsdk_log_write("Meshes: %u triangles, %u batches",bm::scene.triangles,bm::scene.batches);
+                    result=run(video,theme);
+                }
+            }
             xsdk_text_close();
         }
-        xsdk_present_close();
-    } else if (display == STATUS_IO_TIMEOUT || display == STATUS_NOT_SUPPORTED) {
+    } else if(video.probe &&
+              bm::loadTheme("game:/assets/theme.bin",theme) && bm::rendererOpen()) {
         probeOffscreen(theme);
     }
+    video.close();
     bm::rendererClose();
     if (!check("xsdk_gpu_close", xsdk_gpu_close())) result = 1;
     return result;

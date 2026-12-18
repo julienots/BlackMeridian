@@ -60,8 +60,8 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
        fread(s.walls,20,s.wallCount,f)!=s.wallCount||!loadTactics(f)||!loadAudio(f))return false;
     return fgetc(f)==EOF && !ferror(f);
 }
-bool Scene::load(){
-    auto* f=fopen("assets/field.bin","rb");
+bool Scene::load(const char* path){
+    auto* f=fopen(path,"rb");
     if(!f)return false;
     void* scratch=malloc(2048*1024*4);
     bool ok=scratch && loadData(f,*this,scratch);

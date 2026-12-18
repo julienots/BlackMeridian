@@ -49,3 +49,10 @@ Version 0.3.1.0. La zone inspectable du Quai 07 va de −10 à 10 m sur X et de 
 ## Reprise collaborative
 
 Le guide AGENTS.md synthétise les contraintes de compilation, de provenance et de validation. Les tâches proposées dans docs/REPRISE.md séparent les composants et indiquent les fichiers à coordonner. Les vues PC de référence du commit be735cd sont conservées dans docs/qa/j3. Le modèle de pull request sépare les résultats par plateforme. Les binaires et la chaîne locale restent hors de l'historique Git.
+
+## 0.3.2.0 • Démarrage USB et sortie vidéo
+
+- Ouvrir le GPU et l’affichage avant de lire les données du niveau. L’écran de chargement et les erreurs utilisent la police embarquée et restent disponibles en cas d’absence du dossier assets. Ouvrir les deux fichiers via game:/, quel que soit le volume Aurora. Afficher les erreurs de lecture pendant huit secondes.
+- Garder le rendu 1280 × 720 du SDK. Sur sortie entrelacée, xsdk peut conserver le mode du noyau. Quand la cible est plus petite, résoudre la scène et le HUD dans une texture de 3,52 Mio avant de les dessiner à la taille reçue. Le format physique de VdQueryVideoMode détermine les bandes 4:3. Ne rien allouer par image. Après un dessin du Guide, réinitialiser couleur et profondeur. Relever les flips au démarrage.
+- Sur une copie pour émulateur exclusivement, le fichier xenia.txt autorise après erreur d’affichage le passage par xsdk_gpu_swap, fonction interne déclarée dans src/gpu_private.h de la révision épinglée. Vérifier son contrat à chaque changement de xsdk. La voie de test attend une barrière GPU par image. Sans ce fichier, une erreur de LUT mène à la sonde hors écran et au code 1. Ne pas ignorer cette erreur sur console.
+- Contrôler dans la CI un aller-retour du ZIP par une image FAT32 temporaire, sans montage, et vérifier le manifeste, les deux assets et la chaîne de pages XEX2 après relecture. Le ZIP distribué conserve le dossier BlackMeridian à copier sous Games.

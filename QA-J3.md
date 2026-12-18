@@ -23,7 +23,7 @@ Animation rigide sans capture de mouvement, IK des pieds ni ragdoll. Des glissem
 
 ## Contrôle console réservé au propriétaire
 
-- [ ] 1. Lancer Games/BlackMeridian/default.xex sur la clé depuis Aurora.
+- [ ] 1. Lancer Games/BlackMeridian/default.xex sur la clé depuis Aurora et vérifier le chargement puis le menu en 720p.
 - [ ] 2. Vérifier la lisibilité à trois mètres et la langue via Y.
 - [ ] 3. Choisir la mêlée et sa difficulté avec X puis LB ou RB. Démarrer avec A.
 - [ ] 4. Tester les deux sticks, sprint, saut, glissade et collisions contre le béton.
