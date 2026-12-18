@@ -1,0 +1,12 @@
+log: cache:\default.log
+log: named after \Device\Harddisk0\Partition1\default.xex
+log: no net_log.txt beside the .xex, so not over the network
+BLACK MERIDIAN J3 0.3.2.0
+Output 1280x720 wide=1 interlaced=0
+display: the LUT autofill didn't finish: 0xC00000B5
+FAIL: xsdk_present_open 0xC00000B5
+Xenia test: VdSwap only, no hardware scanout
+Loading game:/assets/
+open: NtCreateFile(game:\assets\field.bin) failed: 0xC0000034
+FAIL: Erreur rendu ou assets/field.bin - voir le log
+exit: status 1

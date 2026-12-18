@@ -1,6 +1,7 @@
 name: BLACK MERIDIAN J3
 on:
   push:
+    branches-ignore: ['release/v*']
   workflow_dispatch:
 
 permissions:
