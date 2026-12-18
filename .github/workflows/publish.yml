@@ -1,0 +1,52 @@
+name: Prepare Aurora release
+on:
+  push:
+    branches: ['release/v*']
+    paths: ['docs/qa/v*/distribution.json', '.github/workflows/publish.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  attach:
+    if: github.repository == 'julienots/BlackMeridian' && startsWith(github.ref, 'refs/heads/release/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify the build and attach the unchanged artifact to the matching draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#release/}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          qa="docs/qa/$tag"
+          file="$qa/distribution.json"
+          run=$(jq -er .run "$file")
+          src=$(jq -er .commit "$file")
+          sha=$(jq -er .sha256 "$file")
+          [[ "$run" =~ ^[0-9]+$ && "$src" =~ ^[0-9a-f]{40}$ && "$sha" =~ ^[0-9a-f]{64}$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/actions/runs/$run" | jq -e --arg src "$src" '
+            .conclusion=="success" and .head_sha==$src and .head_branch=="main" and
+            .event=="push" and .path==".github/workflows/build.yml"'
+          gh release view "$tag" --json isDraft,targetCommitish |
+            jq -e --arg src "$src" '.isDraft and .targetCommitish==$src'
+          zip=BlackMeridian-J3-Temoin.zip
+          artifact=$(gh api "$repo/actions/runs/$run/artifacts" |
+            jq -er --arg name "$zip" --arg digest "sha256:$sha" '
+              .artifacts[] | select(.name==$name and .digest==$digest and .expired==false) | .id')
+          gh api "$repo/actions/artifacts/$artifact/zip" > "$zip"
+          echo "$sha  $zip" | sha256sum -c -
+          unzip -p "$zip" BlackMeridian/manifest.json | jq -e --arg src "$src" '.source==$src'
+          xex=$(jq -er .xex_sha256 "$file")
+          unzip -p "$zip" BlackMeridian/default.xex > default.xex
+          echo "$xex  default.xex" | sha256sum -c -
+          tests="BlackMeridian-Tests-${tag#v}.zip"
+          (cd "$qa" && zip -q "$GITHUB_WORKSPACE/$tests" *.png *.txt *.md *.wav distribution.json)
+          sha256sum "$zip" "$tests"
+          gh release upload "$tag" "$zip" "$tests"
+          gh release view "$tag" --json assets --jq '.assets[]|[.name,.size,.state]'
