@@ -1,0 +1,18 @@
+log: cache:\default.log
+log: named after \Device\Harddisk0\Partition1\default.xex
+log: no net_log.txt beside the .xex, so not over the network
+BLACK MERIDIAN J3 0.3.4.0
+Output 1280x720 wide=1 interlaced=0
+display: the LUT autofill didn't finish: 0xC00000B5
+FAIL: xsdk_present_open 0xC00000B5
+Xenia test: VdSwap only, no hardware scanout
+Loading game:/assets/
+Meshes: 204604 triangles, 190 batches
+XamInputGetState port 1: 0x00000000
+J3: first frame queued
+Screen=1 mode=4 review=0 shots=0 quit=0 gun=0 x=0 z=0
+Screen=2 mode=4 review=0 shots=0 quit=0 gun=0 x=26 z=0
+Screen=1 mode=4 review=0 shots=0 quit=0 gun=0 x=26 z=0
+Screen=1 mode=4 review=0 shots=0 quit=1 gun=0 x=26 z=0
+Xenia frames=143
+exit: status 0
