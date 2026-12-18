@@ -23,6 +23,11 @@ struct State {
 struct Theme {
     uint32_t background, primary, muted, accent, live, line;
 };
+// Hash packed RGB in scan order, independently of platform alpha and byte order.
+constexpr uint32_t hashSeed = 2166136261u;
+inline uint32_t hashPixel(uint32_t hash, uint32_t rgb) {
+    return (hash ^ (rgb & 0x00ffffffu)) * 16777619u;
+}
 bool loadTheme(const char* path, Theme& theme);
 using Text = void (*)(int, int, unsigned, uint32_t, const char*);
 void draw(const State& state, const Theme& theme, Text text);

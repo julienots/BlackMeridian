@@ -4,6 +4,7 @@
 #include <xsdk/log.h>
 #include <xsdk/present.h>
 #include <xsdk/text.h>
+#include <xsdk/texture.h>
 
 namespace {
 static_assert(unsigned(bm::A) == INPUT_GAMEPAD_A && unsigned(bm::Back) == INPUT_GAMEPAD_BACK &&
@@ -24,6 +25,45 @@ void motors(bool on) {
     if (rc != ERROR_SUCCESS) xsdk_log_write("XamInputSetState 0x%08X", unsigned(rc));
 }
 
+bm::Pad poll(uint32_t& previous) {
+    INPUT_STATE input{};
+    const auto rc = XamInputGetState(0, 0, &input);
+    if (previous != rc) xsdk_log_write("XamInputGetState port 1: 0x%08X", unsigned(rc));
+    previous = rc;
+    const auto& g = input.gamepad;
+    return {rc == ERROR_SUCCESS, g.buttons, g.thumb_lx, g.thumb_ly, g.thumb_rx,
+            g.thumb_ry, g.left_trigger, g.right_trigger};
+}
+
+// A failed display still leaves an open GPU on which we can diagnose text and input.
+// Never report successful presentation from this path.
+void probeOffscreen(const bm::Theme& theme) {
+    bm::State state{};
+    uint32_t previous = ~0u;
+    state.update(poll(previous));
+    if (!check("xsdk_text_open", xsdk_text_open())) return;
+    XsdkTexture frame{};
+    if (check("xsdk_texture_create", xsdk_texture_create(
+            &frame, XSDK_FORMAT_R8G8B8A8, bm::width, bm::height, 1, true))) {
+        xsdk_gpu_set_target(bm::width, bm::height);
+        xsdk_gpu_resolve_texture(&frame, theme.background);
+        xsdk_gpu_set_target(bm::width, bm::height);
+        bm::draw(state, theme, xsdk_text_draw);
+        xsdk_gpu_resolve_texture(&frame, theme.background);
+        if (check("xsdk_gpu_wait", xsdk_gpu_wait(xsdk_gpu_fence(), 5000))) {
+            uint32_t row[bm::width];
+            uint32_t hash = bm::hashSeed;
+            for (int y = 0; y < bm::height; ++y) {
+                xsdk_texture_download_rows(&frame, 0, y, 1, row, sizeof row);
+                for (auto rgba : row) hash = bm::hashPixel(hash, rgba >> 8);
+            }
+            xsdk_log_write("Offscreen RGB-1280x720 %08X", unsigned(hash));
+            xsdk_texture_free(&frame);
+        }
+    }
+    xsdk_text_close();
+}
+
 int run(const bm::Theme& theme) {
     bm::State state{};
     uint32_t previous = ~0u;
@@ -31,14 +71,8 @@ int run(const bm::Theme& theme) {
     bool vibrating = false;
     int result = 0;
     for (;;) {
-        INPUT_STATE input{};
-        const auto rc = XamInputGetState(0, 0, &input);
-        if (previous != rc) xsdk_log_write("XamInputGetState port 1: 0x%08X", unsigned(rc));
-        previous = rc;
-        const auto& g = input.gamepad;
         const unsigned count = state.presses;
-        state.update({rc == ERROR_SUCCESS, g.buttons, g.thumb_lx, g.thumb_ly, g.thumb_rx,
-                      g.thumb_ry, g.left_trigger, g.right_trigger});
+        state.update(poll(previous));
         if (state.quit) break;
         if (state.presses != count) xsdk_log_write("A: %u", state.presses);
         if (vibrating != (state.pulse > 0)) {
@@ -51,7 +85,10 @@ int run(const bm::Theme& theme) {
             break;
         }
         // Resolve clears eDRAM for the next drawing pass, including the first one.
-        if (!frame) xsdk_gpu_resolve(address, bm::width, bm::height, theme.background);
+        if (!frame) {
+            xsdk_gpu_set_target(bm::width, bm::height);
+            xsdk_gpu_resolve(address, bm::width, bm::height, theme.background);
+        }
         xsdk_gpu_set_target(bm::width, bm::height);
         bm::draw(state, theme, xsdk_text_draw);
         xsdk_gpu_resolve(address, bm::width, bm::height, theme.background);
@@ -76,13 +113,16 @@ int main() {
     if (!check("xsdk_gpu_open", xsdk_gpu_open())) return 1;
     int result = 1;
     uint32_t w{}, h{};
-    if (check("xsdk_present_open", xsdk_present_open(XSDK_DISPLAY_720P, 2, 1, &w, &h))) {
+    const NTSTATUS display = xsdk_present_open(XSDK_DISPLAY_720P, 2, 1, &w, &h);
+    if (check("xsdk_present_open", display)) {
         xsdk_log_write("J0: display %ux%u", unsigned(w), unsigned(h));
         if (w == bm::width && h == bm::height && check("xsdk_text_open", xsdk_text_open())) {
             result = run(theme);
             xsdk_text_close();
         }
         xsdk_present_close();
+    } else if (display == STATUS_IO_TIMEOUT || display == STATUS_NOT_SUPPORTED) {
+        probeOffscreen(theme);
     }
     if (!check("xsdk_gpu_close", xsdk_gpu_close())) result = 1;
     return result;

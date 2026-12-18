@@ -57,3 +57,7 @@ scripts/build.sh xbox
 Lancer la version PC depuis son propre répertoire avec `(cd build/pc && ./meridian)`. Une manette SDL est prise en charge. Sans manette, F1 active ou désactive la simulation du port 1 au clavier avec Espace, X, Entrée, flèches et Q/E. Échap ferme la fenêtre. La commande `(cd build/pc && SDL_VIDEODRIVER=dummy ./meridian --capture)` utilise une manette virtuelle et produit six BMP.
 
 Les variables optionnelles XSDK_ROOT, PREFIX, WORK et JOBS règlent le dossier du SDK, celui du compilateur, les fichiers temporaires et le parallélisme. Le paquet est écrit dans `dist/BlackMeridian-J0.zip`. Le fichier sans extension `build/xbox/meridian` est un ELF intermédiaire. Seul le fichier emballé par elf2xex.py et vérifié par scripts/verify_xex.py est placé dans le ZIP.
+
+### Diagnostic hors écran sur Xenia
+
+La version Linux Canary 912a647 peut aussi signaler le registre 0x1928 comme inconnu et provoquer le délai dépassé 0xC00000B5 dans xsdk. Pour diagnostiquer le rendu après cet échec, ajouter les paramètres `--async_shader_compilation=false --readback_resolve=full` au lancement. Le titre lit alors une fois l'entrée, dessine dans une texture et journalise son empreinte RGB. Le code 0x48F indique une manette absente. Pour émuler le port 1 au clavier, ajouter `--hid=keyboard --keyboard_mode=1`. Comparer la ligne « Offscreen RGB-1280x720 » du journal à celle de la capture PC du même état (01 sans manette, 02 au repos). Une concordance documente uniquement le rendu hors écran. Le titre conserve le statut 1 si la présentation a échoué.

@@ -94,6 +94,13 @@ bool capture(const bm::Theme& theme) {
         if (i == 2 && (!state.english || state.presses != 1 || state.pad.rt != 255 ||
                        state.pad.lx != -32768 || state.pad.ly != 14300)) return false;
         paint(theme, state);
+        uint32_t hash = bm::hashSeed;
+        for (int y = 0; y < screen->h; ++y) {
+            const auto* pixels = static_cast<const uint8_t*>(screen->pixels) + screen->pitch * y;
+            const auto* row = reinterpret_cast<const uint32_t*>(pixels);
+            for (int x = 0; x < screen->w; ++x) hash = bm::hashPixel(hash, row[x]);
+        }
+        std::printf("%s RGB-1280x720 %08X\n", wide[i], unsigned(hash));
         if (SDL_SaveBMP(screen, wide[i])) return false;
         auto& rect = details[i];
         SDL_Surface* crop = SDL_CreateRGBSurfaceWithFormat(0, rect.w, rect.h, 32, SDL_PIXELFORMAT_ARGB8888);
