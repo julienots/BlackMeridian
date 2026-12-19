@@ -134,3 +134,5 @@ La commande --arsenal place la caméra PC dans six secteurs en exploration. Les 
 | Ancien panneau de score limité à sept lignes | Douze places et rangs à deux chiffres |
 
 Les silhouettes des épaves restent sommaires, particulièrement dans le contre-jour. Les fermes se ressemblent et les mains partagent une animation de base. Les reflets restent précalculés. Le test de deux heures, les mesures en conditions réelles et la validation visuelle du témoin restent à faire.
+
+Le test --patrol avance trois secondes vers B en Domination sur Ligne de Cendre, vise et tire par intervalles puis change deux fois d’arme. Il enregistre une image par seconde pendant 26 secondes et contrôle le budget de 150 000 triangles et 800 appels sur chaque image.

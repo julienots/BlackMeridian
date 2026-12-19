@@ -106,13 +106,13 @@ void Scene::show(unsigned model,const Matrix& matrix,Vec gain,float haze,bool cu
             unsigned i=link-1;
             if(cull&&!bounds[i].visible(matrix))continue;
             if(model==1||model==50){
-                // Depth of the nearest box corner in camera space.
+                // Use a shared depth slightly biased towards the near face of each tile.
                 const float* m=matrix.m;
                 Vec n{m[3],m[7],m[11]};
                 const auto& b=bounds[i];
                 float radius=fabsf(n.x)*b.half.x+fabsf(n.y)*b.half.y+fabsf(n.z)*b.half.z;
-                float depth=n.dot(b.center)+m[15]-radius;
-                if(parts[i].model==57?depth>23:(parts[i].model>=90)!=(depth>32))continue;
+                float depth=n.dot(b.center)+m[15]-radius*.4f;
+                if(parts[i].model==57?depth>13:(parts[i].model>=90)!=(depth>17))continue;
             }
             ++draws;submitted+=parts[i].count/3;
             renderPart(i,matrix,gain,haze);

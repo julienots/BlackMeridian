@@ -253,8 +253,8 @@ void Game::draw(Text text) const {
         scene.show(50,vp,light,.012f,true);
         if(active){
             float t=step/60.f;
-            for(int i=0;i<3;i++){
-                float phase=fmodf(t+i*4,12);
+            for(int i=0;i<2;i++){
+                float phase=fmodf(t+i*6,12);
                 scene.show(53,vp*move({eye.pos.x+phase-6,5-.66f*phase,eye.pos.z+phase*.38f}),light);
             }
         }

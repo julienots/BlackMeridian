@@ -25,7 +25,7 @@ scripts/build.sh toolchain
 scripts/build.sh xbox
 ```
 
-La commande PC exécute CTest. Pour rejouer une vue seule après compilation, entrer dans build/pc et lancer la commande suivante avec --match, --replay, --modes, --front, --polar, --arsenal ou --review.
+La commande PC exécute CTest. Pour rejouer une vue seule après compilation, entrer dans build/pc et lancer la commande suivante avec --match, --replay, --modes, --front, --polar, --arsenal, --patrol ou --review.
 
 ```sh
 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 ./meridian --review
