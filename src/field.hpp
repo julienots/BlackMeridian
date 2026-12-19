@@ -100,7 +100,7 @@ struct Rival {
     Vec pos{},memory{},last{};
     float yaw=0,phase=0,speed=0,legs=0;
     int hp=100,enemy=-1;
-    unsigned cell=0,next=0,goal=0,cooldown=0,respawn=0,focus=0,heard=0,kills=0,muzzle=0,stagger=0,radar=0,dodge=0,evade=0;
+    unsigned cell=0,next=0,goal=0,cooldown=0,respawn=0,focus=0,heard=0,kills=0,muzzle=0,stagger=0,radar=0,dodge=0,evade=0,blind=0,grenade=1;
 };
 enum class Surface : unsigned {Concrete,Gravel,Mud,Wood,Snow};
 float trace(Vec from,Vec direction,const Cover& wall);
@@ -165,9 +165,12 @@ struct Game {
     void showRivals(const Matrix& vp,Vec light,bool heat=false) const;
     Missile missiles[8]{};
     Blast blasts[4]{};
-    void launch(unsigned kind,Vec from,Vec velocity,unsigned fuse);
+    void launch(unsigned kind,Vec from,Vec velocity,unsigned fuse,int owner=playerId);
     void flyMissiles();
-    void explode(Vec at,unsigned kind);
+    void explode(Vec at,unsigned kind,int owner=playerId);
+    // Hand grenades: 0 frag (cooked while held), 1 flash. Counts per life.
+    unsigned grenades[2]{2,2},cook=0,cookKind=0,throwing=0,flashed=0;
+    void throwGrenade();
     bool roomAt(Vec p) const;
     Camera eye;
     bool quit=false,english=false;

@@ -113,7 +113,23 @@ def build():
         layers = [(blast, 1.2, 0), (crack, .8, 0), (roar, .9, 0), (debris, .45, 0)]
         layers.append((resample(shots[3][take], .45), .5, 0))
         write('boom', take, finish(mix(*layers, length=length)))
-    print('arsenal: 6 reports x 4 takes, boom x 3')
+    # Flash ringing: a high tone that slowly comes back down with a little beating.
+    length = int(3.4 * RATE)
+    t = np.arange(length) / RATE
+    tone = (np.sin(2 * np.pi * 3520 * t) + .5 * np.sin(2 * np.pi * 3537 * t)) * np.exp(-t * .9)
+    write('ring', 0, finish(tone, .7))
+    # Pin and spoon: two small metal clicks and a spring.
+    for take in range(2):
+        rng = np.random.default_rng(70 + take)
+        length = int(.35 * RATE)
+        t = np.arange(length) / RATE
+        click = np.zeros(length)
+        for at, f in ((0.0, 4200 + 300 * take), (.11, 3100), (.16, 5200)):
+            n = int(at * RATE)
+            k = t[: length - n]
+            click[n:] += np.sin(2 * np.pi * f * k) * np.exp(-k * 90) * (1 + .3 * rng.standard_normal(len(k)) * np.exp(-k * 200))
+        write('pin', take, finish(click, .8))
+    print('arsenal: 6 reports x 4 takes, boom x 3, ring, pin x 2')
 
 
 if __name__ == '__main__':

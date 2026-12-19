@@ -260,6 +260,7 @@ void Game::ai(){
         eye.pos=feet+Vec{0,1.7f,0};eye.yaw=atan2f(-feet.x,14-feet.z);eye.pitch=0;
         hp=100;damage=rest=0;ads=crouch=kick=spring=0;slide=flash=swap=reload=0;
         stance=vault=rush=slamming=0;lying=eye.roll=fovKick=0;grounded=true;boosted=false;
+        grenades[0]=grenades[1]=2;cook=throwing=flashed=0;
         heat=climbLeft=pullLeft=rise=sprint=dip=lagX=lagY=tilt=0;heading=eye.yaw;
         for(unsigned j=0;j<weaponCount;j++)stock[j]=weapons[j].capacity;
         ammo=stock[gun];burstLeft=casing=0;
@@ -283,12 +284,13 @@ void Game::ai(){
         if(b.muzzle)--b.muzzle;
         if(b.radar)--b.radar;
         if(b.dodge)--b.dodge;
+        if(b.blind){--b.blind;b.enemy=-1;b.focus=0;}
         if(b.evade)--b.evade;
         auto alive=[&](int j){return j==playerId?!revive:!bots[j].respawn;};
         auto centre=[&](int j){return j==playerId?eye.pos-Vec{0,.17f,0}:bots[j].pos+shoulder;};
         Vec origin=b.pos+shoulder;
         if(b.enemy>=0&&!alive(b.enemy)){b.enemy=-1;b.focus=0;}
-        if((step+i)%6==0){
+        if((step+i)%6==0&&!b.blind){
             float best=38*38;
             int chosen=-1;
             for(int j=0;j<=playerId;j++){
@@ -359,7 +361,7 @@ void Game::ai(){
         Vec aim=b.heard?b.memory-b.pos:d;
         float error=angle(atan2f(aim.x,aim.z)-b.yaw);
         b.yaw=angle(b.yaw+limit(error,-.078f,.078f));
-        float advance=(tracking?1.48f:3.34f)*(b.dodge?2.6f:1);
+        float advance=(tracking?1.48f:3.34f)*(b.dodge?2.6f:1)*(b.blind?.45f:1);
         if(len<=advance/60){b.cell=b.next;b.pos=arena().node(b.next);}
         else b.pos=b.pos+d*(advance/(60*len));
         float footYaw=angle(atan2f(d.x,d.z)-b.yaw);
@@ -378,6 +380,19 @@ void Game::ai(){
         }
         if(!tracking)continue;
         ++b.focus;
+        {
+            // A frag lobbed at a target out of easy reach, once per life.
+            Vec at=centre(b.enemy);
+            float dx=at.x-b.pos.x,dz=at.z-b.pos.z,flat=sqrtf(dx*dx+dz*dz);
+            if(b.grenade&&b.focus>50&&flat>9&&flat<24&&random()%260==0){
+                float time=flat/13+.25f;
+                Vec toss{dx/time,((at.y-1.2f)-shoulder.y+4.9f*time*time)/time,dz/time};
+                launch(1,origin+Vec{0,.2f,0},toss,unsigned(time*60)+45,i);
+                b.grenade=0;b.cooldown=40;
+                hear(Pin,b.pos,.8f,14);
+                continue;
+            }
+        }
         if(b.cooldown||b.focus<36-difficulty*8||fabsf(error)>.15f)continue;
         Vec point=centre(b.enemy);
         if(!arena().clear(origin,point))continue;

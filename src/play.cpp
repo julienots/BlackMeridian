@@ -321,8 +321,20 @@ bool Game::roomAt(Vec p) const {
     }
     return true;
 }
-void Game::launch(unsigned kind,Vec from,Vec velocity,unsigned fuse){
-    for(auto& m:missiles)if(!m.live){m={from,velocity,kind,fuse,true,playerId};return;}
+void Game::launch(unsigned kind,Vec from,Vec velocity,unsigned fuse,int owner){
+    for(auto& m:missiles)if(!m.live){m={from,velocity,kind,fuse,true,owner};return;}
+}
+// Release the grenade in hand. A frag cooked to the end goes off in the hand.
+void Game::throwGrenade(){
+    unsigned kind=cookKind+1;
+    if(grenades[cookKind])--grenades[cookKind];
+    if(kind==1&&cook>=210){cook=0;explode(eye.pos-Vec{0,.3f,0},1);return;}
+    Vec dir=eye.forward(),side{cosf(eye.yaw),0,-sinf(eye.yaw)};
+    Vec toss=dir*15.5f+Vec{0,3.2f,0}+Vec{velocity.x,0,velocity.z}*.6f;
+    unsigned fuse=kind==1?(cook<204?210-cook:6):84;
+    launch(kind,eye.pos+dir*.35f+side*.18f-Vec{0,.12f,0},toss,fuse);
+    throwing=22;cook=0;
+    play(Cloth,{1.4f,0,1.1f});play(Gear,{.9f});
 }
 // Rockets fly straight on their motor; grenades fall, bounce off walls and ground,
 // then roll to a stop.
@@ -334,7 +346,7 @@ void Game::flyMissiles(){
         m.vel.y-=dt*(rocket?1.2f:9.8f);
         Vec step=m.vel*dt;
         float len=step.length();
-        if(len<1e-5f){if(!rocket&&m.fuse&&!--m.fuse){m.live=false;explode(m.pos,m.kind);}continue;}
+        if(len<1e-5f){if(!rocket&&m.fuse&&!--m.fuse){m.live=false;explode(m.pos,m.kind,m.owner);}continue;}
         Vec dir=step*(1/len);
         float hit=len+1;
         Vec normal{};
@@ -362,7 +374,7 @@ void Game::flyMissiles(){
         }
         if(hit<=len){
             Vec at=m.pos+dir*hit;
-            if(rocket){m.live=false;explode(at-dir*.15f,0);continue;}
+            if(rocket){m.live=false;explode(at-dir*.15f,0,m.owner);continue;}
             // Bounce: reflect, lose most of the energy, the clink depends on speed.
             float into=m.vel.dot(normal);
             m.vel=(m.vel-normal*(2*into))*.42f;
@@ -373,25 +385,45 @@ void Game::flyMissiles(){
         if(fabsf(m.pos.x)>34*extent()||fabsf(m.pos.z-14)>46*extent()||m.pos.y>80){m.live=false;continue;}
         if(m.fuse&&!--m.fuse){
             m.live=false;
-            if(!rocket)explode(m.pos,m.kind);
+            if(!rocket)explode(m.pos,m.kind,m.owner);
         }
     }
 }
 // Fragmentation: damage falls with distance and stops at cover. No friendly fire in teams.
-void Game::explode(Vec at,unsigned kind){
+void Game::explode(Vec at,unsigned kind,int owner){
     unsigned slot=0;
     for(unsigned k=1;k<4;k++)if(blasts[k].age>blasts[slot].age)slot=k;
     blasts[slot]={at,0,kind};
     Vec d=at-eye.pos;
     float away=d.length();
-    hear(Boom,at,1.5f,400,kind==2?1.5f:1.f);
-    shake=unsigned(fmaxf(float(shake),36*limit(1-away/40,0,1)));
-    if(away<12)dip+=.03f*(1-away/12);
+    hear(Boom,at,kind==2?1.1f:1.5f,400,kind==2?1.55f:1.f);
+    shake=unsigned(fmaxf(float(shake),(kind==2?14:36)*limit(1-away/40,0,1)));
+    if(away<12&&kind!=2)dip+=.03f*(1-away/12);
+    bool sided=teams()||triad();
+    int camp=side(owner);
+    if(kind==2){
+        // Flash: blinds whoever has a line to it, worst when looking straight at it.
+        if(match())for(int i=0;i<botCount();i++){
+            auto& b=bots[i];
+            float dist=(b.pos+Vec{0,1.5f,0}-at).length();
+            if(b.respawn||dist>15||!arena().clear(at+Vec{0,.2f,0},b.pos+Vec{0,1.5f,0}))continue;
+            b.blind=unsigned(fmaxf(float(b.blind),110+160*(1-dist/15)));
+            b.enemy=-1;b.focus=0;
+            if(owner==playerId&&!(sided&&ally(i))){++hits;marker=10;}
+        }
+        if(away<20&&arena().clear(at+Vec{0,.2f,0},eye.pos)){
+            float look=eye.forward().dot(d*(1/fmaxf(away,.1f)));
+            float amount=(1-away/20)*(look>0?70+210*look:55);
+            flashed=unsigned(fmaxf(float(flashed),amount));
+            play(Ring,{limit(amount/180,.25f,1)});
+        }
+        return;
+    }
     float radius=kind==0?7.f:7.5f,power=kind==0?165.f:150.f;
     if(!match())return;
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
-        if(b.respawn||(teams()&&ally(i))||(triad()&&ally(i)))continue;
+        if(b.respawn||(sided&&i!=owner&&side(i)==camp))continue;
         Vec r=b.pos+Vec{0,1,0}-at;
         float dist=r.length();
         if(dist>radius||!arena().clear(at+Vec{0,.3f,0},b.pos+Vec{0,1,0}))continue;
@@ -399,16 +431,20 @@ void Game::explode(Vec at,unsigned kind){
         b.hp-=int(hurt);b.stagger=22;b.heard=150;b.memory=feet;
         Vec push=dist>.1f?Vec{r.x/dist,0,r.z/dist}*(1.6f*(1-dist/radius)):Vec{};
         if(roomAt(b.pos+push)&&arena().clear(b.pos+Vec{0,.5f,0},b.pos+push+Vec{0,.5f,0}))b.pos=b.pos+push;
-        ++hits;marker=14;
-        if(b.hp<=0){b.respawn=114;++kills;score+=150;frag=64;hear(Fall,b.pos,.9f,30);}
-        else score+=10;
+        if(owner==playerId){++hits;marker=14;}
+        if(b.hp<=0){
+            b.respawn=114;hear(Fall,b.pos,.9f,30);
+            if(owner==playerId){++kills;score+=150;frag=64;}
+            else if(owner!=i)++bots[owner].kills;
+        }else if(owner==playerId)score+=10;
     }
-    // The thrower is not spared.
+    // The thrower is not spared, teammates are.
     float self=(eye.pos-Vec{0,.7f,0}-at).length();
-    if(!revive&&self<radius&&arena().clear(at+Vec{0,.3f,0},eye.pos)){
+    bool friendly=owner!=playerId&&sided&&camp==side(playerId);
+    if(!revive&&!friendly&&self<radius&&arena().clear(at+Vec{0,.3f,0},eye.pos)){
         hp-=int(power*powf(1-self/radius,1.2f)+10);
         damage=24;rest=152;bearing=atan2f(at.x-feet.x,at.z-feet.z);play(Hurt);
-        if(hp<=0){++deaths;revive=94;flash=marker=0;}
+        if(hp<=0){++deaths;revive=94;flash=marker=0;cook=0;if(owner!=playerId)++bots[owner].kills;}
     }
     if(finished())screen=Screen::Score;
 }
@@ -658,6 +694,16 @@ void Game::update(Pad p,unsigned edge){
             }
         }
     }
+    // Grenades: Up for a frag, cooked as long as it is held; Down for a flash.
+    if(throwing)--throwing;
+    if(flashed)--flashed;
+    if(cook){
+        ++cook;
+        if(!(p.buttons&(cookKind?Down:Up))||(cookKind==0&&cook>=210))throwGrenade();
+    }else if(!review&&mode!=Mode::Range&&!vault&&!swap&&!reload&&!throwing){
+        if((edge&Up)&&grenades[0]){cook=1;cookKind=0;play(Pin);}
+        else if((edge&Down)&&grenades[1]){cook=1;cookKind=1;play(Pin,{1,0,1.12f});}
+    }
     if((edge&A)&&!vault){
         if(grounded){
             if(stance==2)stance=1;
@@ -783,7 +829,7 @@ void Game::update(Pad p,unsigned edge){
     lagX=limit(lagX*.80f+limit(turned,-.08f,.08f)*.22f,-.045f,.045f);
     lagY=limit(lagY*.80f+limit(tipped-(kick-prev)-up,-.08f,.08f)*.20f,-.035f,.035f);
     eye.pos=feet+Vec{0,1.7f-.61f*crouch-.67f*lying-dip+.018f*sinf(walk*2)*(1-ads)*(1-lying),0};
-    if((pull||burstLeft)&&!holster&&!swap&&!delay&&!reload&&ammo&&sprint<.3f&&!vault&&!rush){
+    if((pull||burstLeft)&&!holster&&!swap&&!delay&&!reload&&ammo&&sprint<.3f&&!vault&&!rush&&!cook&&!throwing){
         if(!burstLeft)burstLeft=w.burst;
         --burstLeft;
         shoot();
@@ -855,6 +901,10 @@ void Game::draw(Text text) const {
     // Thermal sight darkens and cools the scenery, Temps mort drains its warmth.
     if(active&&on(Power::Heat))light={.30f,.40f,.56f};
     else if(active&&on(Power::Stasis))light={.70f,.84f,1.08f};
+    if(active&&flashed){
+        float k=limit(flashed/110.f,0,1);
+        light=light*(1+2.2f*k)+Vec{1.4f,1.4f,1.4f}*k;
+    }
     for(const auto& b:blasts)if(active&&b.age<6){
         float near=limit(1-(b.at-eye.pos).length()/45,0,1)*(1-b.age/6.f);
         light=light+Vec{.55f,.35f,.12f}*near;
@@ -975,6 +1025,8 @@ void Game::draw(Text text) const {
         float reloadMotion=sinf(reload*(3.14159265f/reloadTotal));
         float cycle=look.action==Action::Bolt&&delay?sinf(3.14159265f*limit((float(w.interval-delay)-12)/30,0,1)):0;
         float tuck=vault?sinf(3.14159265f*float(vault)/vaultTotal):rush?.45f:0;
+        if(cook)tuck=fmaxf(tuck,.5f);
+        if(throwing)tuck=fmaxf(tuck,.5f*throwing/22);
         float bob=sinf(walk)*(.005f+.013f*sprint)*hip,rush=sprint*sprint*(3-2*sprint);
         float lift=!grounded?limit(velocity.y*.004f,-.016f,.014f):0;
         Vec origin{(.139f+bob)*hip+.034f*reloadMotion,
@@ -1008,8 +1060,47 @@ void Game::draw(Text text) const {
             Vec shell{origin.x+.051f+t*1.25f,origin.y+.02f+t*(1.3f-4.9f*t),.366f+t*.19f};
             scene.show(pumped?77:76,p*move(shell)*turn(t*21,t*18),light,0);
         }
+        if(cook)scene.show(67+cookKind,p*move({-.15f,-.15f+.004f*sinf(cook*.2f),.47f})*turn(.4f,.3f),light,0);
         scene.show(review?44:4,weapon*move(look.arms+Vec{-.09f*reloadMotion,-.2f*reloadMotion,pump-.14f*reloadMotion}),light,0);
     }
+    auto overlays=[&](bool rects){
+        if(!active||review)return;
+        if(rects){
+            if(flashed>75)rect(0,0,1280,720,{1,1,1});
+            else if(flashed){
+                // The white closes in from the edges as the eyes recover.
+                float k=flashed/75.f,h=360*k*k,w=640*k*k;
+                rect(0,0,1280,h,{1,1,1});rect(0,720-h,1280,h,{1,1,1});
+                rect(0,0,w,720,{1,1,1});rect(1280-w,0,w,720,{1,1,1});
+            }
+            if(mode!=Mode::Range){
+                rect(1012,548,198,30,base);
+                rect(1012,548,4,30,gold);
+            }
+            if(cook&&!cookKind){
+                rect(540,560,200,8,base);
+                rect(542,562,196.f*cook/210,4,cook>150?Vec{1,.2f,.08f}:gold);
+            }
+            // Enemy frag nearby: a red pip toward it.
+            for(const auto& m:missiles)if(m.live&&m.kind==1&&m.owner!=playerId){
+                Vec d=m.pos-feet;
+                if(d.x*d.x+d.z*d.z>81)continue;
+                float a=atan2f(d.x,d.z)-eye.yaw;
+                rect(630+120*sinf(a),352-120*cosf(a),20,20,{1,.15f,.05f});
+            }
+            return;
+        }
+        char row[32];
+        if(mode!=Mode::Range){
+            snprintf(row,sizeof row,english?"FRAG %u   FLASH %u":"FRAG %u   FLASH %u",grenades[0],grenades[1]);
+            label(1028,553,1,white,row);
+        }
+        if(cook&&!cookKind)label(560,536,1,cook>150?0xffff5a3a:amber,english?"COOKING":"GOUPILLE RETIRÉE");
+        for(const auto& m:missiles)if(m.live&&m.kind==1&&m.owner!=playerId){
+            Vec d=m.pos-feet;
+            if(d.x*d.x+d.z*d.z<=81){label(566,250,2,0xffff5a3a,"GRENADE !");break;}
+        }
+    };
     auto powerHud=[&](bool rects){
         if(!powers()||review||!active||revive)return;
         if(rects){
@@ -1059,7 +1150,9 @@ void Game::draw(Text text) const {
         else if(on(Power::Guard))label(586,118,2,0xff6fe6ff,english?"SHIELD":"BOUCLIER");
     };
     if(explore()&&active&&!review){
+        overlays(true);
         powerHud(true);
+        overlays(false);
         powerHud(false);
         const char* zone=feet.z< -8?(english?"SUBSTATION":"POSTE SUD"):
             feet.x>16?(english?"FREIGHT":"FRET EST"):feet.x< -16?(english?"TANK FARM":"CUVES OUEST"):
@@ -1220,6 +1313,7 @@ void Game::draw(Text text) const {
             rect(493,499,291,54,base);
             rect(493,549,291*(reloadTotal-reload)/reloadTotal,4,gold);
         }
+        overlays(true);
         powerHud(true);
     }
     char line[80];
@@ -1373,6 +1467,7 @@ void Game::draw(Text text) const {
         label(615,370,1,amber,"/   \\");
     }
     if(reload&&!revive)label(519,508,2,amber,english?"RELOADING":"RECHARGEMENT");
+    overlays(false);
     powerHud(false);
     if(fps){snprintf(line,sizeof line,"%u FPS",fps);label(1126,match()?226:45,1,white,line);}
 }

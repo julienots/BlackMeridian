@@ -486,6 +486,38 @@ static void lobbyAndPowers(){
     for(int i=0;i<30&&rocket.missiles[0].live;i++)rocket.flyMissiles();
     CHECK(!rocket.missiles[0].live&&rocket.blasts[0].age<5&&rocket.kills==2&&rocket.hp==100);
     puts("Arsenal 0.4.1: twelve weapons, rocket flight, blast radius and kill credit checked");
+    // Frag: cooked, thrown, bounces and blasts two enemies; a flash blinds one.
+    Game frag;
+    press(frag,A);
+    frag.feet={-40,0,70};frag.eye.pos=frag.feet+Vec{0,1.7f,0};frag.eye.yaw=0;frag.eye.pitch=-.1f;frag.velocity={};
+    for(int i=0;i<botLimit;i++)frag.bots[i].pos={60,0,-60};
+    frag.bots[4].pos={-40,0,79};frag.bots[5].pos={-39,0,79.5f};
+    Input up{};up.pad.buttons=Up;
+    for(int i=0;i<60;i++)frag.tick(up,dt);
+    CHECK(frag.cook>50);
+    frag.tick({},dt);
+    CHECK(!frag.cook&&frag.grenades[0]==1&&frag.missiles[0].live);
+    unsigned before2=frag.kills;
+    for(int i=0;i<200&&frag.missiles[0].live;i++){frag.bots[4].pos={-40,0,79};frag.bots[5].pos={-39,0,79.5f};frag.tick({},dt);}
+    printf("Frag: landed at %.1f %.2f %.1f, kills %u hp %d %d resp %u\n",frag.blasts[0].at.x,frag.blasts[0].at.y,frag.blasts[0].at.z,frag.kills-before2,frag.bots[4].hp,frag.bots[5].hp,frag.bots[4].respawn*1000+frag.bots[5].respawn);
+    CHECK(frag.blasts[0].age<5&&frag.kills>=before2+1);
+    frag.bots[6].pos={-40,0,77};frag.bots[6].hp=100;frag.bots[6].respawn=0;
+    Input down{};down.pad.buttons=Down;
+    frag.tick(down,dt);frag.tick({},dt);
+    CHECK(frag.grenades[1]==1);
+    for(int i=0;i<120&&!frag.bots[6].blind;i++){frag.bots[6].pos={-40,0,77};frag.tick({},dt);}
+    CHECK(frag.bots[6].blind>60&&frag.bots[6].enemy<0);
+    // Held too long, the frag goes off in the hand.
+    Game late;
+    press(late,A);
+    late.feet={-40,0,70};
+    for(int i=0;i<215;i++){
+        for(auto& b:late.bots)b.pos={60,0,-60};
+        if(late.cook<200)late.hp=100;
+        late.tick(up,dt);
+    }
+    CHECK(late.deaths==1&&late.grenades[0]==1);
+    puts("Grenades: cooking, throw, bounce, blast, flash blindness and cooking off checked");
 }
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));

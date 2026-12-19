@@ -21,6 +21,8 @@ Les lunettes du Méridien et de la Vigie se regardent vraiment par le tube en vi
 
 ![Les nouvelles armes en main, visée et explosion de roquette](docs/qa/arsenal/armes.jpg)
 
+**Grenades** • croix haut pour une grenade à fragmentation, croix bas pour une grenade aveuglante (G et H sur PC). Deux de chaque par vie. Tant qu'on garde le bouton, la grenade à fragmentation est dégoupillée et le compte à rebours tourne : 3,5 secondes au total, au-delà elle explose dans la main. Elle rebondit sur les murs et roule au sol. La grenade aveuglante éblouit tout ce qui la voit dans un rayon de 15 m, surtout de face, avec un sifflement d'oreilles. Les bots ennemis lancent eux aussi une grenade par vie quand vous restez à couvert ; un repère rouge et l'alerte GRENADE indiquent celles qui tombent près de vous.
+
 ## Salon, Pouvoirs et mouvement • 0.4.0
 
 Le jeu s'ouvre sur un **salon** : votre opérateur et son escouade sur le quai, au crépuscule. Haut / bas puis A : Jouer (écran des réglages habituel), Mode Pouvoirs, Équipement, Stand de tir, Inspection, Quitter. L'XP de session monte à chaque partie (100 par élimination, 10 par touche, 500 pour une victoire) et le niveau suit. Depuis l'écran des réglages, B revient au salon.
@@ -152,6 +154,7 @@ Avec le Ressac, X recharge cartouche par cartouche. RT interrompt le rechargemen
 | LT, RT | Boutons droit, gauche de la souris | Viser, tirer |
 | X | R | Recharger en jeu ou changer de mode au menu |
 | Croix gauche / droite | Flèches gauche / droite | Arme précédente / suivante en jeu |
+| Croix haut / bas | G / H | Grenade à fragmentation (maintenir pour la cuire) / grenade aveuglante |
 | Y | F | Arme suivante en jeu |
 | LB, RB | E, T (ou Page précédente, Page suivante) | Pouvoirs en mode Pouvoirs, difficulté des bots au menu |
 | Clic gauche maintenu en avançant | Maj gauche | Sprinter |

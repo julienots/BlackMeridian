@@ -396,8 +396,23 @@ void weaponFrame(bm::Game& game,int n){
         settle(30);
         bm::Input fire{};fire.pad.rt=255;game.tick(fire,1.f/60);
         for(int i=0;i<40&&game.blasts[0].age>3;i++){game.tick({},1.f/60);game.eye.pitch=.02f;}
-    }else{
+    }else if(n==19){
         settle(8);
+    }else if(n==20){
+        // Frag cooking in the left hand.
+        game=initial;game.mode=bm::Mode::Explore;game.gun=0;
+        bm::Input start{};start.pad.buttons=bm::A;game.tick(start,1.f/60);
+        game.feet={6,0,-12};game.eye.yaw=.35f;game.eye.pitch=-.05f;settle(20);
+        bm::Input up{};up.pad.buttons=bm::Up;
+        for(int i=0;i<40;i++)game.tick(up,1.f/60);
+    }else if(n==21){
+        for(int i=0;i<200&&game.blasts[0].age>4;i++){game.tick({},1.f/60);game.eye.pitch=-.05f;}
+    }else{
+        settle(60);
+        bm::Input down{};down.pad.buttons=bm::Down;
+        game.eye.pitch=-.3f;game.tick(down,1.f/60);game.tick({},1.f/60);game.eye.pitch=-.05f;
+        for(int i=0;i<120&&!game.flashed;i++)game.tick({},1.f/60);
+        settle(30);
     }
     printf("Armes %d: gun=%u ammo=%u blasts=%u/%u\n",n+1,game.gun,game.ammo,game.blasts[0].age,game.blasts[1].age);
     game.fps=0;
@@ -511,6 +526,8 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
         if(k[SDL_SCANCODE_M])p.buttons|=bm::X;
         if(k[SDL_SCANCODE_PAGEUP]||k[SDL_SCANCODE_T]||(buttons&SDL_BUTTON_X2MASK))p.buttons|=bm::RB;
         if(k[SDL_SCANCODE_E]||(buttons&SDL_BUTTON_X1MASK))p.buttons|=bm::LB;
+        if(k[SDL_SCANCODE_G])p.buttons|=bm::Up;
+        if(k[SDL_SCANCODE_H])p.buttons|=bm::Down;
         if(k[SDL_SCANCODE_PAGEDOWN])p.buttons|=bm::LB;
         if(k[SDL_SCANCODE_P])p.buttons|=bm::Start;
         if(k[SDL_SCANCODE_F])p.buttons|=bm::Y;
@@ -543,7 +560,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
             printf("Frame: %u draws %u triangles, texture bytes=%u, mesh bytes=%u\n",
                    bm::scene.draws,bm::scene.submitted,bm::scene.imageBytes,bm::scene.triangles*96);
             ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review,modes,tour,front,polar,arsenal,patrol);
-            if(!ok||index==(weaponRun?20:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
+            if(!ok||index==(weaponRun?23:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
         }
         SDL_GL_SwapWindow(window);
     }

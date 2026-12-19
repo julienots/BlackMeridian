@@ -19,7 +19,7 @@ constexpr float level[SoundCount]={
     .38f,.46f,.46f,.44f,.44f,.50f,.44f,.36f,
     .54f,.62f,.80f,.60f,.15f,.14f,.24f,.17f,.085f,.15f,
     .62f,.92f,.70f,.48f,.52f,.50f,.34f,
-    .86f,.78f,.80f,.66f,.84f,.90f,.96f};
+    .86f,.78f,.80f,.66f,.84f,.90f,.96f,.42f,.55f};
 
 struct Voice {
     const Clip* clip;
