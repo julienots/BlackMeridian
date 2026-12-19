@@ -191,6 +191,7 @@ int run(Video& video,const bm::Theme& theme) {
         xsdk_audio_close();
     bool vibrating=false;
     bm::Game state{};
+    state.screen=bm::Screen::Lobby;
     uint32_t previous = ~0u;
     unsigned frame = 0;
     uint32_t systemDraws=0;
@@ -264,7 +265,7 @@ int run(Video& video,const bm::Theme& theme) {
 }
 
 int main() {
-    xsdk_log_write("BLACK MERIDIAN J3 0.3.8.0");
+    xsdk_log_write("BLACK MERIDIAN J3 0.4.0.0");
     if (!check("xsdk_gpu_open", xsdk_gpu_open())) return 1;
     Video video{};
     bm::Theme theme{};

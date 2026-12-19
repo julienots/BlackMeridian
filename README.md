@@ -2,7 +2,32 @@
 
 FPS solo sur Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTAG sous Aurora. La validation sur console appartient au propriétaire. L'exécutable homebrew est non signé. Utiliser uniquement une console déjà préparée, hors Xbox Live.
 
-![Mêlée au Quai 07, capture PC du moteur](docs/qa/j3/match-04.png)
+![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
+
+## Salon, Pouvoirs et mouvement • 0.4.0
+
+Le jeu s'ouvre sur un **salon** : votre opérateur et son escouade sur le quai, au crépuscule. Haut / bas puis A : Jouer (écran des réglages habituel), Mode Pouvoirs, Équipement, Stand de tir, Inspection, Quitter. L'XP de session monte à chaque partie (100 par élimination, 10 par touche, 500 pour une victoire) et le niveau suit. Depuis l'écran des réglages, B revient au salon.
+
+**Mode Pouvoirs** • six contre six, première équipe à 30 éliminations ou meilleur total après 120 s. LB et RB déclenchent les deux pouvoirs choisis dans Équipement. Un deuxième A en l'air donne un saut propulsé. Les ennemis esquivent parfois après une touche. Les pouvoirs marchent aussi en Exploration pour s'entraîner.
+
+| Pouvoir | Effet | Recharge |
+|---|---|---:|
+| Ruée | 7 m en 0,2 s dans la direction du stick, aussi en plein saut | 4 s |
+| Onde de choc | Au sol, impact immédiat. En l'air, piqué puis impact. 7 m, recul et jusqu'à 90 dégâts | 9 s |
+| Temps mort | Le monde à 30 % pendant 4,5 s, vous gardez votre vitesse | 15 s |
+| Thermique | Ennemis visibles à travers les murs et sur le radar pendant 6 s | 13 s |
+| Bouclier | Dégâts reçus réduits de 70 % pendant 4 s | 12 s |
+
+**Mouvement, dans tous les modes**
+
+- Un appui bref sur B accroupit et on reste accroupi. Maintenir B allonge. Un nouvel appui relève. Sprinter ou sauter relève aussi.
+- En sprint, B glisse. Sauter pendant la glissade garde la vitesse.
+- Face à un obstacle, stick en avant et A : franchissement d'un muret (jusqu'à 1,2 m) ou escalade sur le dessus (jusqu'à 2,7 m, comme le toit des conteneurs).
+- On tient debout sur les obstacles et on en tombe. L'élan se garde en l'air, la réception plie les genoux selon la hauteur. Sous la halle et dans les abris, la tête bute contre le toit.
+
+Sur PC : E pour LB, T pour RB (ou les boutons latéraux de la souris).
+
+![Pouvoirs, franchissement et escalade](docs/qa/salon/pouvoirs.jpg)
 
 ## Sons et maniement • 0.3.8
 
@@ -63,7 +88,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.3.8.0.
+Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.0.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 
@@ -111,9 +136,10 @@ Avec le Ressac, X recharge cartouche par cartouche. RT interrompt le rechargemen
 | X | R | Recharger en jeu ou changer de mode au menu |
 | Croix gauche / droite | Flèches gauche / droite | Arme précédente / suivante en jeu |
 | Y | F | Arme suivante en jeu |
-| LB, RB | Page précédente, Page suivante | Régler la difficulté des bots au menu |
+| LB, RB | E, T (ou Page précédente, Page suivante) | Pouvoirs en mode Pouvoirs, difficulté des bots au menu |
 | Clic gauche maintenu en avançant | Maj gauche | Sprinter |
-| B | Ctrl gauche | S'accroupir, glisser en sprint ou revenir au menu depuis la pause |
+| B | Ctrl gauche | Appui : accroupi (reste). Maintien : allongé. En sprint : glissade. Au menu : retour au salon |
+| A face à un obstacle | Espace en avançant | Franchir ou escalader |
 | Start | P | Pause et reprise |
 | Y | F | Langue au titre |
 | Back | Échap | Quitter |
@@ -122,7 +148,7 @@ Voir les dix contrôles matériels dans QA-J3.md. Seul le propriétaire peut val
 
 ## Version PC Linux x86-64
 
-Extraire BlackMeridian-J3-Temoin-PC-Linux.zip. Sur un bureau Linux avec SDL2, OpenGL et un pilote graphique, entrer dans BlackMeridian puis lancer `sh jouer.sh`. Si le support ne permet pas l'exécution, recopier le dossier sur le disque Linux et utiliser `chmod +x meridian`. Le jeu utilise une fenêtre de 1280 × 720. Pour reproduire les captures sur Mesa dans un dossier accessible en écriture, lancer `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 sh jouer.sh --match`. Cette option écrit six fichiers match-*.bmp et trois fichiers battle-menu-*.bmp. Utiliser --replay pour le stand, --review pour la scène témoin, --modes pour les menus ou --tour pour six points de vue du quai et le plan. --front produit treize images des tranchées et des modes. --polar produit onze captures de la station et de Domination. --arsenal produit six vues en exploration et trois aperçus d’armurerie.
+Extraire BlackMeridian-J3-Temoin-PC-Linux.zip. Sur un bureau Linux avec SDL2, OpenGL et un pilote graphique, entrer dans BlackMeridian puis lancer `sh jouer.sh`. Si le support ne permet pas l'exécution, recopier le dossier sur le disque Linux et utiliser `chmod +x meridian`. Le jeu utilise une fenêtre de 1280 × 720. Pour reproduire les captures sur Mesa dans un dossier accessible en écriture, lancer `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 sh jouer.sh --match`. Cette option écrit six fichiers match-*.bmp et trois fichiers battle-menu-*.bmp. Utiliser --replay pour le stand, --review pour la scène témoin, --modes pour les menus ou --tour pour six points de vue du quai et le plan. --front produit treize images des tranchées et des modes. --polar produit onze captures de la station et de Domination. --arsenal produit six vues en exploration et trois aperçus d’armurerie. --lobby produit quatorze vues du salon, de l'équipement, des pouvoirs et du mouvement.
 
 ## Recompiler depuis les sources
 

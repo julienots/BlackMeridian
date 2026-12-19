@@ -158,6 +158,8 @@ void Game::shotAtRivals(Vec dir,float distance,unsigned pellet){
     float loss=limit((distance-w.range)/w.range*.35f,0,w.pellets>1?.75f:.45f);
     b.hp-=int(weapons[gun].power*(head?3.f:1.f)*(1-loss));
     b.heard=132;b.memory=feet;
+    // Enemies of the Pouvoirs mode answer a hit with a burst of speed.
+    if(mode==Mode::Powers&&b.hp>0&&!b.evade&&random()%100<45){b.dodge=21;b.evade=180;}
     if(b.hp<=0){b.respawn=114;++kills;score+=head?150:100;frag=64;hear(Fall,b.pos,.9f,30);}
     else score+=10;
 }
@@ -257,6 +259,7 @@ void Game::ai(){
         feet=arena().node(spawn(playerId)); velocity={};
         eye.pos=feet+Vec{0,1.7f,0};eye.yaw=atan2f(-feet.x,14-feet.z);eye.pitch=0;
         hp=100;damage=rest=0;ads=crouch=kick=spring=0;slide=flash=swap=reload=0;
+        stance=vault=rush=slamming=0;lying=eye.roll=fovKick=0;grounded=true;boosted=false;
         heat=climbLeft=pullLeft=rise=sprint=dip=lagX=lagY=tilt=0;heading=eye.yaw;
         for(unsigned j=0;j<weaponCount;j++)stock[j]=weapons[j].capacity;
         ammo=stock[gun];burstLeft=casing=0;
@@ -279,6 +282,8 @@ void Game::ai(){
         if(b.stagger)--b.stagger;
         if(b.muzzle)--b.muzzle;
         if(b.radar)--b.radar;
+        if(b.dodge)--b.dodge;
+        if(b.evade)--b.evade;
         auto alive=[&](int j){return j==playerId?!revive:!bots[j].respawn;};
         auto centre=[&](int j){return j==playerId?eye.pos-Vec{0,.17f,0}:bots[j].pos+shoulder;};
         Vec origin=b.pos+shoulder;
@@ -354,7 +359,7 @@ void Game::ai(){
         Vec aim=b.heard?b.memory-b.pos:d;
         float error=angle(atan2f(aim.x,aim.z)-b.yaw);
         b.yaw=angle(b.yaw+limit(error,-.078f,.078f));
-        float advance=tracking?1.48f:3.34f;
+        float advance=(tracking?1.48f:3.34f)*(b.dodge?2.6f:1);
         if(len<=advance/60){b.cell=b.next;b.pos=arena().node(b.next);}
         else b.pos=b.pos+d*(advance/(60*len));
         float footYaw=angle(atan2f(d.x,d.z)-b.yaw);
@@ -397,7 +402,7 @@ void Game::ai(){
             continue;
         }
         int& health=b.enemy==playerId?hp:bots[b.enemy].hp;
-        health-=22;
+        health-=b.enemy==playerId&&on(Power::Guard)?7:22;
         if(b.enemy==playerId){damage=20;rest=152;bearing=atan2f(offset.x,offset.z);play(Hurt);dip+=.020f;}
         else bots[b.enemy].stagger=5;
         if(health<=0){
@@ -412,20 +417,28 @@ void Game::ai(){
 }
 }
 namespace bm {
-void Game::showRivals(const Matrix& vp,Vec light) const {
+void Game::showRivals(const Matrix& view,Vec light,bool heat) const {
+    // Thermal signatures: depth squeezed in front of the scenery, behind the weapon.
+    Matrix vp=view;
+    if(heat)for(int k=0;k<4;k++)vp.m[4*k+2]=.02f*vp.m[4*k+2]+.36f*vp.m[4*k+3];
     for(int i=0;i<botCount();i++){
-        const Rival& b=bots[i];
+        Rival b=bots[i];
         if(b.respawn&&b.respawn<32)continue;
+        if(heat&&(ally(i)||b.respawn))continue;
+        if(on(Power::Stasis)&&!b.respawn){
+            Vec step=b.pos-b.last;
+            if(step.length()<1)b.pos=b.last+step*timeCarry;
+        }
         float fall=b.respawn?limit((114-b.respawn)/29.f,0,1):0;
         fall=fall*fall;
         Vec d=b.pos-eye.pos;
         float front=d.dot(eye.forward());
         float lateral=d.x*cosf(eye.yaw)-d.z*sinf(eye.yaw);
         if(front< -1.65f||fabsf(lateral)>1.1f*front+2.4f)continue;
-        if(!arena().clear(eye.pos,b.pos+Vec{0,1.8f,0})&&!arena().clear(eye.pos,b.pos+shoulder)
+        if(!heat&&!arena().clear(eye.pos,b.pos+Vec{0,1.8f,0})&&!arena().clear(eye.pos,b.pos+shoulder)
           &&!arena().clear(eye.pos,b.pos+Vec{0,.45f,0}))continue;
         Matrix root=vp*move(b.pos)*turn(b.yaw);
-        scene.show(36,root,light);
+        if(!heat)scene.show(36,root,light);
         if(ally(i)&&!b.respawn){
             // A depth-tested cyan tab marks a teammate even at long range.
             Matrix tab=vp*move(b.pos+Vec{0,2.01f,0})*turn(eye.yaw);
@@ -441,11 +454,12 @@ void Game::showRivals(const Matrix& vp,Vec light) const {
             {.95f,1.08f,1.01f},{.84f,.87f,.9f},{1.12f,1.03f,.88f}};
         Vec tint=triad()&&side(i)==2?Vec{1.31f,1.14f,.46f}:(teams()||triad())?(ally(i)?Vec{.57f,1.06f,1.49f}:Vec{1.24f,.86f,.69f}):colors[i%6];
         Vec tone=Vec{light.x*tint.x,light.y*tint.y,light.z*tint.z}*(b.stagger?1.28f:1.04f);
+        if(heat){float pulse=.9f+.1f*sinf(step*.21f+i);tone=Vec{3.4f,1.35f,.36f}*pulse;}
         Matrix torso=root*move({0,1,0})*turn(.037f*walk,.016f*b.stagger-(b.muzzle?.04f:0))*move({0,-1,0});
         unsigned lod=d.dot(d)>400?50:0;
         scene.show(lod+30,torso,tone);
         scene.show(lod+31,torso*move({0,1.55f,.08f})*turn(-.045f*walk)*move({0,-1.55f,-.08f}),tone);
-        if(b.muzzle>3)scene.show(37,torso,{2,1.6f,1},0);
+        if(b.muzzle>3&&!heat)scene.show(37,torso,{2,1.6f,1},0);
         for(int leg=0;leg<2;leg++){
             float phase=(leg?1.f:-1.f)*walk;
             float lift=fmaxf(0,(leg?1.f:-1.f)*cosf(b.phase))*stride;

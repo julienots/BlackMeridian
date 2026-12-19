@@ -139,9 +139,9 @@ static void handling(){
     float walking=a.spread();
     a.crouch=1;
     CHECK(walking>calm*2&&a.spread()<walking);
-    a.crouch=0;a.velocity={};a.feet.y=.4f;
+    a.crouch=0;a.velocity={};a.grounded=false;
     CHECK(a.spread()>walking);
-    a.feet.y=0;a.ads=1;
+    a.grounded=true;a.ads=1;
     CHECK(a.spread()==0);
     // Sprint lowers the weapon, the trigger brings it back.
     Game r;

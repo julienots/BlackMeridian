@@ -116,6 +116,7 @@ bool capture(const bm::Theme& theme) {
     return true;
 }
 
+bool lobbyRun=false;
 bool snapshot(int index,bool combat=false,bool review=false,bool modes=false,bool tour=false,bool front=false,bool polar=false,bool arsenal=false,bool patrol=false){
     static uint32_t pixels[bm::height][bm::width];
     glReadPixels(0,0,bm::width,bm::height,GL_BGRA,GL_UNSIGNED_BYTE,pixels);
@@ -123,7 +124,8 @@ bool snapshot(int index,bool combat=false,bool review=false,bool modes=false,boo
     for(int y=0;y<bm::height;y++)
         memcpy(static_cast<char*>(screen->pixels)+screen->pitch*y,pixels[bm::height-y-1],bm::width*4);
     char path[40];
-    if(index>=0)snprintf(path,sizeof path,patrol?"patrol-%02d.bmp":arsenal?"arsenal-%02d.bmp":polar?"polar-%02d.bmp":front?"front-%02d.bmp":tour?"tour-%02d.bmp":modes?"modes-%02d.bmp":review?"temoin-%02d.bmp":combat?"match-%02d.bmp":"quai-%02d.bmp",index+1);
+    if(index>=0&&lobbyRun)snprintf(path,sizeof path,"salon-%02d.bmp",index+1);
+    else if(index>=0)snprintf(path,sizeof path,patrol?"patrol-%02d.bmp":arsenal?"arsenal-%02d.bmp":polar?"polar-%02d.bmp":front?"front-%02d.bmp":tour?"tour-%02d.bmp":modes?"modes-%02d.bmp":review?"temoin-%02d.bmp":combat?"match-%02d.bmp":"quai-%02d.bmp",index+1);
     else snprintf(path,sizeof path,combat?"battle-menu-%d.bmp":"menu-%d.bmp",-index);
     return SDL_SaveBMP(screen,path)==0;
 }
@@ -237,7 +239,7 @@ void frontFrame(bm::Game& game,int n){
         game.eye=views[n];
         game.feet={game.eye.pos.x,0,game.eye.pos.z};
     }else if(n==6){
-        press(bm::Start);press(bm::B);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);
+        press(bm::Start);press(bm::B);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);
     }else if(n==7){
         press(bm::A);
         for(int i=0;i<80;i++)game.tick({},1.f/60);
@@ -310,6 +312,70 @@ void patrolFrame(bm::Game& game,int n){
     }
     game.fps=0;
 }
+// Salon, loadout, Pouvoirs mode and the new movement, one state per capture.
+void lobbyFrame(bm::Game& game,int n){
+    auto press=[&](uint16_t key,int hold=1){
+        bm::Input input{};input.pad.buttons=key;
+        for(int i=0;i<hold;i++)game.tick(input,1.f/60);
+        game.tick({},1.f/60);
+    };
+    auto wait=[&](int ticks){for(int i=0;i<ticks;i++)game.tick({},1.f/60);};
+    bm::Input forward{};forward.pad.ly=32767;
+    switch(n){
+        case 0:game.screen=bm::Screen::Lobby;game.xp=2350;wait(2);break;
+        case 1:press(bm::Down);press(bm::Down);press(bm::A);press(bm::Right);press(bm::Right);press(bm::Right);break;
+        case 2:press(bm::Down);press(bm::Right);break;
+        case 3:press(bm::A);press(bm::Up);press(bm::A);break;
+        case 4:press(bm::A);
+            for(int i=0;i<100;i++)game.tick(forward,1.f/60);
+            break;
+        case 5:game.loadout[0]=0;game.recharge[0]=0;press(bm::LB);wait(3);break;
+        case 6:game.loadout[1]=3;game.recharge[1]=0;wait(40);press(bm::RB);wait(24);break;
+        case 7:game.active[3]=0;game.loadout[0]=2;game.recharge[0]=0;press(bm::LB);wait(40);break;
+        case 8:game.active[2]=0;game.loadout[1]=1;game.recharge[1]=0;press(bm::RB);wait(7);break;
+        case 9:game.loadout[0]=4;game.recharge[0]=0;wait(30);press(bm::LB);wait(10);break;
+        case 10:{
+            bm::Game fresh;fresh.mode=bm::Mode::Explore;game=fresh;press(bm::A);
+            game.eye.yaw=.6f;game.eye.pitch=-.05f;
+            press(bm::B,34);wait(20);
+            break;
+        }
+        case 11:{
+            // Vault a jersey barrier standing alone south of the quay.
+            press(bm::B);wait(20);
+            game.feet={3,0,-26.2f};game.velocity={};game.eye.yaw=0;game.eye.pitch=-.1f;
+            bm::Input go{};go.pad.ly=32767;go.pad.buttons=bm::A;
+            game.tick(go,1.f/60);go.pad.buttons=0;
+            for(int i=0;i<11;i++)game.tick(go,1.f/60);
+            break;
+        }
+        case 12:{
+            // Pull up onto a 2.58 m container block, then look along its roof.
+            wait(30);
+            game.feet={-9,0,38.4f};game.velocity={};game.eye.yaw=0;game.eye.pitch=.1f;
+            bm::Input go{};go.pad.ly=32767;go.pad.buttons=bm::A;
+            game.tick(go,1.f/60);go.pad.buttons=0;
+            for(int i=0;i<60;i++)game.tick(go,1.f/60);
+            game.eye.pitch=-.18f;game.eye.yaw=.5f;
+            wait(10);
+            break;
+        }
+        case 13:{
+            // Run off the roof, jump and fire the exosuit jump at the top of the arc.
+            bm::Input go{};go.pad.ly=32767;
+            game.eye.yaw=0;game.eye.pitch=.02f;
+            for(int i=0;i<10;i++)game.tick(go,1.f/60);
+            go.pad.buttons=bm::A;game.tick(go,1.f/60);go.pad.buttons=0;
+            for(int i=0;i<18;i++)game.tick(go,1.f/60);
+            go.pad.buttons=bm::A;game.tick(go,1.f/60);go.pad.buttons=0;
+            for(int i=0;i<10;i++)game.tick(go,1.f/60);
+            break;
+        }
+    }
+    printf("Salon %d: screen=%u mode=%u stance=%u vault=%u grounded=%d y=%.2f rush=%u wave=%u kills=%u hp=%d\n",n+1,unsigned(game.screen),unsigned(game.mode),
+           game.stance,game.vault,int(game.grounded),game.feet.y,game.rush,game.waveAge,game.kills,game.hp);
+    game.fps=0;
+}
 void arsenalFrame(bm::Game& game,int n){
     const bm::Game initial;
     game=initial;
@@ -351,6 +417,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
     }
     if(!device)fprintf(stderr,"Audio: %s\n",SDL_GetError());
     bm::Game game{};
+    if(!replay)game.screen=bm::Screen::Lobby;
     uint64_t previous=SDL_GetPerformanceCounter();
     bool ok=true;
     int index=0;
@@ -416,7 +483,8 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
         if(k[SDL_SCANCODE_R])p.buttons|=bm::X;
         if(k[SDL_SCANCODE_V])p.buttons|=bm::RS;
         if(k[SDL_SCANCODE_M])p.buttons|=bm::X;
-        if(k[SDL_SCANCODE_PAGEUP])p.buttons|=bm::RB;
+        if(k[SDL_SCANCODE_PAGEUP]||k[SDL_SCANCODE_T]||(buttons&SDL_BUTTON_X2MASK))p.buttons|=bm::RB;
+        if(k[SDL_SCANCODE_E]||(buttons&SDL_BUTTON_X1MASK))p.buttons|=bm::LB;
         if(k[SDL_SCANCODE_PAGEDOWN])p.buttons|=bm::LB;
         if(k[SDL_SCANCODE_P])p.buttons|=bm::Start;
         if(k[SDL_SCANCODE_F])p.buttons|=bm::Y;
@@ -425,7 +493,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
         float dt=float(now-previous)/float(SDL_GetPerformanceFrequency());
         previous=now;
         if(replay){
-            if(patrol)patrolFrame(game,index);else if(arsenal)arsenalFrame(game,index);else if(polar)polarFrame(game,index);else if(front)frontFrame(game,index);else if(tour)tourFrame(game,index);else if(modes)modeFrame(game,index);else if(review)reviewFrame(game,index);else if(combat)combatFrame(game,index);else replayFrame(game,index);
+            if(lobbyRun)lobbyFrame(game,index);else if(patrol)patrolFrame(game,index);else if(arsenal)arsenalFrame(game,index);else if(polar)polarFrame(game,index);else if(front)frontFrame(game,index);else if(tour)tourFrame(game,index);else if(modes)modeFrame(game,index);else if(review)reviewFrame(game,index);else if(combat)combatFrame(game,index);else replayFrame(game,index);
             if(polar&&(!game.polar()||(index>=6&&!game.control())||
                (index==9&&game.screen!=bm::Screen::Pause)||(index==10&&game.screen!=bm::Screen::Score))){
                 fprintf(stderr,"Unexpected Polar state at frame %d\n",index+1);
@@ -449,7 +517,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
             printf("Frame: %u draws %u triangles, texture bytes=%u, mesh bytes=%u\n",
                    bm::scene.draws,bm::scene.submitted,bm::scene.imageBytes,bm::scene.triangles*96);
             ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review,modes,tour,front,polar,arsenal,patrol);
-            if(!ok||index==(patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
+            if(!ok||index==(lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
         }
         SDL_GL_SwapWindow(window);
     }
@@ -473,7 +541,8 @@ int main(int argc,char** argv){
         return 1;
     }
     screen=SDL_CreateRGBSurfaceWithFormat(0,bm::width,bm::height,32,SDL_PIXELFORMAT_ARGB8888);
-    const bool patrol=argc==2&&!strcmp(argv[1],"--patrol");
+    lobbyRun=argc==2&&!strcmp(argv[1],"--lobby");
+    const bool patrol=lobbyRun||(argc==2&&!strcmp(argv[1],"--patrol"));
     const bool arsenal=argc==2&&!strcmp(argv[1],"--arsenal");
     const bool polar=argc==2&&!strcmp(argv[1],"--polar");
     const bool front=argc==2&&!strcmp(argv[1],"--front");

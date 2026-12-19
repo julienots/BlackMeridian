@@ -111,3 +111,16 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - Mixeur à 48 voix avec interpolation, filtre à deux pôles, panoramique, file de 128 événements sans verrou et limiteur. Un nouvel écho remplace le précédent en tir automatique. Les bruits faibles s'effacent brièvement après une détonation proche.
 - Le recul se compose d'un ressort, comme avant, et d'une montée que le joueur doit compenser. La part latérale suit un motif propre à l'arme. La dispersion dépend du mouvement, du saut, de la posture et de la rafale. Les valeurs se trouvent dans assets/weapons.json.
 - Les bots gardent leur modèle de tir et leurs dégâts. Seuls leurs sons changent.
+
+## 0.4.0 • Salon, Pouvoirs, mouvement
+
+- `Screen::Lobby` est ajouté en fin d'énumération et n'est affiché qu'au lancement réel (PC interactif, Xbox). Les relectures et tests démarrent toujours sur l'écran de réglages pour rester comparables. Le salon réutilise l'opérateur cuit (modèle 40) et les pièces des bots (30 à 36) posées à l'arrêt, sans nouvelle géométrie.
+- `Mode::Powers` est ajouté en fin d'énumération et s'insère entre Mini Royale et Domination dans le cycle du menu. Les raccourcis documentés depuis Mêlée (← A, ← ← ← A, → × 3, → × 4) restent valides.
+- Les pouvoirs sont des minuteries en ticks dans Game, sans allocation. Temps mort cumule 0,3 pas d'IA par tick et dessine les bots entre leurs deux dernières positions. La vision thermique dessine les ennemis avec une profondeur comprimée entre 0,36 et 0,38 (z' = 0,02 z + 0,36 w), donc devant le décor et derrière l'arme, valable en OpenGL comme sur Xenos.
+- L'onde de choc ne pousse un bot que si le déplacement reste dégagé. Le recul n'utilise pas la navigation, le bot rejoint ensuite son nœud suivant.
+- Les esquives ennemies du mode Pouvoirs consomment Game::random. Les relectures des autres modes ne changent pas.
+- Le sol du joueur est le plus haut sommet d'obstacle sous ses pieds, à 0,12 m près. Les marches de 0,34 m se franchissent en marchant. Les bots restent au sol et leurs lignes de vue tiennent déjà compte de la hauteur.
+- Escalade : franchissement si l'obstacle fait au plus 1,2 m de haut et 1,05 m d'épaisseur, montée au-delà de 0,55 m d'épaisseur jusqu'à 2,7 m. Durées 26, 30, 40 ou 54 ticks. Refus si la réception est occupée, hors limites ou sous un toit trop bas.
+- Les toits qui ne sont pas des obstacles (halle du quai, abris de Ligne de Cendre) sont décrits par `Game::ceilingAt`. Toute modification de leur géométrie dans yard.py ou front.py doit être reportée là.
+- Sept sons originaux (14 prises) sont générés par scripts/audio/powers.py. Format de données inchangé (0x424d3309), 68 événements.
+- Budget : l'image la plus chargée des relectures reste à 149 349 triangles soumis pour 150 000. Aucune géométrie de carte n'a été ajoutée dans cette version. Une passe de réalisme des cartes demande d'abord d'alléger le décor lointain.

@@ -103,8 +103,8 @@ void Game::reloadSounds() const {
 }
 float Game::spread() const {
     const auto& w=weapons[gun];
-    float moving=limit(sqrtf(velocity.x*velocity.x+velocity.z*velocity.z)/6,0,1),air=feet.y>0?1:0;
-    float still=1-.30f*crouch;
+    float moving=limit(sqrtf(velocity.x*velocity.x+velocity.z*velocity.z)/6,0,1),air=grounded?0:1;
+    float still=1-.30f*crouch-.25f*lying;
     float hip=w.spread*(w.pellets>1?.12f:1)+kick*.13f+(.0011f*heat+.011f*moving)*still+.030f*air;
     float aimed=(.00016f*heat+.0022f*moving)*still+.018f*air;
     return hip*(1-ads)+aimed*ads;
@@ -193,8 +193,40 @@ void Game::tick(Input in,float delta){
     previous=p.buttons;
     if(edge&Back){quit=true;return;}
     ambience(screen==Screen::Playing||screen==Screen::Pause?int(mapIndex()):-1);
+    if(screen==Screen::Score&&!awarded&&!review){
+        // Session progress: eliminations, hits and a bonus for the match result.
+        awarded=true;
+        xp+=kills*100+hits*10+(match()?0:score/10);
+        if(match()&&((teams()&&teamScore(true)>teamScore(false))||(!teams()&&!triad()&&!last()&&kills>=maxKills())||
+           (last()&&hp>0)))xp+=500;
+    }
     if(screen!=Screen::Playing){
         if(edge&(Up|Down|Left|Right|LB|RB|A|B|Y|X))play(Select);
+        if(screen==Screen::Lobby){
+            if(edge&Y)english=!english;
+            if(lobbyPanel){
+                // Loadout: one power per bumper, never the same on both.
+                if(edge&(Up|Down))row^=1;
+                if(edge&(Left|Right)){
+                    unsigned& slot=loadout[row&1];
+                    do slot=(slot+((edge&Left)?powerCount-1:1))%powerCount;while(slot==loadout[(row&1)^1]);
+                }
+                if(edge&(A|B)){lobbyPanel=false;row=0;}
+                return;
+            }
+            if(edge&(Up|Down))lobbyRow=(lobbyRow+((edge&Up)?5:1))%6;
+            if(edge&A){
+                switch(lobbyRow){
+                    case 0:screen=Screen::Title;row=0;if(mode==Mode::Powers)mode=Mode::Free;break;
+                    case 1:screen=Screen::Title;row=0;mode=Mode::Powers;break;
+                    case 2:lobbyPanel=true;row=0;break;
+                    case 3:mode=Mode::Range;begin(false,p.buttons);break;
+                    case 4:begin(true,p.buttons);break;
+                    default:quit=true;
+                }
+            }
+            return;
+        }
         if(screen==Screen::Pause){
             if(edge&(Up|Down|Left|Right))row^=1;
             if((edge&B)||((edge&A)&&row)){
@@ -208,6 +240,7 @@ void Game::tick(Input in,float delta){
             return;
         }
         if(edge&Y)english=!english;
+        if(edge&B){screen=Screen::Lobby;row=0;return;}
         if(edge&X){mode=match()?Mode::Range:Mode::Free;row=0;screen=Screen::Title;}
         if(edge&LB)difficulty=(difficulty+3)%4;
         if(edge&RB)difficulty=(difficulty+1)%4;
@@ -217,9 +250,9 @@ void Game::tick(Input in,float delta){
         if(edge&(Left|Right)){
             bool back=edge&Left;
             if(row==0){
-                constexpr Mode cycle[]={Mode::Free,Mode::Teams,Mode::Last,Mode::Triad,Mode::Royale,Mode::Control,Mode::Range,Mode::Explore};
-                for(unsigned i=0;i<8;i++)if(mode==cycle[i]){
-                    mode=cycle[(i+(back?7:1))%8];break;
+                constexpr Mode cycle[]={Mode::Free,Mode::Teams,Mode::Last,Mode::Triad,Mode::Royale,Mode::Powers,Mode::Control,Mode::Range,Mode::Explore};
+                for(unsigned i=0;i<9;i++)if(mode==cycle[i]){
+                    mode=cycle[(i+(back?8:1))%9];break;
                 }
             }
             if(row==4&&mode!=Mode::Range)map=(map+(back?2:1))%3;
@@ -227,20 +260,7 @@ void Game::tick(Input in,float delta){
             if(row==2)difficulty=(difficulty+(back?3:1))%4;
             if(row==3)english=!english;
         }
-        if(edge&(A|Start|RS)){
-            Game fresh;
-            fresh.map=map;fresh.mode=mode;fresh.difficulty=difficulty;fresh.seed=seed;
-            fresh.review=edge&RS;
-            fresh.gun=fresh.review?0:gun;
-            for(unsigned i=0;i<weaponCount;i++)fresh.stock[i]=weapons[i].capacity;
-            fresh.ammo=fresh.stock[fresh.gun];
-            play(Bolt,{.8f});
-            if(fresh.review)fresh.eye.pitch=-.155f;
-            else if(match())fresh.startMatch();
-            fresh.record=record;fresh.english=english;fresh.previous=p.buttons;
-            fresh.screen=Screen::Playing;
-            *this=fresh;
-        }
+        if(edge&(A|Start|RS))begin(edge&RS,p.buttons);
         return;
     }
     if(edge&Start){screen=Screen::Pause;return;}
@@ -254,12 +274,138 @@ void Game::tick(Input in,float delta){
         carry-=dt;
     }
 }
+// Ticks of recharge and of effect, in the order of enum Power.
+unsigned Game::cooldown(unsigned power){
+    constexpr unsigned ticks[powerCount]={240,540,900,780,720};
+    return ticks[power%powerCount];
+}
+unsigned Game::length(unsigned power){
+    constexpr unsigned ticks[powerCount]={12,0,270,360,240};
+    return ticks[power%powerCount];
+}
+// Highest top the player can stand on at p, ignoring anything above top.
+float Game::floorAt(Vec p,float top) const {
+    float y=0;
+    for(unsigned i=0;i<arena().wallCount;i++){
+        const auto& w=arena().walls[i];
+        if(w.height>top||w.height<=y)continue;
+        if(fabsf(p.x-w.x)<w.w*.5f+.12f&&fabsf(p.z-w.z)<w.d*.5f+.12f)y=w.height;
+    }
+    return y;
+}
+// Underside of the roofs that are not obstacles: the sorting hall of the quay and the
+// three dugouts of Ligne de Cendre. Built by scripts/art/yard.py and front.py.
+float Game::ceilingAt(Vec p) const {
+    if(review||mode==Mode::Range)return 1e6f;
+    if(!mapIndex())return fabsf(p.x)<15.3f&&p.z>37&&p.z<55?5.4f:1e6f;
+    if(trenches()){
+        constexpr float dugouts[][2]={{.5f,3},{-1,16},{2,29}};
+        for(auto& d:dugouts)if(fabsf(p.x-d[0])<2.3f&&fabsf(p.z-d[1])<1.95f)return 2.56f;
+    }
+    return 1e6f;
+}
+// Vault over a low, thin obstacle or climb onto a wider one, facing it.
+bool Game::climb(Vec facing){
+    auto span=[](float o,float d,float lo,float hi,float& t0,float& t1){
+        if(fabsf(d)<1e-5f)return o>lo&&o<hi;
+        float a=(lo-o)/d,b=(hi-o)/d;
+        if(a>b){float k=a;a=b;b=k;}
+        t0=fmaxf(t0,a);t1=fminf(t1,b);
+        return t0<=t1;
+    };
+    const Cover* best=nullptr;
+    float nearest=.62f,enter=0,leave=0;
+    for(unsigned i=0;i<arena().wallCount;i++){
+        const auto& w=arena().walls[i];
+        float rise=w.height-feet.y;
+        if(rise<.35f||rise>2.7f)continue;
+        float t0=-1,t1=4;
+        if(!span(feet.x,facing.x,w.x-w.w*.5f-.31f,w.x+w.w*.5f+.31f,t0,t1)||
+           !span(feet.z,facing.z,w.z-w.d*.5f-.31f,w.z+w.d*.5f+.31f,t0,t1)||t1<0||t0>nearest)continue;
+        float r0=-1,r1=6;
+        if(!span(feet.x,facing.x,w.x-w.w*.5f,w.x+w.w*.5f,r0,r1)||!span(feet.z,facing.z,w.z-w.d*.5f,w.z+w.d*.5f,r0,r1))continue;
+        best=&w;nearest=fmaxf(t0,0);enter=r0;leave=r1;
+    }
+    if(!best)return false;
+    const auto& w=*best;
+    float rise=w.height-feet.y,depth=leave-enter;
+    Vec to;
+    auto blocked=[&](Vec p,float y){
+        if(fabsf(p.x)>32*extent()-.6f||fabsf(p.z-14)>44*extent()-.6f)return true;
+        for(unsigned i=0;i<arena().wallCount;i++){
+            const auto& o=arena().walls[i];
+            if(o.height>y+.05f&&fabsf(p.x-o.x)<o.w*.5f+.3f&&fabsf(p.z-o.z)<o.d*.5f+.3f)return true;
+        }
+        return false;
+    };
+    if(rise<=1.2f&&depth<=1.05f){
+        to=feet+facing*(leave+.5f);
+        to.y=floorAt(to,feet.y+.34f);
+        if(to.y>=w.height-.1f||blocked(to,to.y))return false;
+        vaultTop=w.height+.12f;vaultTotal=26;
+    }else if(depth>=.55f){
+        to=feet+facing*(enter+fminf(.5f,depth*.5f));
+        to.y=w.height;
+        if(blocked(to,to.y))return false;
+        vaultTop=w.height+.04f;vaultTotal=rise>2.1f?54:rise>1.3f?40:30;
+    }else return false;
+    if(to.y+1.8f>ceilingAt(to))return false;
+    vaultFrom=feet;vaultTo=to;vault=vaultTotal;
+    stance=0;slide=0;sprint=0;burstLeft=0;velocity={};
+    play(Gear,{1.25f});play(Cloth,{1.3f,0,.92f});
+    play(Sound(Toe0+unsigned(surface(feet))),{1.2f,-.2f,.9f,1,.06f});
+    return true;
+}
+// Onde de choc: knocks back, staggers and hurts opponents within seven metres.
+void Game::blast(){
+    wave=feet;waveAge=0;shake=28;dip+=.03f;
+    play(Slam);play(Sound(Land0+unsigned(surface(feet))),{1.2f,0,.7f});
+    hear(HitDirt,feet+Vec{1.5f,0,0},.9f,30,.8f);
+    if(!match())return;
+    for(int i=0;i<botCount();i++){
+        auto& b=bots[i];
+        if(b.respawn||ally(i))continue;
+        Vec d=b.pos-feet;
+        float away=sqrtf(d.x*d.x+d.z*d.z);
+        if(away>7||!arena().clear(feet+Vec{0,.9f,0},b.pos+Vec{0,.9f,0}))continue;
+        float strength=1-away/7;
+        Vec push=away>.1f?Vec{d.x/away,0,d.z/away}*(1.8f*strength+.4f):Vec{};
+        if(arena().clear(b.pos+Vec{0,.5f,0},b.pos+push+Vec{0,.5f,0}))b.pos=b.pos+push;
+        b.stagger=20;b.heard=120;b.memory=feet;
+        b.hp-=int(25+65*strength);
+        ++hits;marker=14;
+        hear(Body,b.pos,.9f,30,.9f);
+        if(b.hp<=0){b.respawn=114;++kills;score+=150;frag=64;hear(Fall,b.pos,.9f,30);}
+    }
+    if(finished())screen=Screen::Score;
+}
+void Game::begin(bool inspect,unsigned buttons){
+    Game fresh;
+    fresh.map=map;fresh.mode=mode;fresh.difficulty=difficulty;fresh.seed=seed;
+    fresh.review=inspect;
+    fresh.gun=fresh.review?0:gun;
+    for(unsigned i=0;i<weaponCount;i++)fresh.stock[i]=weapons[i].capacity;
+    fresh.ammo=fresh.stock[fresh.gun];
+    play(Bolt,{.8f});
+    if(fresh.review)fresh.eye.pitch=-.155f;
+    else if(match())fresh.startMatch();
+    fresh.record=record;fresh.english=english;fresh.previous=buttons;
+    fresh.xp=xp;fresh.loadout[0]=loadout[0];fresh.loadout[1]=loadout[1];fresh.lobbyRow=lobbyRow;
+    fresh.screen=Screen::Playing;
+    *this=fresh;
+}
 void Game::update(Pad p,unsigned edge){
     if(++step>=duration()&&!review&&!explore()){screen=Screen::Score;return;}
     if(review){
         if(edge&RS)holster=!holster;
     }else if(match()){
-        ai();
+        // Temps mort runs the world at 30 %. Bots are drawn between their last two steps.
+        if(on(Power::Stasis))timeCarry+=.3f;else timeCarry=1;
+        while(timeCarry>=1&&screen==Screen::Playing){
+            timeCarry-=1;
+            for(int i=0;i<botCount();i++)bots[i].last=bots[i].pos;
+            ai();
+        }
         if(revive||screen!=Screen::Playing)return;
     }
     if(swap)--swap;
@@ -307,52 +453,161 @@ void Game::update(Pad p,unsigned edge){
     float s=sinf(eye.yaw),c=cosf(eye.yaw);
     Vec path{axis(p.lx),0,axis(p.ly)};
     // Shooting or aiming brings the weapon back up and ends the sprint.
-    bool run=path.z>.5f&&(p.buttons&LS)&&ads<.1f&&!pull&&!burstLeft;
+    bool run=path.z>.5f&&(p.buttons&LS)&&ads<.1f&&!pull&&!burstLeft&&!vault;
+    if(run&&stance){stance=0;standPending=false;}
     sprint=approach(sprint,run&&!reload?1:0,run?.09f:.15f);
-    if(edge&B&&run&&feet.y==0){
-        slide=27;play(Sound(Slide0+unsigned(surface(feet))));play(Gear,{1.2f});
-    }else if((edge&B)&&feet.y==0)play(Cloth,{.9f,0,.86f});
-    if(slide)--slide;
-    crouch=approach(crouch,(p.buttons&B)||slide?1:0,.12f);
-    float speed=slide?4+slide*.11f:crouch>.1f?1.6f:run?6:4-2.4f*ads;
-    Vec wish=Vec{path.x*c+path.z*s,0,path.z*c-path.x*s}*(speed*mobility()/fmaxf(1,path.length()));
-    velocity.x=approach(velocity.x,wish.x,.58f);
-    velocity.z=approach(velocity.z,wish.z,.58f);
-    if((edge&A)&&feet.y==0){
-        velocity.y=4.4f;
-        play(Sound(Toe0+unsigned(surface(feet))),{1.3f,0,.94f});play(Gear,{1.1f});
-    }
-    velocity.y-=dt*10.2f;
-    Vec old=feet;
-    feet=feet+velocity*dt;
-    if(feet.y<=0){
-        if(old.y>0){
-            play(Sound(Land0+unsigned(surface(feet))),{limit(-velocity.y*.23f,.25f,1.1f)});
-            play(Gear,{1.2f,0,1,1,.03f});
-            dip+=limit(-velocity.y*.006f,0,.03f);stride=.3f;
+    // B: a tap toggles crouch and it stays, holding goes prone, at a sprint it slides.
+    bool hold=p.buttons&B;
+    if(edge&B){
+        holdB=0;standPending=false;
+        if(run&&grounded&&!vault){
+            slide=27;play(Sound(Slide0+unsigned(surface(feet))));play(Gear,{1.2f});
+        }else{
+            play(Cloth,{.9f,0,.86f});
+            if(!stance)stance=1;else standPending=true;
         }
-        feet.y=0;velocity.y=0;
     }
-    feet.x=limit(feet.x,-32*extent()+.6f,32*extent()-.6f);
-    feet.z=limit(feet.z,14-44*extent()+.6f,14+44*extent()-.6f);
-    auto collide=[&](Cover w){
-        float x=feet.x-w.x,z=feet.z-w.z;
-        float a=w.w*.5f+.31f,b=w.d*.5f+.31f;
-        if(fabsf(x)>=a||fabsf(z)>=b)return;
-        if(a-fabsf(x)<b-fabsf(z)){feet.x=w.x+copysignf(a,x);velocity.x=0;}
-        else{feet.z=w.z+copysignf(b,z);velocity.z=0;}
-    };
-    for(unsigned i=0;i<arena().wallCount;i++)collide(arena().walls[i]);
-    if(review){
-        feet.x=limit(feet.x,-10,10);
-        feet.z=limit(feet.z,-4,16);
-        collide({0,4,.74f,.85f,2});
-    }else if(mode==Mode::Range)for(int i=0;i<count;i++){
-        Vec t=target(i).center;
-        collide({t.x,t.z,.62f,.32f,2});
+    if(hold){
+        if(++holdB==24&&grounded&&!slide&&!vault&&stance!=2){
+            stance=2;standPending=false;dip+=.025f;
+            play(Gear,{1.1f,0,.86f});play(Cloth,{1.2f,0,.78f,1,.06f});
+        }
+    }else{
+        if(standPending&&holdB<24)stance=stance==2?1:0;
+        standPending=false;holdB=0;
     }
+    if(slide&&!--slide&&!stance&&hold)stance=1;
+    crouch=approach(crouch,stance||slide?1:0,.12f);
+    lying=approach(lying,stance==2?1:0,.055f);
+    float speed=slide?4+slide*.11f:stance==2?.8f:crouch>.1f?1.6f:run?6:4-2.4f*ads;
+    Vec wish=Vec{path.x*c+path.z*s,0,path.z*c-path.x*s}*(speed*mobility()/fmaxf(1,path.length()));
+    // Full grip on the ground, the momentum of the take-off in the air.
+    float grip=grounded?.58f:.10f;
+    velocity.x=approach(velocity.x,wish.x,grip);
+    velocity.z=approach(velocity.z,wish.z,grip);
+    Vec facing{s,0,c};
+    if(powers()&&!review){
+        for(unsigned k=0;k<2;k++)if(recharge[k]&&!--recharge[k])play(Ready);
+        for(auto& a:active)if(a)--a;
+        for(unsigned k=0;k<2;k++)if(edge&(k?RB:LB)){
+            unsigned power=loadout[k];
+            if(recharge[k]||vault){play(Dry,{.5f,0,.7f});continue;}
+            recharge[k]=cooldown(power)+length(power);
+            switch(Power(power)){
+                case Power::Rush:{
+                    float n=hypotf(wish.x,wish.z);
+                    rushDir=n>.3f?Vec{wish.x/n,0,wish.z/n}:facing;
+                    rush=12;slide=0;stance=0;
+                    play(Dash);play(Gear,{1.3f,0,1.1f});
+                    break;
+                }
+                case Power::Wave:
+                    if(grounded)blast();
+                    else{slamming=1;velocity.x*=.25f;velocity.z*=.25f;velocity.y=-17;play(Dash,{.7f,0,.72f});}
+                    break;
+                case Power::Stasis:active[power]=length(power);play(Warp);break;
+                case Power::Heat:active[power]=length(power);play(Thermal);break;
+                case Power::Guard:active[power]=length(power);play(Shield);break;
+            }
+        }
+    }
+    if((edge&A)&&!vault){
+        if(grounded){
+            if(stance==2)stance=1;
+            else if(!(path.z>.3f&&climb(facing))){
+                stance=0;slide=0;
+                velocity.y=4.4f;
+                play(Sound(Toe0+unsigned(surface(feet))),{1.3f,0,.94f});play(Gear,{1.1f});
+            }
+        }else if(powers()&&!review&&!boosted&&!slamming){
+            // Exosuit second jump of the Pouvoirs mode.
+            boosted=true;velocity.y=5.1f;
+            velocity.x+=wish.x*.35f;velocity.z+=wish.z*.35f;
+            play(Thrust);play(Gear,{.8f,0,1.1f});
+        }
+    }
+    if(rush){
+        velocity.x=rushDir.x*34;velocity.z=rushDir.z*34;
+        if(velocity.y<0)velocity.y=0;
+        if(!--rush){velocity.x*=.3f;velocity.z*=.3f;}
+    }
+    if(waveAge<99)++waveAge;
+    if(shake)--shake;
+    fovKick=approach(fovKick,rush?.22f:slamming?.1f:on(Power::Stasis)?-.05f:0,rush?.05f:.012f);
+    Vec old=feet;
+    if(vault){
+        // Hands on the edge, body up, then over or onto the top.
+        float t=1-float(--vault)/vaultTotal;
+        float flat,y;
+        if(vaultTo.y>vaultFrom.y+.2f){
+            float up=limit(t/.6f,0,1),across=limit((t-.32f)/.68f,0,1);
+            y=vaultFrom.y+(vaultTop-vaultFrom.y)*up*up*(3-2*up);
+            flat=across*across*(3-2*across);
+        }else{
+            y=vaultFrom.y+(vaultTop-vaultFrom.y)*sinf(3.14159265f*t)+(vaultTo.y-vaultFrom.y)*t;
+            flat=t*t*(3-2*t);
+        }
+        feet=vaultFrom+(vaultTo-vaultFrom)*flat;
+        feet.y=y;
+        velocity={};
+        if(vault==vaultTotal/2)play(Sound(Toe0+unsigned(surface(feet))),{1.1f,.2f,1.05f});
+        if(!vault){
+            feet=vaultTo;grounded=true;
+            velocity=facing*2.2f;
+            play(Sound(Land0+unsigned(surface(feet))),{.55f});play(Gear,{1,0,1,1,.02f});
+            dip+=.012f;
+        }
+    }else{
+        velocity.y-=dt*10.2f;
+        if(slamming)velocity.y=fminf(velocity.y,-17.f);
+        feet=feet+velocity*dt;
+        feet.x=limit(feet.x,-32*extent()+.6f,32*extent()-.6f);
+        feet.z=limit(feet.z,14-44*extent()+.6f,14+44*extent()-.6f);
+        auto collide=[&](Cover w){
+            // Tops can be stood on, kerbs and low steps are walked over.
+            if(feet.y>=w.height-.02f||(grounded&&w.height-feet.y<=.34f))return;
+            float x=feet.x-w.x,z=feet.z-w.z;
+            float a=w.w*.5f+.31f,b=w.d*.5f+.31f;
+            if(fabsf(x)>=a||fabsf(z)>=b)return;
+            if(a-fabsf(x)<b-fabsf(z)){feet.x=w.x+copysignf(a,x);velocity.x=0;}
+            else{feet.z=w.z+copysignf(b,z);velocity.z=0;}
+        };
+        for(unsigned i=0;i<arena().wallCount;i++)collide(arena().walls[i]);
+        if(review){
+            feet.x=limit(feet.x,-10,10);
+            feet.z=limit(feet.z,-4,16);
+            collide({0,4,.74f,.85f,2});
+        }else if(mode==Mode::Range)for(int i=0;i<count;i++){
+            Vec t=target(i).center;
+            collide({t.x,t.z,.62f,.32f,2});
+        }
+        float roof=ceilingAt(feet)-1.8f;
+        if(feet.y>roof){
+            // Head against a beam: the climb stops there.
+            if(velocity.y>1)play(Gear,{.9f,0,.8f});
+            feet.y=fmaxf(roof,old.y<roof?roof:old.y);
+            if(velocity.y>0)velocity.y=0;
+        }
+        float floor=review||mode==Mode::Range?0:floorAt(feet,fmaxf(old.y,feet.y)+(grounded?.34f:.02f));
+        if(feet.y<=floor){
+            if(!grounded){
+                float fall=-velocity.y;
+                play(Sound(Land0+unsigned(surface(feet))),{limit(fall*.23f,.25f,1.1f)});
+                play(Gear,{1.2f,0,1,1,.03f});
+                dip+=limit(fall*.006f,0,slamming?.06f:.03f);stride=.3f;
+                // A long drop bends the knees for longer.
+                if(fall>7.5f&&!slamming){dip+=.02f;play(Body,{.5f,0,.8f});}
+                boosted=false;
+                if(slamming){slamming=0;blast();}
+            }
+            feet.y=floor;velocity.y=0;grounded=true;
+        }else grounded=false;
+    }
+    float lean=rush?-.07f*(rushDir.x*c-rushDir.z*s):vault?.035f*sinf(3.14159265f*float(vault)/vaultTotal):
+        slide?-.045f:grounded?0:-.04f*path.x;
+    eye.roll=approach(eye.roll,lean,.006f);
     float travel=hypotf(feet.x-old.x,feet.z-old.z);
-    if(feet.y==0){
+    if(grounded&&!vault){
         walk+=travel*3.4f;stride+=travel;
         // Pace grows with speed: short steps when crouched, long ones at a run.
         float now=hypotf(velocity.x,velocity.z),pace=.62f+.165f*limit(now,0,6);
@@ -380,8 +635,8 @@ void Game::update(Pad p,unsigned edge){
     heading=eye.yaw;tilt=eye.pitch;
     lagX=limit(lagX*.80f+limit(turned,-.08f,.08f)*.22f,-.045f,.045f);
     lagY=limit(lagY*.80f+limit(tipped-(kick-prev)-up,-.08f,.08f)*.20f,-.035f,.035f);
-    eye.pos=feet+Vec{0,1.7f-.61f*crouch-dip+.018f*sinf(walk*2)*(1-ads),0};
-    if((pull||burstLeft)&&!holster&&!swap&&!delay&&!reload&&ammo&&sprint<.3f){
+    eye.pos=feet+Vec{0,1.7f-.61f*crouch-.67f*lying-dip+.018f*sinf(walk*2)*(1-ads)*(1-lying),0};
+    if((pull||burstLeft)&&!holster&&!swap&&!delay&&!reload&&ammo&&sprint<.3f&&!vault&&!rush){
         if(!burstLeft)burstLeft=w.burst;
         --burstLeft;
         shoot();
@@ -393,16 +648,67 @@ void Game::update(Pad p,unsigned edge){
 void Game::draw(Text text) const {
     constexpr unsigned models[weaponCount]={2,20,21,70,71,72};
     scene.draws=scene.submitted=0;
+    // Orthographic overlay at Z=0, issued before SDK glyphs switch the pipeline.
+    constexpr Vec paper{.955f,.958f,.908f},gold{1,.656f,.214f},base{.057f,.079f,.092f};
+    auto rect=[](float x,float y,float w,float h,Vec color,unsigned model=9){
+        Matrix m=move({x/640-1,1-y/360,0});
+        m.m[0]=w/640;m.m[5]=-h/360;
+        scene.show(model,m,color,0);
+    };
+    auto digits=[&](unsigned value,int n,float x,float y,float size,Vec color){
+        for(int i=n-1;i>=0;i--){
+            rect(x+i*18*size,y,14*size,25*size,color,10+value%10);
+            value/=10;
+        }
+    };
+    auto markers=[&](float x,float y,float scale){
+        if(control()&&!review)for(auto& post:posts){
+            Vec p=arena().node(post.cell);
+            float X=x+scale*p.x,Y=y-scale*p.z;
+            rect(X-5,Y-5,10,10,base);
+            rect(X-4,Y-4,8,8,post.tint());
+        }
+        if(!royale()||review)return;
+        for(int k=0;k<5;k++)if(!(collected&(1u<<k))){
+            float X=x+scale*supplies[k].x,Y=y-scale*supplies[k].z;
+            Vec mint{.37f,1,.71f};
+            rect(X-1,Y-4,2,8,mint);
+            rect(X-4,Y-1,8,2,mint);
+        }
+        for(int i=0;i<88;i++){
+            float a=i*.07139983f;
+            float dx=center.x+radius()*sinf(a),dz=center.z+radius()*cosf(a);
+            if(fabsf(dx)<32*extent()&&fabsf(dz-14)<44*extent())
+                rect(x+scale*dx-1.5f,y-scale*dz-1.5f,3,3,{1,.35f,.08f});
+        }
+        rect(x+scale*center.x-2,y-scale*center.z-2,5,5,gold);
+    };
+    constexpr uint32_t amber=0xffffbd53,white=0xfff4f4eb,ink=0xff11191e;
+    auto label=[&](int x,int y,int size,unsigned color,const char* s){
+        text(x+2,y+2,size,ink,s);text(x,y,size,color,s);
+    };
+    const char* const powerNames[]={"RUÉE","ONDE DE CHOC","TEMPS MORT","THERMIQUE","BOUCLIER",
+                                    "RUSH","SHOCKWAVE","STASIS","THERMAL","SHIELD"};
+    auto scaled=[](Matrix m,float k){for(int i=0;i<12;i++)m.m[i]*=k;return m;};
+    if(screen==Screen::Lobby){drawLobby(text);return;}
     bool active=screen==Screen::Playing;
     Camera camera=eye;
     bool title=screen==Screen::Title;
     if(title&&polar())camera={{-1,1.67f,-4},-.87f,.225f};
     else if(title&&trenches())camera={{-.5f,1.67f,-3.6f},-.24f,.045f};
     else if(title)camera={{1.21f,1.52f,2.43f},-1.10f,-.19f};
+    if(title)camera.roll=0;
+    else if(active&&shake){
+        float k=shake*.0012f;
+        camera.pitch+=k*sinf(step*1.93f);camera.yaw+=k*.8f*sinf(step*2.71f);
+    }
     const auto& w=weapons[gun];
-    float fov=title?.78f:1.05f-w.zoom*ads;
+    float fov=title?.78f:1.05f-w.zoom*ads+fovKick*(1-ads);
     Matrix vp=camera.view(fov);
     Vec light=active?Vec{.94f,.953f,.99f}:Vec{.365f,.435f,.485f};
+    // Thermal sight darkens and cools the scenery, Temps mort drains its warmth.
+    if(active&&on(Power::Heat))light={.30f,.40f,.56f};
+    else if(active&&on(Power::Stasis))light={.70f,.84f,1.08f};
     if(polar()){
         scene.show(61,camera.view(fov,true),light,0);
         scene.show(60,vp,light,.006f,true);
@@ -455,7 +761,10 @@ void Game::draw(Text text) const {
         scene.show(41,vp,light);
         scene.show(40,vp,light);
     }else if(match()){
-        if(screen!=Screen::Title)showRivals(vp,light);
+        if(screen!=Screen::Title){
+            showRivals(vp,light);
+            if(active&&on(Power::Heat))showRivals(vp,light,true);
+        }
     }else if(mode==Mode::Range)for(int i=0;i<count;i++){
         Vec center=target(i).center;
         Matrix base=vp*move(center);
@@ -464,16 +773,33 @@ void Game::draw(Text text) const {
         scene.show(7,base*move({0,.86f,0})*turn(0,tilt)*move({0,-.86f,0}),light);
     }
     if(active&&flash)scene.show(8,vp*move(spark),{2,1.5f,1},0);
+    if(active&&waveAge<48){
+        // Onde de choc: a pressure ring then a dust ring racing over the ground, grit thrown up.
+        float t=waveAge/48.f;
+        for(int k=0;k<2;k++){
+            float u=limit(t*1.35f-k*.2f,0,1);
+            if(u<=0||u>=1)continue;
+            float r=.4f+(7.2f-.6f*k)*sqrtf(u),fade=(1-u)*(1-u);
+            Matrix ring=vp*move(wave+Vec{0,.03f+.04f*k,0});
+            for(int i=0;i<4;i++){ring.m[i]*=r/3.5f;ring.m[8+i]*=r/3.5f;ring.m[4+i]*=k?2.2f:1.f;}
+            scene.show(65,ring,k?Vec{1.15f,1.02f,.84f}*fade:Vec{2.2f,2.0f,1.7f}*fade,0);
+        }
+        float lift=2.6f*t-3.2f*t*t;
+        scene.show(53,scaled(vp*move(wave+Vec{0,lift-.4f,0})*turn(t),.14f+.22f*sqrtf(t)),Vec{1.05f,.96f,.82f}*(1-t),0);
+        scene.show(53,scaled(vp*move(wave+Vec{0,lift*.6f-.3f,0})*turn(1.7f+t),.1f+.3f*sqrtf(t)),Vec{.9f,.84f,.74f}*(1-t),0);
+        if(waveAge<6)scene.show(8,scaled(vp*move(wave+Vec{0,.25f,0}),4-waveAge*.5f),Vec{3,2.4f,1.6f}*(1-waveAge/6.f),0);
+    }
     if(screen!=Screen::Title&&!revive&&!holster){
         Matrix p=lens(1.02f-.14f*ads);
         for(unsigned i=2;i<16;i+=4)p.m[i]*=.35f;
         float hip=1-ads;
         float reloadMotion=sinf(reload*(3.14159265f/reloadTotal));
+        float tuck=vault?sinf(3.14159265f*float(vault)/vaultTotal):rush?.45f:0;
         float bob=sinf(walk)*(.005f+.013f*sprint)*hip,rush=sprint*sprint*(3-2*sprint);
-        float lift=feet.y>0?limit(velocity.y*.004f,-.016f,.014f):0;
+        float lift=!grounded?limit(velocity.y*.004f,-.016f,.014f):0;
         Vec origin{(.139f+bob)*hip+.034f*reloadMotion,
                    -.099f-.071f*hip-.21f*sinf(swap*3.14159f/17)+.002f*hip*sinf(step*.038f)-reloadMotion*.014f
-                       -.036f*rush+.011f*rush*fabsf(sinf(walk))-dip*.9f-lift-lagY*.30f,
+                       -.036f*rush+.011f*rush*fabsf(sinf(walk))-dip*.9f-lift-lagY*.30f-.16f*tuck-.03f*lying,
                    .012f-kick*1.1f-.03f*rush};
         origin.x+=.035f*rush-lagX*(.42f-.26f*ads);
         Matrix weapon=p*move(origin)*turn(-.132f*hip-.36f*reloadMotion-.40f*rush-lagX*(1-.75f*ads),.036f*hip+kick*2+.23f*reloadMotion-.10f*rush-lagY*(1-.75f*ads),
@@ -501,7 +827,57 @@ void Game::draw(Text text) const {
         }
         scene.show(review?44:4,weapon*move({-.09f*reloadMotion,-.2f*reloadMotion,pump-.14f*reloadMotion-(gun==1?.047f:0)}),light,0);
     }
+    auto powerHud=[&](bool rects){
+        if(!powers()||review||!active||revive)return;
+        if(rects){
+            // Frames for the effects that are running.
+            Vec frame=on(Power::Guard)?Vec{.25f,.9f,1}:on(Power::Heat)?Vec{1,.45f,.12f}:on(Power::Stasis)?Vec{.35f,.6f,1}:Vec{};
+            if(frame.x>0){
+                float th=on(Power::Stasis)?9:5;
+                rect(0,0,1280,th,frame);rect(0,720-th,1280,th,frame);
+                rect(0,0,th,720,frame);rect(1280-th,0,th,720,frame);
+                for(int c=0;c<4;c++){
+                    float x=c%2?1180:40,y=c/2?640:40;
+                    rect(x,y,60,4,frame);rect(c%2?x+56:x,y,4,40,frame);
+                }
+            }
+            if(fovKick>.07f){
+                // Dash streaks along both edges, outside the HUD cards.
+                for(int k=0;k<11;k++){
+                    float y=150+k*38.f+float((k*37+step*11)%19);
+                    float len=(60+float((k*53)%120))*fovKick*3.4f,shade=.45f+.05f*float(k%4);
+                    rect(0,y,len,1,paper*shade);rect(1280-len,y+17,len,1,paper*shade);
+                }
+            }
+            for(unsigned k=0;k<2;k++){
+                float x=482+k*166,y=598;
+                unsigned pw=loadout[k];
+                bool ready=!recharge[k];
+                rect(x,y,150,66,base);
+                rect(x,y,4,66,ready?gold:Vec{.30f,.33f,.35f});
+                float total=float(cooldown(pw)+length(pw));
+                rect(x+14,y+54,124*(ready?1:1-recharge[k]/total),4,ready?gold:Vec{.42f,.47f,.5f});
+                if(this->active[pw])rect(x+14,y+48,124.f*this->active[pw]/length(pw),3,{.3f,.88f,1});
+            }
+            return;
+        }
+        char row[24];
+        for(unsigned k=0;k<2;k++){
+            int x=482+k*166,y=598;
+            unsigned pw=loadout[k];
+            label(x+14,y+10,1,amber,k?"RB":"LB");
+            label(x+44,y+10,1,white,powerNames[pw+(english?5:0)]);
+            if(recharge[k])snprintf(row,sizeof row,"%u S",(recharge[k]+59)/60);
+            else snprintf(row,sizeof row,"%s",english?"READY":"PRÊT");
+            label(x+14,y+30,1,recharge[k]?0xff9aa6ab:amber,row);
+        }
+        if(on(Power::Stasis))label(574,118,2,0xff8fc4ff,english?"STASIS":"TEMPS MORT");
+        else if(on(Power::Heat))label(574,118,2,0xffff8a3c,english?"THERMAL":"THERMIQUE");
+        else if(on(Power::Guard))label(586,118,2,0xff6fe6ff,english?"SHIELD":"BOUCLIER");
+    };
     if(explore()&&active&&!review){
+        powerHud(true);
+        powerHud(false);
         const char* zone=feet.z< -8?(english?"SUBSTATION":"POSTE SUD"):
             feet.x>16?(english?"FREIGHT":"FRET EST"):feet.x< -16?(english?"TANK FARM":"CUVES OUEST"):
             feet.z>=35?(english?"NORTH HALL":"HALLE NORD"):(english?"CONTAINERS":"CONTENEURS");
@@ -528,41 +904,6 @@ void Game::draw(Text text) const {
         if(ads>.9f)text(635,350,1,0xffff4332,"●");
         return;
     }
-    // Orthographic overlay at Z=0, issued before SDK glyphs switch the pipeline.
-    constexpr Vec paper{.955f,.958f,.908f},gold{1,.656f,.214f},base{.057f,.079f,.092f};
-    auto rect=[](float x,float y,float w,float h,Vec color,unsigned model=9){
-        Matrix m=move({x/640-1,1-y/360,0});
-        m.m[0]=w/640;m.m[5]=-h/360;
-        scene.show(model,m,color,0);
-    };
-    auto digits=[&](unsigned value,int n,float x,float y,float size,Vec color){
-        for(int i=n-1;i>=0;i--){
-            rect(x+i*18*size,y,14*size,25*size,color,10+value%10);
-            value/=10;
-        }
-    };
-    auto markers=[&](float x,float y,float scale){
-        if(control()&&!review)for(auto& post:posts){
-            Vec p=arena().node(post.cell);
-            float X=x+scale*p.x,Y=y-scale*p.z;
-            rect(X-5,Y-5,10,10,base);
-            rect(X-4,Y-4,8,8,post.tint());
-        }
-        if(!royale()||review)return;
-        for(int k=0;k<5;k++)if(!(collected&(1u<<k))){
-            float X=x+scale*supplies[k].x,Y=y-scale*supplies[k].z;
-            Vec mint{.37f,1,.71f};
-            rect(X-1,Y-4,2,8,mint);
-            rect(X-4,Y-1,8,2,mint);
-        }
-        for(int i=0;i<88;i++){
-            float a=i*.07139983f;
-            float dx=center.x+radius()*sinf(a),dz=center.z+radius()*cosf(a);
-            if(fabsf(dx)<32*extent()&&fabsf(dz-14)<44*extent())
-                rect(x+scale*dx-1.5f,y-scale*dz-1.5f,3,3,{1,.35f,.08f});
-        }
-        rect(x+scale*center.x-2,y-scale*center.z-2,5,5,gold);
-    };
     if(!active){
         if(title){
             rect(68,62,644,594,{.045f,.069f,.083f});
@@ -646,7 +987,7 @@ void Game::draw(Text text) const {
             }
             for(int i=0;i<botCount();i++){
                 auto& b=bots[i];
-                if(!b.respawn&&(ally(i)||(b.radar&&(b.pos-feet).length()<16)))
+                if(!b.respawn&&(ally(i)||on(Power::Heat)||(b.radar&&(b.pos-feet).length()<16)))
                     rect(1144+scale*b.pos.x,origin-3-scale*b.pos.z,6,6,
                          ally(i)?Vec{.28f,.86f,1}:Vec{1,.287f,.112f});
             }
@@ -696,18 +1037,15 @@ void Game::draw(Text text) const {
             rect(493,499,291,54,base);
             rect(493,549,291*(reloadTotal-reload)/reloadTotal,4,gold);
         }
+        powerHud(true);
     }
-    constexpr uint32_t amber=0xffffbd53,white=0xfff4f4eb,ink=0xff11191e;
-    auto label=[&](int x,int y,int size,unsigned color,const char* s){
-        text(x+2,y+2,size,ink,s);text(x,y,size,color,s);
-    };
     char line[80];
     if(title){
         label(105,86,1,amber,polar()?(english?"POLAR RIDGE   /   96 x 132 M   /   SOLO":"CRÊTE POLAIRE   /   96 x 132 M   /   SOLO"):trenches()?(english?"ASH LINE   /   128 x 176 M   /   SOLO":"LIGNE DE CENDRE   /   128 x 176 M   /   SOLO"):english?"QUAY 07 XL   /   128 x 176 M   /   SOLO":"QUAI 07 XL   /   128 x 176 M   /   SOLO");
         label(101,111,4,white,"BLACK MERIDIAN");
         const char* labels[]={"MODE","ARME","NIVEAU","LANGUE","CARTE","MODE","WEAPON","SKILL","LANGUAGE","MAP"};
-        const char* modes[]={"MÊLÉE","ÉQUIPES 6 VS 6","ÉLIMINATION","STAND DE TIR","EXPLORATION","3 DUOS","MINI ROYALE","DOMINATION",
-                             "FREE FOR ALL","TEAMS 6 VS 6","LAST STANDING","FIRING RANGE","EXPLORE","3 DUOS","MINI ROYALE","DOMINATION"};
+        const char* modes[]={"MÊLÉE","ÉQUIPES 6 VS 6","ÉLIMINATION","STAND DE TIR","EXPLORATION","3 DUOS","MINI ROYALE","DOMINATION","POUVOIRS",
+                             "FREE FOR ALL","TEAMS 6 VS 6","LAST STANDING","FIRING RANGE","EXPLORE","3 DUOS","MINI ROYALE","DOMINATION","POWERS"};
         const char* levels[]={"RECRUE","RÉGULIER","VÉTÉRAN","ÉLITE","ROOKIE","REGULAR","VETERAN","ELITE"};
         const char* rules[]={"11 BOTS   /   15 ÉLIMINATIONS   /   90 S","BLEUS CONTRE ROUGES   /   30 ÉLIMS   /   120 S",
                              "UNE VIE   /   DERNIER SURVIVANT   /   90 S","7 CIBLES   /   SCORE LIBRE   /   60 S",
@@ -715,13 +1053,15 @@ void Game::draw(Text text) const {
                              "3 ÉQUIPES DE 2   /   20 ÉLIMS PAR DUO   /   120 S",
                              "12 JOUEURS   /   1 VIE   /   RESTEZ DANS LE CERCLE",
                              "6 VS 6    /    TENIR A B C    /    60 POINTS",
+                             "6 VS 6   /   LB RB POUVOIRS   /   DOUBLE SAUT",
                              "11 BOTS   /   15 KILLS   /   90 S","BLUE VS RED   /   30 KILLS   /   120 S",
                              "ONE LIFE   /   LAST ONE ALIVE   /   90 S","7 TARGETS   /   SCORE ATTACK   /   60 S",
                              "NO BOTS   /   NO TIME LIMIT   /   START FOR MAP",
                              "3 TEAMS OF 2   /   20 KILLS PER DUO   /   120 S",
                              "12 PLAYERS   /   1 LIFE   /   STAY INSIDE THE RING",
-                             "6 VS 6    /    HOLD A B C    /    60 POINTS"};
-        int modeIndex=unsigned(mode)+(english?8:0);
+                             "6 VS 6    /    HOLD A B C    /    60 POINTS",
+                             "6 VS 6   /   LB RB POWERS   /   DOUBLE JUMP"};
+        int modeIndex=unsigned(mode)+(english?9:0);
         int offset=english?5:0;
         const char* values[]={modes[modeIndex],w.name,match()?levels[(english?4:0)+difficulty]:"-",
                               english?"ENGLISH":"FRANÇAIS",polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):(english?"QUAY 07 XL":"QUAI 07 XL")};
@@ -745,7 +1085,7 @@ void Game::draw(Text text) const {
         text(105,503,1,white,rules[modeIndex]);
         text(105,566,2,amber,english?"A  PLAY":"A  JOUER");
         text(342,576,1,white,english?"UP/DOWN    < > CHANGE":"HAUT/BAS    < > MODIFIER");
-        text(105,618,1,white,english?"RS   INSPECTION       BACK   QUIT":"RS   INSPECTION       BACK   QUITTER");
+        text(105,618,1,white,english?"RS   INSPECTION     B   LOBBY     BACK   QUIT":"RS   INSPECTION     B   SALON     BACK   QUITTER");
         return;
     }
     if(!active){
@@ -850,6 +1190,121 @@ void Game::draw(Text text) const {
         label(615,370,1,amber,"/   \\");
     }
     if(reload&&!revive)label(519,508,2,amber,english?"RELOADING":"RECHARGEMENT");
+    powerHud(false);
     if(fps){snprintf(line,sizeof line,"%u FPS",fps);label(1126,match()?226:45,1,white,line);}
+}
+// Salon: the operator and his squad on the quay at dusk, menu on the left.
+void Game::drawLobby(Text text) const {
+    const Camera camera{{2.2f,1.25f,1.2f},-.92f,-.045f};
+    Matrix vp=camera.view(.74f);
+    Vec light{.74f,.70f,.66f};
+    scene.show(0,camera.view(.74f,true),{1.02f,.86f,.74f},0);
+    scene.show(1,vp,light,.010f,true);
+    scene.show(40,vp,{1.22f,1.17f,1.10f});
+    // Five squad mates, each in an at-ease stance of its own.
+    constexpr float squad[5][3]={{-1.21f,3.98f,.42f},{-.60f,6.11f,-.38f},{-2.16f,5.88f,.55f},{-.80f,8.49f,-.25f},{-4.01f,5.59f,.66f}};
+    constexpr Vec tints[5]={{.80f,.90f,1.02f},{1.05f,1.01f,.96f},{.95f,1.06f,1.0f},{1.10f,1.02f,.9f},{.86f,.9f,.96f}};
+    for(int i=0;i<5;i++){
+        Vec at{squad[i][0],0,squad[i][1]};
+        float yaw=atan2f(camera.pos.x-at.x,camera.pos.z-at.z)+squad[i][2];
+        Matrix root=vp*move(at)*turn(yaw);
+        Vec tone={light.x*tints[i].x*1.12f,light.y*tints[i].y*1.12f,light.z*tints[i].z*1.12f};
+        float breath=.012f*sinf(step*.035f+i*1.7f);
+        scene.show(36,root,light);
+        Matrix torso=root*move({0,1,0})*turn(.05f*sinf(i*2.1f),breath)*move({0,-1,0});
+        scene.show(30,torso,tone);
+        scene.show(31,torso*move({0,1.55f,.08f})*turn(.22f*sinf(step*.011f+i*2.3f))*move({0,-1.55f,-.08f}),tone);
+        for(int leg=0;leg<2;leg++){
+            float spread=(leg?1.f:-1.f)*(.05f+.02f*i);
+            Matrix thigh=root*move({0,.875f,0})*turn(0,0,spread)*move({0,-.875f,0});
+            scene.show(32+leg*2,thigh,tone);
+            scene.show(33+leg*2,thigh,tone);
+        }
+    }
+    constexpr Vec gold{1,.656f,.214f},panel{.045f,.069f,.083f};
+    auto rect=[](float x,float y,float w,float h,Vec color){
+        Matrix m=move({x/640-1,1-y/360,0});
+        m.m[0]=w/640;m.m[5]=-h/360;
+        scene.show(9,m,color,0);
+    };
+    constexpr uint32_t amber=0xffffbd53,white=0xfff4f4eb,ink=0xff11191e,grey=0xff8b979c,mint=0xff75ffbd;
+    auto label=[&](int x,int y,int size,unsigned color,const char* s){text(x+2,y+2,size,ink,s);text(x,y,size,color,s);};
+    unsigned level=xp/1000+1;
+    // Left column.
+    rect(56,48,436,600,panel);
+    rect(56,48,6,140,gold);
+    rect(88,204,372,6,{.16f,.2f,.22f});
+    rect(88,204,372.f*(xp%1000)/1000,6,gold);
+    if(!lobbyPanel){
+        for(unsigned i=0;i<6;i++)rect(84,232+i*50,380,44,i==lobbyRow?Vec{.96f,.678f,.259f}:Vec{.092f,.127f,.144f});
+    }else{
+        for(unsigned i=0;i<2;i++)rect(84,232+i*58,380,50,i==(row&1)?Vec{.96f,.678f,.259f}:Vec{.092f,.127f,.144f});
+        rect(84,358,380,168,{.07f,.1f,.115f});
+        rect(84,358,4,168,gold);
+    }
+    rect(84,564,380,2,{.2f,.25f,.27f});
+    // Loadout card above, squad card below, the operator between them.
+    rect(952,48,272,116,panel);
+    rect(952,48,272,4,gold);
+    rect(952,400,272,248,panel);
+    rect(952,400,272,4,gold);
+    for(int i=0;i<6;i++)rect(964,446+i*32,248,28,i?Vec{.075f,.105f,.12f}:Vec{.12f,.16f,.18f});
+    const char* const names[]={"FALAISE","RIVE","BRUME","SILEX","GIVRE"};
+    const char* const powers[]={"RUÉE","ONDE DE CHOC","TEMPS MORT","THERMIQUE","BOUCLIER","RUSH","SHOCKWAVE","STASIS","THERMAL","SHIELD"};
+    char line[64];
+    label(90,66,1,amber,english?"QUAY 07   /   SQUAD LOBBY":"QUAI 07   /   SALON D'ESCOUADE");
+    label(86,90,4,white,english?"LOBBY":"SALON");
+    snprintf(line,sizeof line,english?"LEVEL %u        %u XP":"NIVEAU %u        %u XP",level,xp);
+    label(90,178,1,white,line);
+    if(!lobbyPanel){
+        const char* fr[]={"JOUER","MODE POUVOIRS","ÉQUIPEMENT","STAND DE TIR","INSPECTION","QUITTER"};
+        const char* en[]={"PLAY","POWERS MODE","LOADOUT","FIRING RANGE","INSPECTION","QUIT"};
+        const char* hintFr[]={"MODE, CARTE, ARME ET NIVEAU","6 VS 6, LB RB, DOUBLE SAUT","DEUX POUVOIRS POUR LB ET RB",
+                              "SEPT CIBLES, 60 SECONDES","ÉQUIPEMENT DE LA SENTINELLE","RETOUR À AURORA"};
+        const char* hintEn[]={"MODE, MAP, WEAPON AND SKILL","6 VS 6, LB RB, DOUBLE JUMP","TWO POWERS FOR LB AND RB",
+                              "SEVEN TARGETS, 60 SECONDS","THE SENTINEL'S GEAR","BACK TO AURORA"};
+        for(unsigned i=0;i<6;i++)text(104,234+i*50,2,i==lobbyRow?ink:white,english?en[i]:fr[i]);
+        text(92,538,1,amber,english?hintEn[lobbyRow]:hintFr[lobbyRow]);
+    }else{
+        for(unsigned i=0;i<2;i++){
+            bool on=i==(row&1);
+            text(104,237+i*58,2,on?ink:amber,i?"RB":"LB");
+            text(170,237+i*58,2,on?ink:white,powers[loadout[i]+(english?5:0)]);
+            if(on){text(404,237+i*58,2,ink,"<");text(436,237+i*58,2,ink,">");}
+        }
+        unsigned pw=loadout[row&1];
+        const char* about[][4]={
+            {"POUSSÉE DE 7 M EN 0,2 S","AU SOL OU EN PLEIN SAUT","PUSH OF 7 M IN 0.2 S","ON THE GROUND OR MID-AIR"},
+            {"IMPACT OU PIQUÉ DEPUIS LES AIRS","7 M, REPOUSSE ET BLESSE","GROUND IMPACT OR DIVE FROM ABOVE","7 M, KNOCKS BACK AND HURTS"},
+            {"LE MONDE TOURNE À 30 %","VOUS GARDEZ VOTRE VITESSE","THE WORLD RUNS AT 30 %","YOU KEEP YOUR OWN SPEED"},
+            {"ENNEMIS À TRAVERS LES MURS","SIGNATURE CHAUDE, RADAR AUSSI","ENEMIES THROUGH WALLS","HEAT SIGNATURE, ON RADAR TOO"},
+            {"DÉGÂTS REÇUS RÉDUITS DE 70 %","LISERÉ CYAN","DAMAGE TAKEN CUT BY 70 %","CYAN EDGE"}};
+        label(104,372,2,white,powers[pw+(english?5:0)]);
+        text(104,416,1,white,about[pw][english?2:0]);
+        text(104,438,1,white,about[pw][english?3:1]);
+        unsigned span=length(pw),wait=cooldown(pw);
+        if(span>30)snprintf(line,sizeof line,english?"LASTS %u.%u S     RECHARGE %u S":"DURÉE %u,%u S     RECHARGE %u S",span/60,span%60/6,wait/60);
+        else snprintf(line,sizeof line,english?"INSTANT     RECHARGE %u S":"INSTANTANÉ     RECHARGE %u S",wait/60);
+        label(104,488,1,amber,line);
+        text(92,538,1,amber,english?"LEFT / RIGHT CHANGES   A  BACK":"GAUCHE / DROITE CHANGE   A  RETOUR");
+    }
+    label(90,582,1,white,english?"UP / DOWN    A  SELECT":"HAUT / BAS    A  VALIDER");
+    label(90,608,1,white,english?"Y  LANGUAGE    BACK  QUIT":"Y  LANGUE      BACK  QUITTER");
+    label(968,62,1,amber,english?"LOADOUT":"ÉQUIPEMENT");
+    text(968,86,1,white,weapons[gun].name);
+    snprintf(line,sizeof line,"LB  %s",powers[loadout[0]+(english?5:0)]);
+    text(968,110,1,grey,line);
+    snprintf(line,sizeof line,"RB  %s",powers[loadout[1]+(english?5:0)]);
+    text(968,132,1,grey,line);
+    label(968,414,2,white,english?"SQUAD":"ESCOUADE");
+    label(1166,422,1,amber,"6 / 6");
+    snprintf(line,sizeof line,"%-9s NIV %u",english?"YOU":"TOI",level);
+    label(974,451,1,amber,line);
+    label(1158,451,1,mint,english?"READY":"PRÊT");
+    for(int i=0;i<5;i++){
+        snprintf(line,sizeof line,"%-9s NIV %u",names[i],(level+i*3+2)%9+level);
+        text(974,483+32*i,1,white,line);
+        text(1158,483+32*i,1,mint,english?"READY":"PRÊT");
+    }
 }
 }

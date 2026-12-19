@@ -27,7 +27,7 @@ Matrix lens(float fov){
     return {{f*9/16,0,0,0, 0,f,0,0, 0,0,z,1, 0,0,-.025f*z,0}};
 }
 Matrix Camera::view(float fov,bool sky) const {
-    return lens(fov)*turn(0,-pitch)*turn(-yaw)*move(sky?Vec{}:pos*-1);
+    return lens(fov)*turn(0,0,-roll)*turn(0,-pitch)*turn(-yaw)*move(sky?Vec{}:pos*-1);
 }
 
 static bool loadData(FILE* f,Scene& s,void* scratch){

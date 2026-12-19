@@ -127,7 +127,8 @@ with target.open('wb') as f:
     sounds+=[f'{part}{i}' for part in ('heel','toe','land','slide') for i in range(5)]
     sounds+=['gear','cloth','mag_out','mag_in','bolt','pump','shell','dry','cover','belt','swap','select',
              'brass','brass_soft','hull','hit_stone','hit_metal','hit_dirt','hit_wood','ricochet',
-             'body','helmet','hurt','fall','air0','air1','air2','rumble','creak','gust']
+             'body','helmet','hurt','fall','air0','air1','air2','rumble','creak','gust',
+             'dash','slam','warp','thermal','shield','thrust','ready']
     banks=[]
     for name in sounds:
         takes=[]

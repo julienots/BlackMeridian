@@ -168,7 +168,8 @@ static void expandedRules(){
     press(menu,Start);press(menu,Down);press(menu,A);
     CHECK(menu.screen==Screen::Title&&menu.row==0);
     press(menu,Right);press(menu,Right);
-    CHECK(menu.triad());press(menu,Right);CHECK(menu.royale());press(menu,Right);CHECK(menu.control());press(menu,Right);
+    CHECK(menu.triad());press(menu,Right);CHECK(menu.royale());press(menu,Right);
+    CHECK(menu.mode==Mode::Powers&&menu.teams()&&menu.powers());press(menu,Right);CHECK(menu.control());press(menu,Right);
     CHECK(!menu.match());
     press(menu,Down);press(menu,Down);
     CHECK(menu.row==3);
@@ -369,6 +370,110 @@ static void polarRules(){
         printf("Control arena %d: 12 matches, %u points, %u ticks\n",k,score,steps);
     }
 }
+// Salon, loadout, stances, climbing, roofs and the five powers.
+static void lobbyAndPowers(){
+    Game lobby;
+    lobby.screen=Screen::Lobby;
+    press(lobby,A);
+    CHECK(lobby.screen==Screen::Title);
+    press(lobby,B);
+    CHECK(lobby.screen==Screen::Lobby);
+    press(lobby,Down);press(lobby,Down);press(lobby,A);
+    CHECK(lobby.lobbyPanel);
+    for(int i=0;i<12;i++){
+        press(lobby,i%3?Right:Left);
+        if(i==5)press(lobby,Down);
+        CHECK(lobby.loadout[0]!=lobby.loadout[1]&&lobby.loadout[0]<powerCount&&lobby.loadout[1]<powerCount);
+    }
+    unsigned chosen[2]={lobby.loadout[0],lobby.loadout[1]};
+    press(lobby,B);press(lobby,Up);press(lobby,A);
+    CHECK(lobby.screen==Screen::Title&&lobby.mode==Mode::Powers);
+    lobby.xp=1234;
+    press(lobby,A);
+    CHECK(lobby.screen==Screen::Playing&&lobby.powers()&&lobby.teams()&&lobby.xp==1234&&
+          lobby.loadout[0]==chosen[0]&&lobby.loadout[1]==chosen[1]);
+    // Crouch stays after a tap, prone after a hold, a tap from prone comes back to crouch.
+    Game walk;
+    walk.mode=Mode::Explore;
+    press(walk,A);
+    press(walk,B);
+    for(int i=0;i<20;i++)walk.tick({},dt);
+    CHECK(walk.stance==1&&walk.eye.pos.y<1.15f);
+    press(walk,B);
+    for(int i=0;i<20;i++)walk.tick({},dt);
+    CHECK(walk.stance==0&&walk.eye.pos.y>1.6f);
+    Input hold{};hold.pad.buttons=B;
+    for(int i=0;i<30;i++)walk.tick(hold,dt);
+    for(int i=0;i<30;i++)walk.tick({},dt);
+    CHECK(walk.stance==2&&walk.eye.pos.y<.5f);
+    press(walk,B);
+    CHECK(walk.stance==1);
+    // Vault the lone jersey barrier south of the quay, then climb a container block.
+    walk.feet={3,0,-26.2f};walk.eye.yaw=0;walk.velocity={};
+    Input go{};go.pad.ly=32767;go.pad.buttons=A;
+    walk.tick(go,dt);go.pad.buttons=0;
+    CHECK(walk.vault);
+    for(int i=0;i<40;i++)walk.tick(go,dt);
+    CHECK(walk.feet.z>-24.6f&&walk.grounded&&walk.feet.y==0);
+    walk.feet={-9,0,38.4f};walk.velocity={};
+    go.pad.buttons=A;walk.tick(go,dt);go.pad.buttons=0;
+    CHECK(walk.vault==53);
+    for(int i=0;i<60;i++)walk.tick({},dt);
+    CHECK(walk.grounded&&fabsf(walk.feet.y-2.58f)<.01f);
+    // Under the hall roof a double jump stops at the beams.
+    go.pad.ly=0;go.pad.buttons=A;walk.tick(go,dt);
+    for(int i=0;i<15;i++)walk.tick({},dt);
+    walk.tick(go,dt);
+    float top=0;
+    for(int i=0;i<60;i++){walk.tick({},dt);top=fmaxf(top,walk.feet.y);}
+    CHECK(walk.boosted||walk.grounded);
+    CHECK(top<=5.4f-1.8f+.001f&&top>3.4f);
+    // Rush: about seven metres in a fifth of a second, then the recharge.
+    Game power;
+    power.mode=Mode::Powers;power.loadout[0]=unsigned(Power::Rush);power.loadout[1]=unsigned(Power::Wave);
+    press(power,A);
+    power.feet={-40,0,70};power.eye.yaw=0;power.velocity={};
+    for(auto& b:power.bots)b.pos={60,0,-60};
+    float start=power.feet.z;
+    press(power,LB);
+    for(int i=0;i<12;i++)power.tick({},dt);
+    CHECK(power.feet.z-start>6&&power.recharge[0]>200);
+    press(power,LB);
+    CHECK(!power.rush);
+    // Onde de choc at two metres eliminates a wounded enemy and spares an ally.
+    power.bots[0].pos=power.feet+Vec{1.5f,0,0};
+    power.bots[7].pos=power.feet+Vec{0,0,2};power.bots[7].hp=40;
+    unsigned before=power.kills;
+    press(power,RB);
+    CHECK(power.kills==before+1&&power.bots[7].respawn&&power.bots[0].hp==100&&power.waveAge<5);
+    // Shield cuts incoming damage, Temps mort slows the bots.
+    Game guard;
+    guard.mode=Mode::Powers;guard.loadout[0]=unsigned(Power::Guard);guard.loadout[1]=unsigned(Power::Stasis);
+    press(guard,A);
+    press(guard,LB);
+    CHECK(guard.on(Power::Guard));
+    guard.difficulty=3;
+    for(int i=5;i<botLimit;i++){
+        auto& b=guard.bots[i];
+        b.pos=guard.feet+Vec{float(i-8)*.6f,0,5};
+        b.yaw=3.14159265f;b.enemy=playerId;b.focus=60;b.cooldown=0;
+        b.cell=b.next=guard.arena().nearest(b.pos);
+    }
+    unsigned steps=0;
+    for(int i=0;i<240&&guard.hp>=100;i++){guard.tick({},dt);++steps;}
+    CHECK(guard.hp<100&&(100-guard.hp)%7==0);
+    int shielded=guard.hp;
+    Rival copy=guard.bots[6];
+    Game slow=guard;
+    press(slow,RB);
+    CHECK(slow.on(Power::Stasis));
+    for(int i=0;i<60;i++){slow.tick({},dt);guard.tick({},dt);}
+    float fast=(guard.bots[6].pos-copy.pos).length(),crawl=(slow.bots[6].pos-copy.pos).length();
+    printf("Powers: rush %.1f m, shield hp %d after %u ticks, bot moved %.2f m normal vs %.2f m in stasis\n",
+           power.feet.z-start,shielded,steps,fast,crawl);
+    CHECK(crawl<fast*.6f+.05f);
+    puts("Salon, loadout, stances, vault, climb, roof, rush, shockwave, shield and stasis checked");
+}
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));
     auto win=SDL_CreateWindow("FFA",0,0,width,height,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
@@ -380,6 +485,7 @@ int main(){
     expandedRules();
     frontRules();
     polarRules();
+    lobbyAndPowers();
     unsigned replayHash=0;
     for(unsigned i=0;i<100;i++){
         auto run=simulate(i,true);

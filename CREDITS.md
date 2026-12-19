@@ -64,3 +64,7 @@ Créations originales du projet dans scripts/art/armory.py, front.py et yard.py 
 ## 0.3.8 • Sons et maniement
 
 Banque assets/sound/bank produite par scripts/audio/foley.py, création du projet. Elle découpe et superpose les prises CC0 déjà créditées (report.wav, magazine.wav, selector.wav, left.wav et right.wav) avec une synthèse originale : modes amortis pour le métal et le bois, grains pour le gravier et la neige, onde de souffle et réponses impulsionnelles calculées pour les détonations et leurs échos, vent et bruits lointains. Aucun nouvel enregistrement externe. Les fichiers impact.wav, rifle.wav, smg.wav et precision.wav restent dans les sources mais ne sont plus utilisés en jeu.
+
+## 0.4.0 • Salon et Pouvoirs
+
+Les sons dash, slam, warp, thermal, shield, thrust et ready de assets/sound/bank sont des synthèses originales du projet produites par scripts/audio/powers.py (bruit filtré, oscillateurs, réverbération calculée). Aucun enregistrement ni modèle tiers.

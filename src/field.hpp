@@ -55,7 +55,7 @@ void rendererBegin();
 void rendererClose();
 struct Camera {
     Vec pos{0,1.7f,0};
-    float yaw=0,pitch=0;
+    float yaw=0,pitch=0,roll=0;
     Vec forward() const {return {sinf(yaw)*cosf(pitch),sinf(pitch),cosf(yaw)*cosf(pitch)};}
     Matrix view(float fov,bool sky=false) const;
 };
@@ -63,8 +63,11 @@ struct Input {
     Pad pad{};
     float dx=0,dy=0;
 };
-enum class Mode {Free,Teams,Last,Range,Explore,Triad,Royale,Control};
-enum class Screen {Title,Playing,Pause,Score};
+enum class Mode {Free,Teams,Last,Range,Explore,Triad,Royale,Control,Powers};
+enum class Screen {Title,Playing,Pause,Score,Lobby};
+// Abilities of the Pouvoirs mode, in the order of the loadout cycle.
+enum class Power : unsigned {Rush,Wave,Stasis,Heat,Guard};
+constexpr unsigned powerCount=5;
 struct Target { Vec center; float width,phase; };
 struct Weapon {
     char name[16];
@@ -78,10 +81,10 @@ struct Weapon {
 };
 extern Weapon weapons[weaponCount];
 struct Rival {
-    Vec pos{},memory{};
+    Vec pos{},memory{},last{};
     float yaw=0,phase=0,speed=0,legs=0;
     int hp=100,enemy=-1;
-    unsigned cell=0,next=0,goal=0,cooldown=0,respawn=0,focus=0,heard=0,kills=0,muzzle=0,stagger=0,radar=0;
+    unsigned cell=0,next=0,goal=0,cooldown=0,respawn=0,focus=0,heard=0,kills=0,muzzle=0,stagger=0,radar=0,dodge=0,evade=0;
 };
 enum class Surface : unsigned {Concrete,Gravel,Mud,Wood,Snow};
 float trace(Vec from,Vec direction,const Cover& wall);
@@ -99,7 +102,8 @@ struct Game {
     bool explore() const { return mode==Mode::Explore; }
     bool match() const { return mode!=Mode::Range&&!explore(); }
     bool control() const {return mode==Mode::Control;}
-    bool teams() const {return mode==Mode::Teams||control();}
+    bool teams() const {return mode==Mode::Teams||mode==Mode::Powers||control();}
+    bool powers() const {return mode==Mode::Powers||explore();}
     struct Post {
         unsigned cell=0;
         int progress=0,owner=0;
@@ -142,7 +146,7 @@ struct Game {
     void startMatch();
     void ai();
     void shotAtRivals(Vec dir,float distance,unsigned pellet);
-    void showRivals(const Matrix& vp,Vec light) const;
+    void showRivals(const Matrix& vp,Vec light,bool heat=false) const;
     Camera eye;
     bool quit=false,english=false;
     unsigned fps=0,frames=0;
@@ -172,5 +176,30 @@ struct Game {
     void shoot();
     void ray(Camera c,unsigned pellet=0);
     void draw(Text text) const;
+    // Salon, loadout and session progress. Kept across matches by begin().
+    unsigned lobbyRow=0,xp=0,loadout[2]{0,1};
+    bool lobbyPanel=false,awarded=false;
+    void begin(bool review,unsigned buttons);
+    void drawLobby(Text text) const;
+    // Powers: per-bumper recharge, per-power remaining effect, and their state.
+    unsigned recharge[2]{},active[powerCount]{};
+    unsigned rush=0,slamming=0,shake=0,waveAge=99;
+    bool boosted=false,grounded=true;
+    float timeCarry=1,fovKick=0;
+    Vec wave{},rushDir{};
+    bool on(Power p) const {return active[unsigned(p)]>0;}
+    static unsigned cooldown(unsigned power);
+    static unsigned length(unsigned power);
+    void usePower(unsigned slot);
+    void blast();
+    // Stance (0 standing, 1 crouched, 2 prone), held B, and climbing.
+    unsigned stance=0,holdB=0,vault=0,vaultTotal=1;
+    bool standPending=false;
+    float lying=0;
+    Vec vaultFrom{},vaultTo{};
+    float vaultTop=0;
+    float floorAt(Vec p,float top) const;
+    float ceilingAt(Vec p) const;
+    bool climb(Vec facing);
 };
 }
