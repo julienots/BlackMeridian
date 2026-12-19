@@ -18,7 +18,7 @@ def cross(a,b):
 
 def light(c,n):
     x,y,z=n
-    if model in (2,3,4,20,21,25,26,27,28,29,38,46,47,48,49,58,59,67,68,69,78,79,86,87,88,89,92) or 70<=model<=77:
+    if model in (2,3,4,20,21,25,26,27,28,29,38,46,47,48,49,58,59,67,68,69,78,79,86,87,88,89,92,107,108) or 70<=model<=77:
         # Warm edge light on anodised steel, softer response for the sleeve.
         gleam=.46*max(0,-.624*x+.772*y-.12*z)**16
         gleam+=.24*max(0,.39*x+.62*y-.68*z)**28

@@ -1386,20 +1386,22 @@ void Game::draw(Text text) const {
         if(waveAge<6)scene.show(8,scaled(vp*move(wave+Vec{0,.25f,0}),4-waveAge*.5f),Vec{3,2.4f,1.6f}*(1-waveAge/6.f),0);
     }
     if(screen!=Screen::Title&&!revive&&elements()){
-        // Bare hands: the left forearm and its mirror, an element held in the right palm.
+        // Bare hands: the right one open, palm up, holding the element; the left one raised
+        // and open toward the target. Both push forward when an element leaves.
         Matrix p=lens(1.02f);
         for(unsigned i=2;i<16;i+=4)p.m[i]*=.35f;
-        float bob=sinf(walk)*(.006f+.014f*sprint),push=casting?.05f*sinf(casting*.25f):0;
-        float idle=.004f*sinf(step*.04f);
-        Matrix left=p*move({-.02f+bob,-.2f-dip*.9f+idle-.02f*sprint,.06f-push*.3f})*turn(.12f,.05f,.1f);
-        scene.show(4,left,light,0);
-        Matrix right=p*move({.30f+bob,-.2f-dip*.9f-idle-.02f*sprint,.06f+push})*turn(-.12f,.05f,-.1f);
-        for(int i=0;i<4;i++)right.m[i]*=-1;
-        scene.show(4,right,light,0);
-        Matrix palm=p*move({.19f+bob,-.12f-dip*.9f-idle,.42f+push*1.5f});
+        float bob=sinf(walk)*(.006f+.014f*sprint),push=casting?sinf(float(casting)/22*3.14159f)*(element==1?.09f:.05f):0;
+        float idle=.004f*sinf(step*.04f),drop=-dip*.9f-.03f*sprint;
+        constexpr float H[12]={.13f,-.15f,.3f,-.3f,.15f,-.25f,-.14f,-.15f,.28f,.35f,.3f,.85f};
+        Matrix right=p*move({H[0]+bob,H[1]+drop-idle,H[2]+push})*turn(H[3],H[4]+push*2,H[5]);
+        scene.show(107,right,light,0);
+        bool both=element==1||(element==0&&casting);
+        Matrix left=p*move({H[6]+bob*.6f,H[7]+drop+idle+(both?.03f:0),H[8]+(both?push:push*.3f)})*turn(H[9],H[10],both?H[11]*.4f:H[11]);
+        scene.show(108,left,light,0);
+        Matrix palm=right*move({0,.05f,.055f});
         float flicker=.85f+.15f*sinf(step*.9f)+.08f*sinf(step*2.3f);
         Vec glow[4]={{2.6f,1.3f,.4f},{3,1.6f,.5f},{1.4f,1.8f,3.2f},{1.4f,1.8f,2.4f}};
-        if(element==0||element==1)scene.show(element?93:106,scaled(palm*turn(step*.07f,step*.05f),(element?.016f:.04f)*flicker),element?Vec{1.3f,.8f,.4f}*flicker:Vec{2,1.6f,1.3f}*flicker,0);
+        if(element==0||element==1)scene.show(element?93:106,scaled(palm*turn(step*.07f,step*.05f),(element?.022f:.045f)*flicker),element?Vec{1.3f,.8f,.4f}*flicker:Vec{2,1.6f,1.3f}*flicker,0);
         else if(element==2){
             scene.show(8,scaled(palm*turn(step*.6f,step*.4f),.25f+.08f*sinf(step*1.7f)),glow[2],0);
             scene.show(8,scaled(palm*turn(-step*.5f,1.3f),.18f),glow[2]*.8f,0);

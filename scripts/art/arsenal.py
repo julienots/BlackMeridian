@@ -457,7 +457,51 @@ def flame_puff():
                     face([at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)], c)
 
 
+def hands():
+    """Open casting hands for the Éléments mode, forearm along +Z, palm facing +Y.
+    Model 107 is the right hand (thumb on +X), 108 the left one (mirrored)."""
+    cloth = (.42, .385, .30)
+    glove = (.12, .12, .13)
+    pad = (.2, .2, .21)
+    for model, s in ((107, 1), (108, -1)):
+        g.model = model
+        X = lambda x: s * x
+        # Sleeve with two folds and the cuff.
+        tube((0, -.012, -.36), (0, -.004, -.05), .05, cloth, 8, 14, r2=.043, scale=2)
+        for z in (-.27, -.17):tube((0, -.01, z), (0, -.009, z + .035), .052, (.38, .35, .27), 8, 14)
+        tube((0, -.004, -.06), (0, 0, -.012), .046, (.16, .16, .15), segments=14)
+        rod((0, 0, -.02), (0, 0, .012), .036, glove, 14)
+        # Palm: two layers of short metacarpals so it reads as one flat glove.
+        for k in range(4):
+            x = X(-.027 + .018 * k)
+            rod((x, .0, .005), (x, .003, .085), .012, glove, 8)
+            rod((x, -.008, .02), (x, -.006, .08), .01, pad, 6)
+        rod((X(-.03), 0, .03), (X(.03), 0, .03), .02, glove, 10)
+        # Fingers: three phalanges each, a little spread and curled upward.
+        for k, (length, spread) in enumerate(((.034, -.12), (.038, -.04), (.036, .04), (.028, .12))):
+            x0 = X(-.027 + .018 * k)
+            p0 = (x0, .004, .088)
+            d = (s * spread, .12, 1.0)
+            for j, curl in enumerate((.18, .45, .6)):
+                n = (d[0] ** 2 + d[1] ** 2 + d[2] ** 2) ** .5
+                step = length * (1 - .18 * j)
+                p1 = (p0[0] + d[0] / n * step, p0[1] + (d[1] / n + curl * .5) * step, p0[2] + d[2] / n * step)
+                rod(p0, p1, .0085 - .0012 * j, glove, 8)
+                if j == 0:rod(p0, (p0[0], p0[1] - .003, p0[2] + .01), .0095, pad, 8)
+                p0 = p1
+        # Thumb from the heel of the palm, outward and forward.
+        t0 = (X(.035), -.002, .02)
+        t1 = (X(.058), .006, .05)
+        t2 = (X(.068), .02, .078)
+        rod(t0, t1, .011, glove, 8)
+        rod(t1, t2, .0095, glove, 8)
+        rod(t2, (X(.07), .034, .1), .0085, glove, 8)
+        # Knuckle guard on the back of the hand.
+        box(0, -.016, .07, .07, .008, .03, pad)
+
+
 def build():
+    hands()
     flame_puff()
     shard()
     streaks()
