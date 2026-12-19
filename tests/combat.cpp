@@ -310,6 +310,34 @@ static void frontRules(){
         }
     }
     puts("Trench access and cover, friendly fire, storm, pause and restart checked");
+    // Vieux Port: matches run to the end, bots keep moving and stay out of walls.
+    for(auto mode:{Mode::Teams,Mode::Royale,Mode::Control}){
+        unsigned longestRun=0;
+        for(unsigned k=1;k<=6;k++){
+            Game g;
+            g.map=3;g.mode=mode;g.seed=k;
+            press(g,A);
+            CHECK(g.town()&&g.extent()==3&&g.arena().size==96);
+            Vec last[botLimit]{};
+            unsigned idle[botLimit]{};
+            while(g.screen==Screen::Playing){
+                g.tick({},dt);
+                for(int i=0;i<g.botCount();++i){
+                    auto& b=g.bots[i];
+                    if(b.hp<=0||b.respawn){idle[i]=0;continue;}
+                    if((b.pos-last[i]).length()>.3f){last[i]=b.pos;idle[i]=0;}
+                    CHECK(++idle[i]<=240);
+                    if(g.step%60==0)for(unsigned j=0;j<g.arena().wallCount;++j){
+                        const auto& c=g.arena().walls[j];
+                        CHECK(fabsf(b.pos.x-c.x)>=c.w*.5f+.25f||fabsf(b.pos.z-c.z)>=c.d*.5f+.25f);
+                    }
+                }
+            }
+            CHECK(g.step==g.duration()||g.finished());
+            if(g.step>longestRun)longestRun=g.step;
+        }
+        printf("Vieux Port mode %u: 6 matches, longest %u ticks\n",unsigned(mode),longestRun);
+    }
 }
 static void polarRules(){
     for(int dir=0;dir<4;dir++){

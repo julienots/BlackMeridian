@@ -50,7 +50,7 @@ bool Arena::clear(Vec a,Vec b) const {
 }
 namespace {
 float angle(float a){return atan2f(sinf(a),cosf(a));}
-Sound hitSound(unsigned map){return map?HitDirt:HitStone;}
+Sound hitSound(unsigned map){return map==1||map==2?HitDirt:HitStone;}
 constexpr Vec shoulder{0,1.48f,0};
 }
 float Arena::roof(Vec p) const {

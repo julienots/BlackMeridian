@@ -7,7 +7,7 @@ Ce guide s'adresse à ChatGPT, Codex, Claude ou toute autre IA à qui le propri�
 FPS solo homebrew pour **Xbox 360 RGH/JTAG sous Aurora**, avec une version PC Linux du même code. Tout est original ou CC0 : modèles, textures, sons, musique sont générés par des scripts Python du dépôt.
 
 - Dépôt : `https://github.com/julienots/BlackMeridian`
-- Branche de travail actuelle : `salon-pouvoirs-0.4` (version 0.4.2). Créer sa propre branche à partir d'elle.
+- Branche de travail actuelle : `salon-pouvoirs-0.4` (version 0.4.3). Créer sa propre branche à partir d'elle.
 - Contenu : salon d'escouade, 9 modes (Mêlée, Équipes, Élimination, 3 Duos, Mini Royale, Pouvoirs, Domination, Stand, Exploration), 3 cartes, 12 armes, grenades, roquettes, 5 pouvoirs, ravitaillement, bots avec navigation, musique.
 
 ## 2. Carte du code
@@ -22,7 +22,7 @@ FPS solo homebrew pour **Xbox 360 RGH/JTAG sous Aurora**, avec une version PC Li
 | `src/pc.cpp`, `src/gl.cpp` | Plateforme PC : SDL2, OpenGL, clavier et souris, relectures et captures (`--lobby`, `--weapons`, `--match`…). |
 | `src/xbox.cpp`, `src/xenos.cpp` | Plateforme Xbox : xsdk, rendu Xenos, manette, journal. |
 | `scripts/art/compile.py` | Construit `field.bin` : textures, triangles, obstacles, navigation, armes, sons. |
-| `scripts/art/yard.py`, `front.py`, `polar.py` | Les trois cartes : Quai 07, Ligne de Cendre, Crête polaire. Chaque obstacle physique est un tuple `(x, z, largeur, profondeur, hauteur)`. |
+| `scripts/art/yard.py`, `front.py`, `polar.py`, `town.py` | Les quatre cartes : Quai 07, Ligne de Cendre, Crête polaire, Vieux Port (192 × 264 m, bâtiments où l'on entre). Chaque obstacle physique est un tuple `(x, z, largeur, profondeur, hauteur)`. |
 | `scripts/art/armory.py`, `arsenal.py`, `operator_mesh.py` | Armes, bras, soldats, grenades, ravitaillement, explosions. |
 | `scripts/art/navigation.py` | Grille de navigation d'un mètre pour les bots, et écriture des armes depuis `assets/weapons.json`. |
 | `scripts/audio/foley.py`, `powers.py`, `arsenal.py`, `music.py` | Génération de tous les sons et de la musique. |
@@ -88,7 +88,7 @@ Demande de Julien : de nouvelles cartes, plus grandes, plus remplies, avec des b
 1. Fait : format, limites, plafonds en données.
 2. Fait : la capitainerie à deux pièces sur le Quai 07.
 3. Simplification du lointain pour regagner au moins 30 000 triangles par image.
-4. Une nouvelle carte de 256 × 256 m : village ou zone industrielle avec une dizaine de bâtiments ouverts, rues, cours et toits accessibles par échelle (escalade jusqu'à 2,7 m déjà en place).
+4. Fait en 0.4.3 : Vieux Port, 192 × 264 m, quinze bâtiments ouverts (town.py). Suite possible : une carte de 256 × 256 m : village ou zone industrielle avec une dizaine de bâtiments ouverts, rues, cours et toits accessibles par échelle (escalade jusqu'à 2,7 m déjà en place).
 5. Étages et escaliers pour le joueur, puis pour les bots.
 
 Chaque étape doit garder la CI verte et le budget de 150 000 triangles respecté sur les relectures.

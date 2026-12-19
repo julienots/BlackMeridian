@@ -34,9 +34,18 @@ def bake(f,order,walls,extent):
                 q.append(j)
                 seen.add(j)
     n=len(cells)
-    if n!=len(seen):print("unreachable",[v for i,v in enumerate(cells) if i not in seen][:12])
-    print('nav cells',n,'orphan cells',n-len(seen),'portals',sum(map(len,edges)))
-    assert n==len(seen) and 2200<n<=65000
+    if n!=len(seen):
+        # Pockets closed off by walls (between a building and a garden wall, say) are
+        # dropped: the player can still vault in, bots never path there.
+        print("dropping pockets",[v for i,v in enumerate(cells) if i not in seen][:12])
+        assert n-len(seen)<=64,n-len(seen)
+        keep=sorted(seen)
+        remap={old:new for new,old in enumerate(keep)}
+        cells=[cells[i] for i in keep]
+        edges=[[remap[j] for j in edges[i]] for i in keep]
+        n=len(cells)
+    print('nav cells',n,'portals',sum(map(len,edges)))
+    assert 2200<n<=65000
     f.write(struct.pack(order+'I',n))
     for i,(x,z) in enumerate(cells):
         f.write(struct.pack(order+'ff8H',x,z,*edges[i],*([i]*(8-len(edges[i])))))

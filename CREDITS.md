@@ -74,3 +74,7 @@ Les sons dash, slam, warp, thermal, shield, thrust et ready de assets/sound/bank
 Les six armes ajoutées, leurs pièces mobiles, les grenades, la roquette, la boule de feu et la fumée sont des créations originales du projet (scripts/art/arsenal.py). Les sons shot6 à shot11 et boom sont produits par scripts/audio/arsenal.py en superposant et rééchantillonnant les détonations du projet avec une synthèse originale. Aucune ressource tierce nouvelle.
 
 Musique : music0 (thème du salon) et music1 (nappe de combat) sont des compositions originales du projet, entièrement synthétisées par scripts/audio/music.py (accords, mélodie et rythmes écrits dans le script). Aucun échantillon externe.
+
+## 0.4.3 • Vieux Port
+
+La ville, ses bâtiments, véhicules, arbres et mobilier sont générés par scripts/art/town.py, créations originales qui réutilisent les textures déjà listées.

@@ -65,12 +65,12 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
         }
         s.bounds[i]={(low+high)*.5f,(high-low)*.5f};
         s.triangles+=p.count/3;
-        if(p.model>=96)return false;
+        if(p.model>=maxModels)return false;
         // A distant tile immediately precedes its detailed mesh. Share bounds
         // so both passes agree on the transition, even at grazing angles.
-        if(i&&((p.model==1&&s.parts[i-1].model==90)||(p.model==50&&s.parts[i-1].model==91)))
+        if(i&&((p.model==1&&s.parts[i-1].model==90)||(p.model==50&&s.parts[i-1].model==91)||(p.model==100&&s.parts[i-1].model==102)))
             s.bounds[i-1]=s.bounds[i];
-        unsigned parent=p.model==57||p.model==91?50:p.model==90?1:p.model;
+        unsigned parent=p.model==57||p.model==91?50:p.model==90?1:p.model==102?100:p.model;
         s.next[i]=s.first[parent];
         s.first[parent]=i+1;
     }
@@ -108,14 +108,15 @@ void Scene::show(unsigned model,const Matrix& matrix,Vec gain,float haze,bool cu
     for(unsigned link=first[model];link;link=next[link-1]){
             unsigned i=link-1;
             if(cull&&!bounds[i].visible(matrix))continue;
-            if(model==1||model==50){
+            if(model==1||model==50||model==100){
                 // Use a shared depth slightly biased towards the near face of each tile.
                 const float* m=matrix.m;
                 Vec n{m[3],m[7],m[11]};
                 const auto& b=bounds[i];
                 float radius=fabsf(n.x)*b.half.x+fabsf(n.y)*b.half.y+fabsf(n.z)*b.half.z;
                 float depth=n.dot(b.center)+m[15]-radius*.4f;
-                if(parts[i].model==57?depth>13:(parts[i].model>=90)!=(depth>17))continue;
+                bool coarse=parts[i].model==90||parts[i].model==91||parts[i].model==102;
+                if(parts[i].model==57?depth>13:coarse!=(depth>17))continue;
             }
             ++draws;submitted+=parts[i].count/3;
             renderPart(i,matrix,gain,haze);

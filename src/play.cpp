@@ -165,7 +165,7 @@ void Game::shoot(){
     const Look& look=looks[gun];
     play(Sound(look.shot));
     // The first round wakes the whole place, a long burst covers its own echo.
-    play(Sound(Tail0+mapIndex()),{heat<1?1.f:.72f,0,look.tail,1,.008f});
+    play(Sound(Tail0+(town()?0:mapIndex())),{heat<1?1.f:.72f,0,look.tail,1,.008f});
     if(look.action==Action::Magazine||look.action==Action::Belt)casing=18;
     if(look.action==Action::Launcher){
         // The rocket leaves from the tube on the right shoulder and flies on its motor.
@@ -230,7 +230,7 @@ void Game::tick(Input in,float delta){
     unsigned edge=p.buttons&~previous;
     previous=p.buttons;
     if(edge&Back){quit=true;return;}
-    ambience(screen==Screen::Playing||screen==Screen::Pause?int(mapIndex()):-1);
+    ambience(screen==Screen::Playing||screen==Screen::Pause?int(town()?0:mapIndex()):-1);
     music(screen==Screen::Lobby||screen==Screen::Title||screen==Screen::Score?0:
           (screen==Screen::Playing||screen==Screen::Pause)&&match()&&!review?1:-1);
     if(screen==Screen::Score&&!awarded&&!review){
@@ -295,7 +295,14 @@ void Game::tick(Input in,float delta){
                     mode=cycle[(i+(back?8:1))%9];break;
                 }
             }
-            if(row==4&&mode!=Mode::Range)map=(map+(back?2:1))%3;
+            if(row==4&&mode!=Mode::Range){
+                // Quai, Ligne de Cendre, Vieux Port, Crête polaire: the old shortcuts still land
+                // on the trenches (right) and the ridge (left).
+                constexpr unsigned order[mapCount]={0,1,3,2};
+                unsigned at=0;
+                while(order[at]!=map)++at;
+                map=order[(at+(back?mapCount-1:1))%mapCount];
+            }
             if(row==1)gun=(gun+(back?weaponCount-1:1))%weaponCount;
             if(row==2)difficulty=(difficulty+(back?3:1))%4;
             if(row==3)english=!english;
@@ -940,6 +947,7 @@ void Game::draw(Text text) const {
     bool title=screen==Screen::Title;
     if(title&&polar())camera={{-1,1.67f,-4},-.87f,.225f};
     else if(title&&trenches())camera={{-.5f,1.67f,-3.6f},-.24f,.045f};
+    else if(title&&town())camera={{4,1.7f,-2},-.35f,.06f};
     else if(title)camera={{1.21f,1.52f,2.43f},-1.10f,-.19f};
     if(title)camera.roll=0;
     else if(active&&shake){
@@ -978,6 +986,10 @@ void Game::draw(Text text) const {
                 scene.show(53,vp*move({eye.pos.x+phase-6,5-.66f*phase,eye.pos.z+phase*.38f}),light);
             }
         }
+    }else if(town()){
+        // Morning over the old harbour: a cooler sky, a little more haze.
+        scene.show(0,camera.view(fov,true),Vec{light.x*.92f,light.y*.98f,light.z*1.08f},0);
+        scene.show(100,vp,Vec{light.x*.98f,light.y,light.z*1.03f},.008f,true);
     }else{
         scene.show(0,camera.view(fov,true),light,0);
         scene.show(1,vp,light,.010f,true);
@@ -1225,6 +1237,9 @@ void Game::draw(Text text) const {
         if(!mapIndex()&&(feet.z>58||feet.z< -30||fabsf(feet.x)>32))
             zone=feet.z>58?(english?"NORTH DOCKS":"DOCKS NORD"):feet.z< -30?(english?"FUEL TERMINAL":"TERMINAL SUD"):
                 feet.x<0?(english?"WEST YARD":"PARC OUEST"):(english?"EAST DOCK":"DOCK EST");
+        if(town())zone=fabsf(feet.x-0)<20&&fabsf(feet.z-20)<16?(english?"THE SQUARE":"LA PLACE"):
+            fabsf(feet.x)<10?(english?"MAIN AVENUE":"GRANDE AVENUE"):feet.z>95?(english?"NORTH QUAYS":"QUAIS NORD"):
+            feet.z< -55?(english?"OLD TOWN":"VIEILLE VILLE"):feet.x<0?(english?"WEST QUARTER":"QUARTIER OUEST"):(english?"EAST QUARTER":"QUARTIER EST");
         if(polar())zone=feet.z>46?(english?"NORTH ARRAY":"RADAR NORD"):feet.z< -20?(english?"SOUTH BASE":"BASE SUD"):
             feet.x< -24?(english?"WEST MAST":"RELAIS OUEST"):feet.x>24?(english?"EAST MAST":"RELAIS EST"):
             (english?"LABORATORIES":"LABORATOIRES");
@@ -1317,6 +1332,8 @@ void Game::draw(Text text) const {
             for(unsigned j=0;j<arena().wallCount;j++){
                 const auto& c=arena().walls[j];
                 if(fabsf(c.x)>32*extent()-.5f||fabsf(c.z-14)>44*extent()-1)continue;
+                // A big map keeps its radar to the buildings: one draw per wall adds up.
+                if(arena().wallCount>300&&(c.height<3||fmaxf(c.w,c.d)<2))continue;
                 rect(1147+scale*(c.x-c.w*.5f),origin-scale*(c.z+c.d*.5f),
                      fmaxf(2,c.w*scale),fmaxf(2,c.d*scale),{.36f,.405f,.407f});
             }
@@ -1380,7 +1397,8 @@ void Game::draw(Text text) const {
     }
     char line[80];
     if(title){
-        label(105,86,1,amber,polar()?(english?"POLAR RIDGE   /   96 x 132 M   /   SOLO":"CRÊTE POLAIRE   /   96 x 132 M   /   SOLO"):trenches()?(english?"ASH LINE   /   128 x 176 M   /   SOLO":"LIGNE DE CENDRE   /   128 x 176 M   /   SOLO"):english?"QUAY 07 XL   /   128 x 176 M   /   SOLO":"QUAI 07 XL   /   128 x 176 M   /   SOLO");
+        if(town())label(105,86,1,amber,english?"OLD HARBOUR   /   192 x 264 M   /   SOLO":"VIEUX PORT   /   192 x 264 M   /   SOLO");
+        else label(105,86,1,amber,polar()?(english?"POLAR RIDGE   /   96 x 132 M   /   SOLO":"CRÊTE POLAIRE   /   96 x 132 M   /   SOLO"):trenches()?(english?"ASH LINE   /   128 x 176 M   /   SOLO":"LIGNE DE CENDRE   /   128 x 176 M   /   SOLO"):english?"QUAY 07 XL   /   128 x 176 M   /   SOLO":"QUAI 07 XL   /   128 x 176 M   /   SOLO");
         label(101,111,4,white,"BLACK MERIDIAN");
         const char* labels[]={"MODE","ARME","NIVEAU","LANGUE","CARTE","MODE","WEAPON","SKILL","LANGUAGE","MAP"};
         const char* modes[]={"MÊLÉE","ÉQUIPES 6 VS 6","ÉLIMINATION","STAND DE TIR","EXPLORATION","3 DUOS","MINI ROYALE","DOMINATION","POUVOIRS",
@@ -1403,7 +1421,7 @@ void Game::draw(Text text) const {
         int modeIndex=unsigned(mode)+(english?9:0);
         int offset=english?5:0;
         const char* values[]={modes[modeIndex],w.name,match()?levels[(english?4:0)+difficulty]:"-",
-                              english?"ENGLISH":"FRANÇAIS",polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):(english?"QUAY 07 XL":"QUAI 07 XL")};
+                              english?"ENGLISH":"FRANÇAIS",town()?(english?"OLD HARBOUR":"VIEUX PORT"):polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):(english?"QUAY 07 XL":"QUAI 07 XL")};
         for(unsigned i=0;i<5;i++){
             int y=219+56*i;
             unsigned color=i==row?ink:((!match()&&i==2)||(i==4&&mode==Mode::Range))?0xff64747b:white;
@@ -1428,7 +1446,7 @@ void Game::draw(Text text) const {
         return;
     }
     if(!active){
-        label(84,150,2,amber,polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):english?"07   /   INDUSTRIAL DOCK":"07   /   QUAI INDUSTRIEL");
+        label(84,150,2,amber,town()?(english?"OLD HARBOUR   /   TOWN":"VIEUX PORT   /   VILLE"):polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):english?"07   /   INDUSTRIAL DOCK":"07   /   QUAI INDUSTRIEL");
         label(80,202,5,white,screen==Screen::Title?"BLACK MERIDIAN":screen==Screen::Pause?"PAUSE":english?"RESULTS":"RÉSULTATS");
         if(screen==Screen::Pause){
             if(control()&&!review)for(int i=0;i<3;i++){
@@ -1436,11 +1454,11 @@ void Game::draw(Text text) const {
                 char name[]={char('A'+i),0};
                 label(973+pos.x*6/extent(),355+(14-pos.z)*6/extent(),1,white,name);
             }
-            label(895,67,1,white,polar()?"N   RADAR":trenches()?(english?"N   RIDGE":"N   CRÊTE"):english?"N   NORTH HALL":"N   HALLE NORD");
+            label(895,67,1,white,town()?(english?"N   NORTH QUAYS":"N   QUAIS NORD"):polar()?"N   RADAR":trenches()?(english?"N   RIDGE":"N   CRÊTE"):english?"N   NORTH HALL":"N   HALLE NORD");
             label(731,334,1,white,mapIndex()?(english?"W":"O"):english?"TANKS":"CUVES");
             label(1156,334,1,white,mapIndex()?"E":english?"RAIL":"FRET");
-            label(879,638,1,white,polar()?"S   BASE":trenches()?(english?"S   SOUTH LINE":"S   LIGNE SUD"):english?"S   POWER STATION":"S   POSTE ÉLECTRIQUE");
-            label(86,241+45,1,amber,polar()?(english?"96 x 132 M   /   GOLD MARKER = YOU":"96 x 132 M   /   REPÈRE DORÉ = VOUS"):english?"128 x 176 M   /   GOLD MARKER = YOU":"128 x 176 M   /   REPÈRE DORÉ = VOUS");
+            label(879,638,1,white,town()?(english?"S   OLD TOWN":"S   VIEILLE VILLE"):polar()?"S   BASE":trenches()?(english?"S   SOUTH LINE":"S   LIGNE SUD"):english?"S   POWER STATION":"S   POSTE ÉLECTRIQUE");
+            label(86,241+45,1,amber,town()?(english?"192 x 264 M   /   GOLD MARKER = YOU":"192 x 264 M   /   REPÈRE DORÉ = VOUS"):polar()?(english?"96 x 132 M   /   GOLD MARKER = YOU":"96 x 132 M   /   REPÈRE DORÉ = VOUS"):english?"128 x 176 M   /   GOLD MARKER = YOU":"128 x 176 M   /   REPÈRE DORÉ = VOUS");
             if(royale()&&!review)label(85,365,1,0xff75ffbd,english?"+  ARMOR    +40 HP":"+  PROTECTION    +40 PV");
             label(84,321,2,white,review?"20 M x 20 M":w.name);
             text(90,406,2,row?white:ink,english?"RESUME":"REPRENDRE");

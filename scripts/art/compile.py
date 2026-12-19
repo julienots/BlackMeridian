@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 from geometry import parts
 from yard import yard,obstacles,roofs as yard_roofs
-import polar, front, armory, arsenal, wave, navigation, operator_mesh, review
+import polar, front, town, armory, arsenal, wave, navigation, operator_mesh, review
 
 root=Path('assets/materials')
 target=Path(sys.argv[1])
@@ -75,6 +75,7 @@ armory.interface()
 review.bake()
 front.build()
 polar.build()
+town.build()
 # Coarser geometry for distant operators. Merge vertices within 3 cm and
 # keep the original UVs, colors and joint origins of surviving triangles.
 def simplify(vertices,grid):
@@ -93,23 +94,24 @@ for (model,mat),vertices in list(parts.items()):
 batches=[]
 for (model,mat),vertices in parts.items():
     groups={}
-    if model in (1,50,57,60):
+    if model in (1,50,57,60,100):
         for i in range(0,len(vertices),3):
             tri=vertices[i:i+3]
             x=sum(v[0] for v in tri)/3
             z=sum(v[2] for v in tri)/3
             key=(int(max(0,min(7,(x+64)//16))),int(max(0,min(10,(z+74)//16))))
             if model==60:key=(int(max(0,min(3,(x+48)//24))),int(max(0,min(5,(z+52)//22))))
+            if model==100:key=(int(max(0,min(7,(x+96)//24))),int(max(0,min(10,(z+118)//24))))
             groups.setdefault(key,[]).extend(tri)
     else:
         groups[0]=vertices
     for v in groups.values():
-        if model in (1,50):
+        if model in (1,50,100):
             coarse=simplify(v,.28)
             if len(coarse):
-                batches.append((90 if model==1 else 91,mat,coarse))
+                batches.append(({1:90,50:91,100:102}[model],mat,coarse))
         batches.extend((model,mat,v[i:i+60000]) for i in range(0,len(v),60000))
-assert len(batches)<=1800 and max(len(polar.walls),len(front.walls),len(obstacles))<=600
+assert len(batches)<=4096 and max(len(polar.walls),len(front.walls),len(obstacles),len(town.walls))<=600
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:
     f.write(struct.pack(order+'3I',0x424d330a,len(names),len(batches)))
@@ -119,8 +121,8 @@ with target.open('wb') as f:
         f.write(struct.pack(order+'3I',model,mat,len(vertices)))
         f.write(np.asarray(vertices,dtype=order+'f4').tobytes())
     # Per arena: half width in metres, obstacles, roof undersides, then the walk graph.
-    for cover,roofs,extent in ((obstacles,yard_roofs,64),(front.walls,front.roofs,64),(polar.walls,polar.roofs,48)):
-        assert len(roofs)<=16
+    for cover,roofs,extent in ((obstacles,yard_roofs,64),(front.walls,front.roofs,64),(polar.walls,polar.roofs,48),(town.walls,town.roofs,96)):
+        assert len(roofs)<=48
         f.write(struct.pack(order+'2I',extent,len(cover)))
         for bounds in cover:f.write(struct.pack(order+'5f',*bounds))
         f.write(struct.pack(order+'I',len(roofs)))

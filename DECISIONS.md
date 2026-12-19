@@ -143,3 +143,12 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - La capitainerie (yard.py, `office`) est faite de murs fins en obstacles séparés avec de vraies ouvertures : portes de 1,4 m centrées sur un mètre entier pour que la grille passe, appuis de fenêtre de 1 m en obstacles bas (franchissables), linteaux visuels seulement. Plafond à 3,06 m dans les données. Peau intérieure peinte plus sombre que l'extérieur pour lire l'intérieur, sans éclairage dynamique.
 - En franchissement, la tête descend jusqu'à 0,95 m sous la hauteur normale pour passer sous un linteau de fenêtre.
 - Budget : 26 obstacles et environ 640 triangles de plus. Vue la plus chargée des relectures : 135 264 triangles.
+
+## 0.4.3 • Vieux Port
+
+- Quatrième arène (`mapCount` = 4, `Game::town()`), demi-largeur 96 m, donc `extent()` = 3 : apparitions, caches, points et tempête suivent l'échelle sans code nouveau. Ordre de la ligne Carte : Quai, Ligne de Cendre, Vieux Port, Crête polaire, pour garder les raccourcis documentés (droite = tranchées, gauche = crête).
+- Monde en modèle 100, tuiles de 24 m (88 tuiles) pour limiter les appels de dessin, copie lointaine en modèle 102 traitée comme 90 et 91. `maxModels` passe à 128, `maxBatches` à 4 096 (2 528 utilisés), `maxRoofs` à 48.
+- scripts/art/town.py génère tout avec une graine fixe : sol en dalles de 2 m (le sol d'un mètre aurait coûté 100 000 triangles), 575 obstacles, 15 plafonds. Les poches fermées par des murs sont retirées de la grille de navigation (9 cellules), le joueur peut toujours y sauter.
+- Le radar d'une carte de plus de 300 obstacles ne dessine que les murs de bâtiments (hauteur 3 m et plus, 2 m de long au moins) : un rectangle par obstacle faisait dépasser 800 appels.
+- Son : la queue de détonation et le fond sonore du Quai servent en ville, les impacts sont ceux de la pierre.
+- Mémoire : field.bin passe à 215 Mo (textures 87 Mo, sommets 105 Mo). Vue la plus chargée des relectures : 135 264 triangles et 629 appels. À vérifier sur console : temps de chargement et mémoire libre.

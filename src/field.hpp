@@ -21,7 +21,7 @@ Matrix lens(float fov);
 struct Vertex { Vec position, color; float u,v; };
 struct Primitive { unsigned model, texture, count; };
 struct Cover {float x,z,w,d,height;};
-constexpr unsigned maxWalls=600,maxBatches=1800,weaponCount=12,maxRoofs=16;
+constexpr unsigned maxWalls=600,maxBatches=4096,weaponCount=12,maxRoofs=48,maxModels=128,mapCount=4;
 constexpr int botLimit=11,playerId=botLimit;
 struct Bounds { Vec center,half; bool visible(const Matrix&) const; };
 constexpr unsigned maxCells=65000;
@@ -38,8 +38,8 @@ struct Arena {
     bool load(FILE* f);
 };
 struct Scene {
-    Arena maps[3];
-    unsigned first[96]{},next[maxBatches]{};
+    Arena maps[mapCount];
+    unsigned first[maxModels]{},next[maxBatches]{};
     Bounds bounds[maxBatches]{};
     Primitive parts[maxBatches]{};
     unsigned batches{},triangles{},imageBytes{};
@@ -116,6 +116,7 @@ struct Game {
     unsigned mapIndex() const {return review||mode==Mode::Range?0:map;}
     bool trenches() const {return mapIndex()==1;}
     bool polar() const {return mapIndex()==2;}
+    bool town() const {return mapIndex()==3;}
     float extent() const {return arena().size/32.f;}
     const Arena& arena() const {return scene.maps[mapIndex()];}
     bool review=false,holster=false;
