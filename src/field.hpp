@@ -41,7 +41,7 @@ struct Scene {
     unsigned batches{},triangles{},imageBytes{};
     mutable unsigned draws{},submitted{};
     bool load(const char* path="assets/field.bin");
-    void show(unsigned model,const Matrix& transform,Vec gain={1,1,1},float haze=.010f) const;
+    void show(unsigned model,const Matrix& transform,Vec gain={1,1,1},float haze=.010f,bool cull=false) const;
 };
 extern Scene scene;
 bool createImage(unsigned id,unsigned w,unsigned h,unsigned levels);

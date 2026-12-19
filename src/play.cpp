@@ -217,14 +217,14 @@ void Game::draw(Text text) const {
     Vec light=active?Vec{.94f,.953f,.99f}:Vec{.365f,.435f,.485f};
     if(polar()){
         scene.show(61,camera.view(fov,true),light,0);
-        scene.show(60,vp,light,.006f);
+        scene.show(60,vp,light,.006f,true);
         if(active)for(int i=0;i<4;i++){
             float phase=fmodf(step/60.f+i*1.5f,6.f);
             scene.show(64,vp*move({eye.pos.x+phase-3,9-3*phase,eye.pos.z+phase*.47f}),{1.22f,1.3f,1.36f},0);
         }
     }else if(trenches()){
         scene.show(51,camera.view(fov,true),light,0);
-        scene.show(50,vp,light,.012f);
+        scene.show(50,vp,light,.012f,true);
         if(active){
             float t=step/60.f;
             for(int i=0;i<3;i++){
@@ -234,7 +234,7 @@ void Game::draw(Text text) const {
         }
     }else{
         scene.show(0,camera.view(fov,true),light,0);
-        scene.show(1,vp,light);
+        scene.show(1,vp,light,.010f,true);
     }
     if(!title&&control()&&!review){
         for(auto& post:posts){

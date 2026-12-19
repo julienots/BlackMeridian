@@ -92,10 +92,10 @@ bool Bounds::visible(const Matrix& vp) const {
     }
     return true;
 }
-void Scene::show(unsigned model,const Matrix& matrix,Vec gain,float haze) const {
+void Scene::show(unsigned model,const Matrix& matrix,Vec gain,float haze,bool cull) const {
     for(unsigned i=0;i<batches;i++)
         if(parts[i].model==model||(model==50&&parts[i].model==57)){
-            if((model==1||model==50||model==60)&&!bounds[i].visible(matrix))continue;
+            if(cull&&!bounds[i].visible(matrix))continue;
             if(parts[i].model==57){
                 // Depth of the nearest box corner in camera space.
                 const float* m=matrix.m;
