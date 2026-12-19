@@ -165,3 +165,10 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - Traçantes : anneau de 10, modèle 103 étiré sur 4 m qui avance de 15 m par tick. Une balle sur deux des bots (selon `focus`, déterministe), une sur trois du joueur.
 - Bots : chargeur par arme de bot (30, 40, 27 ou 75), 150 ticks de rechargement entendus (MagOut puis MagIn). Repli unique sous 45 PV vers le nœud situé dix mètres à l'opposé du tireur. Jambes à 0,75.
 - Endurance : 360 ticks de sprint, récupération 1,5 par tick, sprint rendu à 150. Son `Breath` à l'épuisement.
+
+## 0.4.6 • Mode Éléments
+
+- `Mode::Elements` ajouté en fin d'énumération, entre Pouvoirs et Domination dans le cycle (raccourcis depuis Mêlée inchangés ; la capture --front fait un pas de plus vers la gauche). Ligne « Mode Éléments » au salon en troisième position. Les pouvoirs LB/RB restent actifs.
+- Pas d'arme : tir, rechargement et changement d'arme sont coupés. Énergie 0 à 100, +0,22 par tick hors coût. Feu : 64 braises en anneau, cône de 9,5 m à 21°, 4 à 6 dégâts tous les 3 ticks et brûlure de 150 ticks (4 tous les 10 ticks, créditée au joueur). Boule de feu et glace sont les projectiles 3 et 4 (vol droit, contact avec un bot). Foudre : cible à moins de 0,16 rad du viseur et 38 m, deux rebonds à 9 m.
+- Bots du mode : même tir que d'habitude, mais son `Cast` et traçante de feu à chaque coup. Brûlure et froid visibles (flammes sur le corps, teinte bleue).
+- Modèles 105 (éclat), 106 (langue de feu de 250 triangles : la boule de feu de 2 900 triangles faisait passer le lance-flammes à 143 000 triangles). Cinq sons nouveaux (scripts/audio/elements.py). La réserve de la banque passe de 12 à 16 millions d'échantillons.

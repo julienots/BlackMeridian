@@ -65,7 +65,7 @@ struct Input {
     Pad pad{};
     float dx=0,dy=0;
 };
-enum class Mode {Free,Teams,Last,Range,Explore,Triad,Royale,Control,Powers};
+enum class Mode {Free,Teams,Last,Range,Explore,Triad,Royale,Control,Powers,Elements};
 enum class Screen {Title,Playing,Pause,Score,Lobby};
 // Abilities of the Pouvoirs mode, in the order of the loadout cycle.
 enum class Power : unsigned {Rush,Wave,Stasis,Heat,Guard};
@@ -105,7 +105,7 @@ struct Rival {
     Vec pos{},memory{},last{};
     float yaw=0,phase=0,speed=0,legs=0;
     int hp=100,enemy=-1;
-    unsigned cell=0,next=0,goal=0,cooldown=0,respawn=0,focus=0,heard=0,kills=0,muzzle=0,stagger=0,radar=0,dodge=0,evade=0,blind=0,grenade=1,mag=30;
+    unsigned cell=0,next=0,goal=0,cooldown=0,respawn=0,focus=0,heard=0,kills=0,muzzle=0,stagger=0,radar=0,dodge=0,evade=0,blind=0,grenade=1,mag=30,burn=0,chill=0;
     bool retreated=false;
 };
 enum class Surface : unsigned {Concrete,Gravel,Mud,Wood,Snow};
@@ -125,8 +125,9 @@ struct Game {
     bool explore() const { return mode==Mode::Explore; }
     bool match() const { return mode!=Mode::Range&&!explore(); }
     bool control() const {return mode==Mode::Control;}
-    bool teams() const {return mode==Mode::Teams||mode==Mode::Powers||control();}
-    bool powers() const {return mode==Mode::Powers||explore();}
+    bool teams() const {return mode==Mode::Teams||mode==Mode::Powers||mode==Mode::Elements||control();}
+    bool powers() const {return mode==Mode::Powers||mode==Mode::Elements||explore();}
+    bool elements() const {return mode==Mode::Elements;}
     struct Post {
         unsigned cell=0;
         int progress=0,owner=0;
@@ -221,10 +222,22 @@ struct Game {
     Vec sway() const;
     float through=1;   // damage left after a wall the round went through
     // Visible rounds, sprint stamina, weather.
-    struct Tracer { Vec from{},to{}; unsigned age=99; };
+    struct Tracer { Vec from{},to{}; unsigned age=99,kind=0; };
     Tracer tracers[10]{};
     unsigned tracerNext=0,stamina=360,spent=0;
-    void tracer(Vec from,Vec to);
+    void tracer(Vec from,Vec to,unsigned kind=0);
+    // Éléments mode: bare hands, four elements on RT, energy instead of ammunition.
+    unsigned element=0,casting=0;
+    float energy=100;
+    struct Ember { Vec pos{},vel{}; unsigned age=99; };
+    Ember embers[64]{};
+    unsigned emberNext=0;
+    struct Arc { Vec from{},to{}; unsigned age=99; };
+    Arc arcs[4]{};
+    Vec hand() const;
+    void cast(const Pad& p,unsigned edge);
+    void harm(int i,int amount,bool head=false);
+    void bolt();
     bool raining() const {return town();}
     void reloadSounds() const;
     void shoot();

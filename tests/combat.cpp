@@ -169,7 +169,8 @@ static void expandedRules(){
     CHECK(menu.screen==Screen::Title&&menu.row==0);
     press(menu,Right);press(menu,Right);
     CHECK(menu.triad());press(menu,Right);CHECK(menu.royale());press(menu,Right);
-    CHECK(menu.mode==Mode::Powers&&menu.teams()&&menu.powers());press(menu,Right);CHECK(menu.control());press(menu,Right);
+    CHECK(menu.mode==Mode::Powers&&menu.teams()&&menu.powers());press(menu,Right);
+    CHECK(menu.elements()&&menu.teams()&&menu.powers());press(menu,Right);CHECK(menu.control());press(menu,Right);
     CHECK(!menu.match());
     press(menu,Down);press(menu,Down);
     CHECK(menu.row==3);
@@ -406,7 +407,7 @@ static void lobbyAndPowers(){
     CHECK(lobby.screen==Screen::Title);
     press(lobby,B);
     CHECK(lobby.screen==Screen::Lobby);
-    press(lobby,Down);press(lobby,Down);press(lobby,A);
+    press(lobby,Down);press(lobby,Down);press(lobby,Down);press(lobby,A);
     CHECK(lobby.lobbyPanel);
     for(int i=0;i<12;i++){
         press(lobby,i%3?Right:Left);
@@ -414,7 +415,7 @@ static void lobbyAndPowers(){
         CHECK(lobby.loadout[0]!=lobby.loadout[1]&&lobby.loadout[0]<powerCount&&lobby.loadout[1]<powerCount);
     }
     unsigned chosen[2]={lobby.loadout[0],lobby.loadout[1]};
-    press(lobby,B);press(lobby,Up);press(lobby,A);
+    press(lobby,B);press(lobby,Up);press(lobby,Up);press(lobby,A);
     CHECK(lobby.screen==Screen::Title&&lobby.mode==Mode::Powers);
     lobby.xp=1234;
     press(lobby,A);
@@ -670,6 +671,47 @@ static void lobbyAndPowers(){
     wet.map=3;wet.mode=Mode::Explore;press(wet,A);
     CHECK(wet.raining()&&!run.raining());
     puts("Stamina, bot reloads, tracers and rain checked");
+    // Éléments: no gun, energy, flame, fireball, chained lightning and ice.
+    Game magic;
+    magic.mode=Mode::Elements;
+    press(magic,A);
+    CHECK(magic.elements()&&magic.teams()&&magic.powers()&&magic.energy==100);
+    auto clearOut=[&]{for(auto& b:magic.bots){b.pos={60,0,-60};b.hp=100;b.respawn=0;b.burn=b.chill=0;}};
+    clearOut();
+    magic.feet={-40,0,70};magic.velocity={};magic.eye.yaw=0;magic.eye.pitch=0;
+    unsigned ammoBefore=magic.ammo;
+    Input fire{};fire.pad.rt=255;
+    magic.bots[7].pos={-40,0,75};
+    for(int i=0;i<40;i++){magic.bots[7].pos={-40,0,75};magic.tick(fire,dt);}
+    CHECK(magic.ammo==ammoBefore&&magic.energy<90&&(magic.bots[7].burn>0||magic.bots[7].respawn));
+    printf("Flame: target hp %d burn %u energy %.0f\n",magic.bots[7].hp,magic.bots[7].burn,magic.energy);
+    magic.tick({},dt);
+    press(magic,Y);
+    CHECK(magic.element==1);
+    clearOut();magic.energy=100;magic.delay=0;
+    magic.bots[6].pos={-40,0,80};magic.bots[8].pos={-39,0,80.5f};
+    unsigned k0=magic.kills;
+    magic.tick(fire,dt);magic.tick({},dt);
+    CHECK(magic.energy<70);
+    for(int i=0;i<60;i++){magic.bots[6].pos={-40,0,80};magic.bots[8].pos={-39,0,80.5f};magic.tick({},dt);}
+    CHECK(magic.kills>=k0+1);
+    press(magic,Y);
+    CHECK(magic.element==2);
+    clearOut();magic.energy=100;magic.delay=0;
+    magic.bots[5].pos={-40,0,79};magic.bots[9].pos={-37,0,79.5f};magic.bots[10].pos={-35,0,80.5f};
+    magic.eye.yaw=0;magic.eye.pitch=-.02f;
+    magic.tick(fire,dt);
+    printf("Lightning: hp %d %d %d\n",magic.bots[5].hp,magic.bots[9].hp,magic.bots[10].hp);
+    CHECK(magic.bots[5].hp==45&&magic.bots[9].hp==68&&magic.arcs[0].age<3);
+    magic.tick({},dt);
+    press(magic,Y);
+    CHECK(magic.element==3);
+    clearOut();magic.energy=100;magic.delay=0;
+    magic.bots[5].pos={-40,0,78};
+    magic.tick(fire,dt);
+    for(int i=0;i<30;i++){magic.bots[5].pos={-40,0,78};magic.tick({},dt);}
+    CHECK(magic.bots[5].chill>100&&magic.bots[5].hp==60);
+    puts("Elements: no gun, energy, flame and burning, fireball blast, chained lightning, ice chill checked");
 }
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));

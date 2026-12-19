@@ -55,9 +55,122 @@ void Game::footstep(float effort){
     play(Sound(Toe0+ground),{.45f+.40f*effort,foot,1,.55f+.45f*effort,.145f-.085f*effort});
     if(effort>.45f)play(Gear,{effort*effort,-foot*1.5f,1,1,.03f});
 }
-void Game::tracer(Vec from,Vec to){
-    tracers[tracerNext]={from,to,0};
+void Game::tracer(Vec from,Vec to,unsigned kind){
+    tracers[tracerNext]={from,to,0,kind};
     tracerNext=(tracerNext+1)%10;
+}
+// Right palm, in the world, where every element leaves from.
+Vec Game::hand() const {
+    Vec side{cosf(eye.yaw),0,-sinf(eye.yaw)};
+    return eye.pos+eye.forward()*.55f+side*.16f-Vec{0,.18f,0};
+}
+// Damage to a bot from the player's hands: credit, drops and the retreat rule.
+void Game::harm(int i,int amount,bool head){
+    auto& b=bots[i];
+    if(b.respawn||(teams()&&ally(i)))return;
+    b.hp-=amount;b.heard=132;b.memory=feet;
+    ++hits;heads+=head;marker=12;
+    if(b.hp>0&&b.hp<45&&!b.retreated){
+        Vec away=b.pos-feet;
+        float n=sqrtf(away.x*away.x+away.z*away.z);
+        if(n>.1f){b.goal=arena().nearest(b.pos+Vec{away.x/n,0,away.z/n}*10);b.retreated=true;}
+    }
+    if(b.hp<=0){b.respawn=114;b.burn=b.chill=0;++kills;score+=head?150:100;frag=64;hear(Fall,b.pos,.9f,30);drop(b.pos,random());}
+    else score+=5;
+    if(finished())screen=Screen::Score;
+}
+// Lightning: the enemy nearest the crosshair within 38 m, then up to two more close to it.
+void Game::bolt(){
+    Vec dir=eye.forward(),from=hand();
+    int best=-1;
+    float bestAngle=.16f;
+    for(int i=0;i<botCount();i++){
+        const auto& b=bots[i];
+        if(b.respawn||ally(i))continue;
+        Vec d=b.pos+Vec{0,1.2f,0}-eye.pos;
+        float dist=d.length();
+        if(dist>38||dist<.5f)continue;
+        float angle=acosf(limit(d.dot(dir)/dist,-1,1));
+        if(angle<bestAngle&&arena().clear(eye.pos,b.pos+Vec{0,1.2f,0})){bestAngle=angle;best=i;}
+    }
+    play(Zap);
+    if(best<0){
+        float reach=40;
+        for(unsigned i=0;i<arena().wallCount;i++)reach=fminf(reach,trace(eye.pos,dir,arena().walls[i]));
+        arcs[0]={from,eye.pos+dir*reach,0};
+        spark=eye.pos+dir*reach;
+        mark(spark-dir*.004f,nullptr,dir);
+        return;
+    }
+    Vec at=bots[best].pos+Vec{0,1.2f,0};
+    arcs[0]={from,at,0};
+    bots[best].stagger=30;
+    int chained[2]={-1,-1};
+    for(int link=0;link<2;link++){
+        int next=-1;float near=9;
+        for(int i=0;i<botCount();i++){
+            const auto& b=bots[i];
+            if(i==best||i==chained[0]||b.respawn||ally(i))continue;
+            float d=(b.pos+Vec{0,1.2f,0}-at).length();
+            if(d<near&&arena().clear(at,b.pos+Vec{0,1.2f,0})){near=d;next=i;}
+        }
+        if(next<0)break;
+        Vec to=bots[next].pos+Vec{0,1.2f,0};
+        arcs[1+link]={link?bots[chained[0]].pos+Vec{0,1.2f,0}:at,to,0};
+        chained[link]=next;
+        bots[next].stagger=20;
+        hear(Zap,bots[next].pos,.6f,30,1.2f);
+    }
+    harm(best,55);
+    for(int c:chained)if(c>=0)harm(c,32);
+}
+// The four elements on RT, switched with Y or the pad, paid for with energy.
+void Game::cast(const Pad& p,unsigned edge){
+    if(edge&(Y|Left|Right)){element=(element+((edge&Left)?3:1))%4;play(Select);play(Cloth,{.8f,0,1.2f});}
+    if(casting)--casting;
+    bool trigger=p.rt>45&&!cook&&!throwing&&!vault&&!rush&&sprint<.3f;
+    if(!trigger||element!=0)energy=fminf(100,energy+.22f);
+    Vec dir=eye.forward();
+    switch(element){
+        case 0:
+            if(trigger&&energy>1){
+                // Flame stream: embers that fly nine metres and set what they touch alight.
+                energy-=.62f;casting=6;
+                for(int k=0;k<2;k++){
+                    float a=float(step*7+k*13),j=.07f;
+                    Vec v=dir*14+Vec{j*14*sinf(a*1.3f),j*10*cosf(a*.7f)+.5f,j*14*cosf(a*1.9f)};
+                    embers[emberNext]={hand()+dir*.2f,v,0};
+                    emberNext=(emberNext+1)%64;
+                }
+                if(step%26==0)play(Flame,{.9f,0,1,1,0});
+                if(step%3==0)for(int i=0;i<botCount();i++){
+                    const auto& b=bots[i];
+                    if(b.respawn||ally(i))continue;
+                    Vec d=b.pos+Vec{0,1.1f,0}-eye.pos;
+                    float dist=d.length();
+                    if(dist>9.5f||d.dot(dir)<dist*.93f||!arena().clear(eye.pos,b.pos+Vec{0,1.1f,0}))continue;
+                    bots[i].burn=bots[i].burn>150?bots[i].burn:150;bots[i].stagger=4;
+                    harm(i,dist<4?6:4);
+                }
+            }
+            break;
+        case 1:
+            if(trigger&&!delay&&energy>=35){
+                energy-=35;delay=42;casting=22;
+                launch(3,hand()+dir*.3f,dir*32+Vec{0,1,0},200);
+                play(Fireball);
+            }
+            break;
+        case 2:
+            if(trigger&&!delay&&energy>=30){energy-=30;delay=36;casting=14;bolt();}
+            break;
+        default:
+            if(trigger&&!delay&&energy>=14){
+                energy-=14;delay=14;casting=10;
+                launch(4,hand()+dir*.3f,dir*70,90);
+                play(Ice);
+            }
+    }
 }
 // A hole where the round struck: on the face it entered, or on the ground.
 void Game::mark(Vec at,const Cover* wall,Vec dir){
@@ -314,14 +427,15 @@ void Game::tick(Input in,float delta){
                 if(edge&(A|B)){lobbyPanel=false;row=0;}
                 return;
             }
-            if(edge&(Up|Down))lobbyRow=(lobbyRow+((edge&Up)?5:1))%6;
+            if(edge&(Up|Down))lobbyRow=(lobbyRow+((edge&Up)?6:1))%7;
             if(edge&A){
                 switch(lobbyRow){
-                    case 0:screen=Screen::Title;row=0;if(mode==Mode::Powers)mode=Mode::Free;break;
+                    case 0:screen=Screen::Title;row=0;if(mode==Mode::Powers||mode==Mode::Elements)mode=Mode::Free;break;
                     case 1:screen=Screen::Title;row=0;mode=Mode::Powers;break;
-                    case 2:lobbyPanel=true;row=0;break;
-                    case 3:mode=Mode::Range;begin(false,p.buttons);break;
-                    case 4:begin(true,p.buttons);break;
+                    case 2:screen=Screen::Title;row=0;mode=Mode::Elements;break;
+                    case 3:lobbyPanel=true;row=0;break;
+                    case 4:mode=Mode::Range;begin(false,p.buttons);break;
+                    case 5:begin(true,p.buttons);break;
                     default:quit=true;
                 }
             }
@@ -350,9 +464,9 @@ void Game::tick(Input in,float delta){
         if(edge&(Left|Right)){
             bool back=edge&Left;
             if(row==0){
-                constexpr Mode cycle[]={Mode::Free,Mode::Teams,Mode::Last,Mode::Triad,Mode::Royale,Mode::Powers,Mode::Control,Mode::Range,Mode::Explore};
-                for(unsigned i=0;i<9;i++)if(mode==cycle[i]){
-                    mode=cycle[(i+(back?8:1))%9];break;
+                constexpr Mode cycle[]={Mode::Free,Mode::Teams,Mode::Last,Mode::Triad,Mode::Royale,Mode::Powers,Mode::Elements,Mode::Control,Mode::Range,Mode::Explore};
+                for(unsigned i=0;i<10;i++)if(mode==cycle[i]){
+                    mode=cycle[(i+(back?9:1))%10];break;
                 }
             }
             if(row==4&&mode!=Mode::Range){
@@ -411,8 +525,8 @@ void Game::flyMissiles(){
     for(auto& b:blasts)if(b.age<99)++b.age;
     for(auto& m:missiles){
         if(!m.live)continue;
-        bool rocket=m.kind==0;
-        m.vel.y-=dt*(rocket?1.2f:9.8f);
+        bool rocket=m.kind==0||m.kind==3||m.kind==4;
+        m.vel.y-=dt*(m.kind==4?0:m.kind==3?2.5f:rocket?1.2f:9.8f);
         Vec step=m.vel*dt;
         float len=step.length();
         if(len<1e-5f){if(!rocket&&m.fuse&&!--m.fuse){m.live=false;explode(m.pos,m.kind,m.owner);}continue;}
@@ -433,17 +547,29 @@ void Game::flyMissiles(){
             float t=(m.pos.y-.04f)/-dir.y;
             if(t<hit){hit=fmaxf(t,0);normal={0,1,0};}
         }
+        int struck=-1;
         if(rocket&&match())for(int i=0;i<botCount();i++){
             const auto& b=bots[i];
-            if(b.respawn)continue;
+            if(b.respawn||(m.kind>=3&&ally(i)))continue;
             Vec c=b.pos+Vec{0,1,0}-m.pos;
             float along=limit(c.dot(dir),0,len);
             Vec off=c-dir*along;
-            if(off.dot(off)<.36f&&along<hit){hit=along;normal=dir*-1;}
+            if(off.dot(off)<.36f&&along<hit){hit=along;normal=dir*-1;struck=i;}
         }
         if(hit<=len){
             Vec at=m.pos+dir*hit;
-            if(rocket){m.live=false;explode(at-dir*.15f,0,m.owner);continue;}
+            if(m.kind==4){
+                // Ice: the shard breaks; a bot it struck is hurt and chilled.
+                m.live=false;
+                unsigned slot=0;
+                for(unsigned k=1;k<4;k++)if(blasts[k].age>blasts[slot].age)slot=k;
+                blasts[slot]={at-dir*.1f,0,4};
+                hear(Ice,at,.8f,30,1.3f);
+                if(struck>=0){bots[struck].chill=200;bots[struck].stagger=12;harm(struck,40);}
+                else mark(at-dir*.004f,nullptr,dir);
+                continue;
+            }
+            if(rocket){m.live=false;explode(at-dir*.15f,m.kind,m.owner);continue;}
             // Bounce: reflect, lose most of the energy, the clink depends on speed.
             float into=m.vel.dot(normal);
             m.vel=(m.vel-normal*(2*into))*.42f;
@@ -488,7 +614,7 @@ void Game::explode(Vec at,unsigned kind,int owner){
         }
         return;
     }
-    float radius=kind==0?7.f:7.5f,power=kind==0?165.f:150.f;
+    float radius=kind==0?7.f:kind==3?5.5f:7.5f,power=kind==0?165.f:kind==3?115.f:150.f;
     if(!match())return;
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
@@ -498,6 +624,7 @@ void Game::explode(Vec at,unsigned kind,int owner){
         if(dist>radius||!arena().clear(at+Vec{0,.3f,0},b.pos+Vec{0,1,0}))continue;
         float hurt=power*powf(1-dist/radius,1.2f)+10;
         b.hp-=int(hurt);b.stagger=22;b.heard=150;b.memory=feet;
+        if(kind==3)b.burn=180;
         Vec push=dist>.1f?Vec{r.x/dist,0,r.z/dist}*(1.6f*(1-dist/radius)):Vec{};
         if(roomAt(b.pos+push)&&arena().clear(b.pos+Vec{0,.5f,0},b.pos+push+Vec{0,.5f,0}))b.pos=b.pos+push;
         if(owner==playerId){++hits;marker=14;}
@@ -691,11 +818,23 @@ void Game::update(Pad p,unsigned edge){
     }
     flyMissiles();
     for(auto& t:tracers)if(t.age<99)++t.age;
+    for(auto& a:arcs)if(a.age<99)++a.age;
+    for(auto& e:embers)if(e.age<30){
+        e.pos=e.pos+e.vel*dt;e.vel=e.vel*.955f;e.vel.y+=.5f*dt;++e.age;
+        if(e.pos.y<.05f){e.pos.y=.05f;e.vel.y=0;}
+        if(e.age>=30)e.age=99;
+    }
+    // Burning embers drop from the fireball as it flies.
+    for(const auto& m:missiles)if(m.live&&m.kind==3&&step%2==0){
+        embers[emberNext]={m.pos,m.vel*.1f+Vec{0,.4f,0},6};
+        emberNext=(emberNext+1)%64;
+    }
     if(screen!=Screen::Playing)return;
     if(limited())gather();
     if(notice)--notice;
     if(swap)--swap;
-    if((edge&(Y|Left|Right))&&!swap&&!review){
+    if(elements()&&!review)cast(p,edge);
+    else if((edge&(Y|Left|Right))&&!swap&&!review){
         stock[gun]=ammo;gun=(gun+((edge&Left)?weaponCount-1:1))%weaponCount;ammo=stock[gun];
         play(Cloth,{1.3f});play(Swap,{1,0,looks[gun].heavy,1,.07f});
         swap=17;reload=flash=burstLeft=casing=delay=0;heat=0;
@@ -737,7 +876,7 @@ void Game::update(Pad p,unsigned edge){
             if(ammo<w.capacity&&p.rt<=45&&(!limited()||reserve[gun]))reload=reloadTotal=w.reload;
         }
     }
-    if(!swap&&!reload&&spare&&ammo<w.capacity&&(!pumped||!delay)&&((edge&X)||(!ammo&&!delay))){
+    if(!elements()&&!swap&&!reload&&spare&&ammo<w.capacity&&(!pumped||!delay)&&((edge&X)||(!ammo&&!delay))){
         burstLeft=0;reload=reloadTotal=w.reload+(ammo?0:w.empty);
     }
     if(reload)reloadSounds();
@@ -961,7 +1100,7 @@ void Game::update(Pad p,unsigned edge){
     // Body folded low while vaulting, so the head clears window heads and rails.
     float duck=vault?.95f*sinf(3.14159265f*(1-float(vault)/vaultTotal)):0;
     eye.pos=feet+Vec{0,1.7f-.61f*crouch-.67f*lying-dip-duck+.018f*sinf(walk*2)*(1-ads)*(1-lying),0};
-    if((pull||burstLeft)&&!holster&&!swap&&!delay&&!reload&&ammo&&sprint<.3f&&!vault&&!rush&&!cook&&!throwing){
+    if(!elements()&&(pull||burstLeft)&&!holster&&!swap&&!delay&&!reload&&ammo&&sprint<.3f&&!vault&&!rush&&!cook&&!throwing){
         if(!burstLeft)burstLeft=w.burst;
         --burstLeft;
         shoot();
@@ -1035,6 +1174,7 @@ void Game::draw(Text text) const {
     // Thermal sight darkens and cools the scenery, Temps mort drains its warmth.
     if(active&&on(Power::Heat))light={.30f,.40f,.56f};
     else if(active&&on(Power::Stasis))light={.70f,.84f,1.08f};
+    for(const auto& a:arcs)if(active&&a.age<3)light=light+Vec{.1f,.14f,.28f}*(1-a.age/3.f);
     if(active&&flashed){
         float k=limit(flashed/110.f,0,1);
         light=light*(1+2.2f*k)+Vec{1.4f,1.4f,1.4f}*k;
@@ -1129,6 +1269,36 @@ void Game::draw(Text text) const {
         Matrix m=vp*move(h)*(f==4?turn(k*.7f,1.5707963f):turn(yaws[f],0,k*.9f));
         scene.show(95,m,light,0);
     }
+    for(unsigned k=0;k<64;k++){
+        const auto& e=embers[k];
+        if(!active||e.age>=30)continue;
+        // Flame: many small tongues, saturated so they read as light rather than solid,
+        // white-yellow at the palm, orange, then red embers and a little smoke.
+        float a=e.age/30.f,size=(.05f+.34f*sqrtf(a))*(.75f+.5f*float((k*37)%10)/10);
+        Vec hot=a<.35f?Vec{2.2f,1.9f,1.6f}:a<.75f?Vec{1.9f,1.1f,.7f}*(1.2f-a):Vec{.4f,.36f,.34f}*(1.3f-a);
+        Vec wobble{.08f*sinf(e.age*.9f+k),.06f*sinf(e.age*1.3f+k*.7f),.08f*cosf(e.age*.8f+k)};
+        scene.show(a<.78f?106:94,scaled(vp*move(e.pos+wobble*a)*turn(e.age*.5f+k,e.age*.3f),a<.78f?size:size*.35f),hot,0);
+    }
+    for(const auto& a:arcs)if(active&&a.age<7){
+        // Lightning: a jagged line of seven legs that changes shape every tick.
+        Vec d=a.to-a.from;
+        float len=d.length();
+        if(len<.5f)continue;
+        Vec prev=a.from;
+        for(int k=1;k<=7;k++){
+            float t=k/7.f;
+            unsigned h=unsigned(k*2654435761u+step*40503u+a.age*97u);
+            Vec jitter=k==7?Vec{}:Vec{float(int(h%200)-100)*.004f*len*.1f,float(int((h>>8)%200)-100)*.004f*len*.1f,float(int((h>>16)%200)-100)*.004f*len*.1f};
+            Vec next=a.from+d*t+jitter;
+            Vec seg=next-prev;
+            float l=seg.length();
+            Vec dir=seg*(1/fmaxf(l,.01f));
+            Matrix m=vp*move(prev)*turn(atan2f(dir.x,dir.z),asinf(limit(dir.y,-1,1)));
+            for(int i=0;i<4;i++){m.m[8+i]*=l;m.m[i]*=1.1f;m.m[4+i]*=1.1f;}
+            scene.show(103,m,Vec{.7f,.9f,2.6f}*(1.3f-a.age/7.f),0);
+            prev=next;
+        }
+    }
     for(const auto& t:tracers)if(active&&t.age<8){
         // A four-metre streak running down the path at about 900 m/s.
         Vec d=t.to-t.from;
@@ -1139,6 +1309,11 @@ void Game::draw(Text text) const {
         Vec dir=d*(1/len);
         Matrix m=vp*move(t.from+dir*at)*turn(atan2f(dir.x,dir.z),asinf(limit(dir.y,-1,1)));
         float l=fminf(4,len-at);
+        if(t.kind==1){
+            // An enemy's fire bolt: a ball of flame instead of a streak.
+            scene.show(106,scaled(vp*move(t.from+dir*fminf(at,len))*turn(t.age*.7f),.5f),Vec{1,1,1},0);
+            continue;
+        }
         for(int i=0;i<4;i++)m.m[8+i]*=l;
         scene.show(103,m,{1,1,1},0);
     }
@@ -1161,9 +1336,21 @@ void Game::draw(Text text) const {
             Matrix r=vp*move(m.pos)*turn(atan2f(m.vel.x,m.vel.z),asinf(limit(m.vel.y/fmaxf(speed,.01f),-1,1)));
             scene.show(69,r,light,0);
             scene.show(8,scaled(r*move({0,0,-.5f}),1.6f),Vec{2.6f,1.6f,.6f},0);
+        }else if(m.kind==3){
+            float f=.9f+.1f*sinf(step*1.1f);
+            scene.show(93,scaled(vp*move(m.pos)*turn(step*.2f,step*.13f),.3f*f),Vec{1.1f,.72f,.35f}*f,0);
+            scene.show(106,scaled(vp*move(m.pos)*turn(-step*.3f),.5f*f),Vec{2,1.5f,1.2f},0);
+        }else if(m.kind==4){
+            Matrix r=vp*move(m.pos)*turn(atan2f(m.vel.x,m.vel.z),asinf(limit(m.vel.y/fmaxf(speed,.01f),-1,1)),step*.3f);
+            scene.show(105,r,Vec{1.2f,1.4f,1.9f},0);
         }else scene.show(66+m.kind,vp*move(m.pos)*turn(m.fuse*.31f,m.fuse*.17f),light,0);
     }
     for(const auto& b:blasts)if(active&&b.age<60){
+        if(b.kind==4){
+            // Shattered ice: a short pale burst.
+            if(b.age<10)scene.show(93,scaled(vp*move(b.at)*turn(b.age*.3f),.25f+.06f*b.age),Vec{1.3f,1.6f,2.2f}*(1-b.age/10.f),0);
+            continue;
+        }
         // Fireball, pressure ring, smoke and grit.
         float t=b.age/60.f;
         if(b.age<16){
@@ -1198,7 +1385,27 @@ void Game::draw(Text text) const {
         scene.show(53,scaled(vp*move(wave+Vec{0,lift*.6f-.3f,0})*turn(1.7f+t),.1f+.3f*sqrtf(t)),Vec{.9f,.84f,.74f}*(1-t),0);
         if(waveAge<6)scene.show(8,scaled(vp*move(wave+Vec{0,.25f,0}),4-waveAge*.5f),Vec{3,2.4f,1.6f}*(1-waveAge/6.f),0);
     }
-    if(screen!=Screen::Title&&!revive&&!holster){
+    if(screen!=Screen::Title&&!revive&&elements()){
+        // Bare hands: the left forearm and its mirror, an element held in the right palm.
+        Matrix p=lens(1.02f);
+        for(unsigned i=2;i<16;i+=4)p.m[i]*=.35f;
+        float bob=sinf(walk)*(.006f+.014f*sprint),push=casting?.05f*sinf(casting*.25f):0;
+        float idle=.004f*sinf(step*.04f);
+        Matrix left=p*move({-.02f+bob,-.2f-dip*.9f+idle-.02f*sprint,.06f-push*.3f})*turn(.12f,.05f,.1f);
+        scene.show(4,left,light,0);
+        Matrix right=p*move({.30f+bob,-.2f-dip*.9f-idle-.02f*sprint,.06f+push})*turn(-.12f,.05f,-.1f);
+        for(int i=0;i<4;i++)right.m[i]*=-1;
+        scene.show(4,right,light,0);
+        Matrix palm=p*move({.19f+bob,-.12f-dip*.9f-idle,.42f+push*1.5f});
+        float flicker=.85f+.15f*sinf(step*.9f)+.08f*sinf(step*2.3f);
+        Vec glow[4]={{2.6f,1.3f,.4f},{3,1.6f,.5f},{1.4f,1.8f,3.2f},{1.4f,1.8f,2.4f}};
+        if(element==0||element==1)scene.show(element?93:106,scaled(palm*turn(step*.07f,step*.05f),(element?.016f:.04f)*flicker),element?Vec{1.3f,.8f,.4f}*flicker:Vec{2,1.6f,1.3f}*flicker,0);
+        else if(element==2){
+            scene.show(8,scaled(palm*turn(step*.6f,step*.4f),.25f+.08f*sinf(step*1.7f)),glow[2],0);
+            scene.show(8,scaled(palm*turn(-step*.5f,1.3f),.18f),glow[2]*.8f,0);
+        }else scene.show(105,scaled(palm*turn(step*.03f,-.4f+.1f*sinf(step*.05f)),.2f),glow[3]*.7f,0);
+    }
+    if(screen!=Screen::Title&&!revive&&!holster&&!elements()){
         Matrix p=lens(1.02f-.14f*ads);
         for(unsigned i=2;i<16;i+=4)p.m[i]*=.35f;
         float hip=1-ads;
@@ -1246,6 +1453,20 @@ void Game::draw(Text text) const {
     }
     auto overlays=[&](bool rects){
         if(!active||review)return;
+        const char* names[]={"FEU","BOULE DE FEU","FOUDRE","GLACE","FLAME","FIREBALL","LIGHTNING","ICE"};
+        if(elements()&&!revive){
+            if(rects){
+                rect(1012,585,198,86,base);
+                rect(1012,585,4,86,gold);
+                Vec tint[4]={{1,.45f,.12f},{1,.6f,.15f},{.45f,.7f,1},{.6f,.85f,1}};
+                rect(1028,650,166*energy/100,6,tint[element]);
+            }else{
+                label(1028,597,2,white,names[element+(english?4:0)]);
+                char row[24];snprintf(row,sizeof row,english?"ENERGY %u":"ÉNERGIE %u",unsigned(energy));
+                label(1028,627,1,amber,row);
+                label(1100,627,1,0xff9aa6ab,english?"   Y SWITCH":"   Y CHANGER");
+            }
+        }
         if(rects){
             if(flashed>75)rect(0,0,1280,720,{1,1,1});
             else if(flashed){
@@ -1479,12 +1700,14 @@ void Game::draw(Text text) const {
         digits(match()?unsigned(hp<0?0:hp):hits,3,81,614,.94f,match()&&hp<40?gold:paper);
         digits(match()?deaths:shots,3,163,614,.94f,paper);
         rect(145,612,1,47,gold);
-        rect(1012,585,198,86,base);
-        rect(1084,611,2,21,gold);
-        digits(ammo,2,1028,596,1.48f,ammo<7?gold:paper);
-        if(limited())digits(reserve[gun],3,1092,612,.8f,reserve[gun]?paper:Vec{1,.3f,.2f});
-        else digits(w.capacity,2,1092,612,.8f,paper);
-        for(unsigned j=0;j<w.capacity;j++)rect(1028+167.f*j/w.capacity,640,160.f/w.capacity-1,5,j<ammo?gold:Vec{.27f,.28f,.29f});
+        if(!elements()){
+            rect(1012,585,198,86,base);
+            rect(1084,611,2,21,gold);
+            digits(ammo,2,1028,596,1.48f,ammo<7?gold:paper);
+            if(limited())digits(reserve[gun],3,1092,612,.8f,reserve[gun]?paper:Vec{1,.3f,.2f});
+            else digits(w.capacity,2,1092,612,.8f,paper);
+            for(unsigned j=0;j<w.capacity;j++)rect(1028+167.f*j/w.capacity,640,160.f/w.capacity-1,5,j<ammo?gold:Vec{.27f,.28f,.29f});
+        }
         if(revive){
             rect(433,399,415,56,base);
         }else if(!reload){
@@ -1511,8 +1734,8 @@ void Game::draw(Text text) const {
         else label(105,86,1,amber,polar()?(english?"POLAR RIDGE   /   96 x 132 M   /   SOLO":"CRÊTE POLAIRE   /   96 x 132 M   /   SOLO"):trenches()?(english?"ASH LINE   /   128 x 176 M   /   SOLO":"LIGNE DE CENDRE   /   128 x 176 M   /   SOLO"):english?"QUAY 07 XL   /   128 x 176 M   /   SOLO":"QUAI 07 XL   /   128 x 176 M   /   SOLO");
         label(101,111,4,white,"BLACK MERIDIAN");
         const char* labels[]={"MODE","ARME","NIVEAU","LANGUE","CARTE","MODE","WEAPON","SKILL","LANGUAGE","MAP"};
-        const char* modes[]={"MÊLÉE","ÉQUIPES 6 VS 6","ÉLIMINATION","STAND DE TIR","EXPLORATION","3 DUOS","MINI ROYALE","DOMINATION","POUVOIRS",
-                             "FREE FOR ALL","TEAMS 6 VS 6","LAST STANDING","FIRING RANGE","EXPLORE","3 DUOS","MINI ROYALE","DOMINATION","POWERS"};
+        const char* modes[]={"MÊLÉE","ÉQUIPES 6 VS 6","ÉLIMINATION","STAND DE TIR","EXPLORATION","3 DUOS","MINI ROYALE","DOMINATION","POUVOIRS","ÉLÉMENTS",
+                             "FREE FOR ALL","TEAMS 6 VS 6","LAST STANDING","FIRING RANGE","EXPLORE","3 DUOS","MINI ROYALE","DOMINATION","POWERS","ELEMENTS"};
         const char* levels[]={"RECRUE","RÉGULIER","VÉTÉRAN","ÉLITE","ROOKIE","REGULAR","VETERAN","ELITE"};
         const char* rules[]={"11 BOTS   /   15 ÉLIMINATIONS   /   90 S","BLEUS CONTRE ROUGES   /   30 ÉLIMS   /   120 S",
                              "UNE VIE   /   DERNIER SURVIVANT   /   90 S","7 CIBLES   /   SCORE LIBRE   /   60 S",
@@ -1521,14 +1744,16 @@ void Game::draw(Text text) const {
                              "12 JOUEURS   /   1 VIE   /   RESTEZ DANS LE CERCLE",
                              "6 VS 6    /    TENIR A B C    /    60 POINTS",
                              "6 VS 6   /   LB RB POUVOIRS   /   DOUBLE SAUT",
+                             "SANS ARMES   /   FEU FOUDRE GLACE   /   6 VS 6",
                              "11 BOTS   /   15 KILLS   /   90 S","BLUE VS RED   /   30 KILLS   /   120 S",
                              "ONE LIFE   /   LAST ONE ALIVE   /   90 S","7 TARGETS   /   SCORE ATTACK   /   60 S",
                              "NO BOTS   /   NO TIME LIMIT   /   START FOR MAP",
                              "3 TEAMS OF 2   /   20 KILLS PER DUO   /   120 S",
                              "12 PLAYERS   /   1 LIFE   /   STAY INSIDE THE RING",
                              "6 VS 6    /    HOLD A B C    /    60 POINTS",
-                             "6 VS 6   /   LB RB POWERS   /   DOUBLE JUMP"};
-        int modeIndex=unsigned(mode)+(english?9:0);
+                             "6 VS 6   /   LB RB POWERS   /   DOUBLE JUMP",
+                             "NO GUNS   /   FIRE LIGHTNING ICE   /   6 VS 6"};
+        int modeIndex=unsigned(mode)+(english?10:0);
         int offset=english?5:0;
         const char* values[]={modes[modeIndex],w.name,match()?levels[(english?4:0)+difficulty]:"-",
                               english?"ENGLISH":"FRANÇAIS",town()?(english?"OLD HARBOUR":"VIEUX PORT"):polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):(english?"QUAY 07 XL":"QUAI 07 XL")};
@@ -1650,7 +1875,7 @@ void Game::draw(Text text) const {
         if(revive)label(467,407,2,amber,english?"RESPAWNING":"RETOUR EN JEU");
         else if(frag)label(530,436,2,amber,english?"ELIMINATION":"ÉLIMINATION");
     }else label(82,80,1,amber,english?"SCORE / RANGE":"SCORE / QUAI 07");
-    label(1028,648,1,white,w.name);
+    if(!elements())label(1028,648,1,white,w.name);
     label(81,643,1,amber,match()?(english?"HP      DEATHS":"VIE     MORTS"):(english?"HITS    SHOTS":"IMPACTS TIRS"));
     if(marker){
         label(615,330,1,amber,"\\   /");
@@ -1709,7 +1934,7 @@ void Game::drawLobby(Text text) const {
     rect(88,204,372,6,{.16f,.2f,.22f});
     rect(88,204,372.f*(xp%1000)/1000,6,gold);
     if(!lobbyPanel){
-        for(unsigned i=0;i<6;i++)rect(84,232+i*50,380,44,i==lobbyRow?Vec{.96f,.678f,.259f}:Vec{.092f,.127f,.144f});
+        for(unsigned i=0;i<7;i++)rect(84,228+i*43,380,39,i==lobbyRow?Vec{.96f,.678f,.259f}:Vec{.092f,.127f,.144f});
     }else{
         for(unsigned i=0;i<2;i++)rect(84,232+i*58,380,50,i==(row&1)?Vec{.96f,.678f,.259f}:Vec{.092f,.127f,.144f});
         rect(84,358,380,168,{.07f,.1f,.115f});
@@ -1730,13 +1955,13 @@ void Game::drawLobby(Text text) const {
     snprintf(line,sizeof line,english?"LEVEL %u        %u XP":"NIVEAU %u        %u XP",level,xp);
     label(90,178,1,white,line);
     if(!lobbyPanel){
-        const char* fr[]={"JOUER","MODE POUVOIRS","ÉQUIPEMENT","STAND DE TIR","INSPECTION","QUITTER"};
-        const char* en[]={"PLAY","POWERS MODE","LOADOUT","FIRING RANGE","INSPECTION","QUIT"};
-        const char* hintFr[]={"MODE, CARTE, ARME ET NIVEAU","6 VS 6, LB RB, DOUBLE SAUT","DEUX POUVOIRS POUR LB ET RB",
+        const char* fr[]={"JOUER","MODE POUVOIRS","MODE ÉLÉMENTS","ÉQUIPEMENT","STAND DE TIR","INSPECTION","QUITTER"};
+        const char* en[]={"PLAY","POWERS MODE","ELEMENTS MODE","LOADOUT","FIRING RANGE","INSPECTION","QUIT"};
+        const char* hintFr[]={"MODE, CARTE, ARME ET NIVEAU","6 VS 6, LB RB, DOUBLE SAUT","SANS ARMES : FEU, FOUDRE, GLACE","DEUX POUVOIRS POUR LB ET RB",
                               "SEPT CIBLES, 60 SECONDES","ÉQUIPEMENT DE LA SENTINELLE","RETOUR À AURORA"};
-        const char* hintEn[]={"MODE, MAP, WEAPON AND SKILL","6 VS 6, LB RB, DOUBLE JUMP","TWO POWERS FOR LB AND RB",
+        const char* hintEn[]={"MODE, MAP, WEAPON AND SKILL","6 VS 6, LB RB, DOUBLE JUMP","NO GUNS: FIRE, LIGHTNING, ICE","TWO POWERS FOR LB AND RB",
                               "SEVEN TARGETS, 60 SECONDS","THE SENTINEL'S GEAR","BACK TO AURORA"};
-        for(unsigned i=0;i<6;i++)text(104,234+i*50,2,i==lobbyRow?ink:white,english?en[i]:fr[i]);
+        for(unsigned i=0;i<7;i++)text(104,239+i*43,2,i==lobbyRow?ink:white,english?en[i]:fr[i]);
         text(92,538,1,amber,english?hintEn[lobbyRow]:hintFr[lobbyRow]);
     }else{
         for(unsigned i=0;i<2;i++){

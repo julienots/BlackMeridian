@@ -116,7 +116,7 @@ bool capture(const bm::Theme& theme) {
     return true;
 }
 
-bool lobbyRun=false,weaponRun=false,buildingRun=false,townRun=false;
+bool lobbyRun=false,weaponRun=false,buildingRun=false,townRun=false,elementRun=false;
 bool snapshot(int index,bool combat=false,bool review=false,bool modes=false,bool tour=false,bool front=false,bool polar=false,bool arsenal=false,bool patrol=false){
     static uint32_t pixels[bm::height][bm::width];
     glReadPixels(0,0,bm::width,bm::height,GL_BGRA,GL_UNSIGNED_BYTE,pixels);
@@ -128,6 +128,7 @@ bool snapshot(int index,bool combat=false,bool review=false,bool modes=false,boo
     else if(index>=0&&weaponRun)snprintf(path,sizeof path,"armes-%02d.bmp",index+1);
     else if(index>=0&&buildingRun)snprintf(path,sizeof path,"batiment-%02d.bmp",index+1);
     else if(index>=0&&townRun)snprintf(path,sizeof path,"ville-%02d.bmp",index+1);
+    else if(index>=0&&elementRun)snprintf(path,sizeof path,"elements-%02d.bmp",index+1);
     else if(index>=0)snprintf(path,sizeof path,patrol?"patrol-%02d.bmp":arsenal?"arsenal-%02d.bmp":polar?"polar-%02d.bmp":front?"front-%02d.bmp":tour?"tour-%02d.bmp":modes?"modes-%02d.bmp":review?"temoin-%02d.bmp":combat?"match-%02d.bmp":"quai-%02d.bmp",index+1);
     else snprintf(path,sizeof path,combat?"battle-menu-%d.bmp":"menu-%d.bmp",-index);
     return SDL_SaveBMP(screen,path)==0;
@@ -242,7 +243,7 @@ void frontFrame(bm::Game& game,int n){
         game.eye=views[n];
         game.feet={game.eye.pos.x,0,game.eye.pos.z};
     }else if(n==6){
-        press(bm::Start);press(bm::B);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);
+        press(bm::Start);press(bm::B);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);
     }else if(n==7){
         press(bm::A);
         for(int i=0;i<80;i++)game.tick({},1.f/60);
@@ -326,9 +327,9 @@ void lobbyFrame(bm::Game& game,int n){
     bm::Input forward{};forward.pad.ly=32767;
     switch(n){
         case 0:game.screen=bm::Screen::Lobby;game.xp=2350;wait(2);break;
-        case 1:press(bm::Down);press(bm::Down);press(bm::A);press(bm::Right);press(bm::Right);press(bm::Right);break;
+        case 1:press(bm::Down);press(bm::Down);press(bm::Down);press(bm::A);press(bm::Right);press(bm::Right);press(bm::Right);break;
         case 2:press(bm::Down);press(bm::Right);break;
-        case 3:press(bm::A);press(bm::Up);press(bm::A);break;
+        case 3:press(bm::A);press(bm::Up);press(bm::Up);press(bm::A);break;
         case 4:press(bm::A);
             for(int i=0;i<100;i++)game.tick(forward,1.f/60);
             break;
@@ -427,6 +428,42 @@ void townFrame(bm::Game& game,int n){
         for(int i=0;i<25;i++)game.tick({},1.f/60);
     }
     printf("Ville %d: feet %.1f %.1f roof %.2f zone kills %u deaths %u\n",n+1,game.feet.x,game.feet.z,game.ceilingAt(game.feet),game.kills,game.deaths);
+    game.fps=0;
+}
+// Éléments: hands, flame on a bot, fireball and blast, chained lightning, ice, enemy bolts.
+void elementFrame(bm::Game& game,int n){
+    auto keep=[&](){
+        for(int i=0;i<game.botCount();i++)if(i!=5&&i!=6&&i!=8){game.bots[i].pos={60,0,-60};}
+        game.bots[5].pos={-40,0,77};game.bots[6].pos={-37.5f,0,78.5f};game.bots[8].pos={-35.5f,0,80};
+        game.hp=100;game.revive=0;for(auto& m:game.missiles)if(m.owner!=bm::playerId)m.live=false;
+    };
+    bm::Input fire{};fire.pad.rt=255;
+    if(n==0){
+        bm::Game fresh;fresh.mode=bm::Mode::Elements;game=fresh;
+        bm::Input start{};start.pad.buttons=bm::A;game.tick(start,1.f/60);
+        game.feet={-40,0,69};game.eye.yaw=.15f;game.eye.pitch=-.04f;
+        for(int i=0;i<30;i++){keep();game.tick({},1.f/60);}
+    }else if(n==1){
+        for(int i=0;i<26;i++){keep();game.tick(fire,1.f/60);}
+    }else if(n==2||n==4||n==6){
+        game.tick({},1.f/60);game.energy=100;game.delay=0;
+        bm::Input y{};y.pad.buttons=bm::Y;game.tick(y,1.f/60);
+        for(auto& b:game.bots){b.hp=100;b.respawn=0;b.burn=0;}
+        keep();game.tick(fire,1.f/60);
+        for(int i=0;i<(n==2?9:n==4?2:6);i++){keep();game.tick({},1.f/60);}
+    }else if(n==3){
+        for(int i=0;i<30&&game.blasts[0].age>3&&game.blasts[1].age>3&&game.blasts[2].age>3&&game.blasts[3].age>3;i++){keep();game.tick({},1.f/60);}
+        for(int i=0;i<3;i++){keep();game.tick({},1.f/60);}
+    }else if(n==5){
+        for(int i=0;i<30;i++){keep();game.tick({},1.f/60);}
+    }else{
+        // A match in town: enemy fire bolts in the rain.
+        bm::Game fresh;fresh.mode=bm::Mode::Elements;fresh.map=3;game=fresh;
+        bm::Input start{};start.pad.buttons=bm::A;game.tick(start,1.f/60);
+        bm::Input walk{};walk.pad.ly=26000;
+        for(int i=0;i<1300&&game.screen==bm::Screen::Playing;i++)game.tick(i%300<200?walk:bm::Input{},1.f/60);
+    }
+    printf("Elements %d: element %u energy %.0f kills %u\n",n+1,game.element,game.energy,game.kills);
     game.fps=0;
 }
 // Twelve weapons in the hands, six new ones in the armory, a rocket and its blast.
@@ -604,7 +641,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
         float dt=float(now-previous)/float(SDL_GetPerformanceFrequency());
         previous=now;
         if(replay){
-            if(townRun)townFrame(game,index);else if(buildingRun)buildingFrame(game,index);else if(weaponRun)weaponFrame(game,index);else if(lobbyRun)lobbyFrame(game,index);else if(patrol)patrolFrame(game,index);else if(arsenal)arsenalFrame(game,index);else if(polar)polarFrame(game,index);else if(front)frontFrame(game,index);else if(tour)tourFrame(game,index);else if(modes)modeFrame(game,index);else if(review)reviewFrame(game,index);else if(combat)combatFrame(game,index);else replayFrame(game,index);
+            if(elementRun)elementFrame(game,index);else if(townRun)townFrame(game,index);else if(buildingRun)buildingFrame(game,index);else if(weaponRun)weaponFrame(game,index);else if(lobbyRun)lobbyFrame(game,index);else if(patrol)patrolFrame(game,index);else if(arsenal)arsenalFrame(game,index);else if(polar)polarFrame(game,index);else if(front)frontFrame(game,index);else if(tour)tourFrame(game,index);else if(modes)modeFrame(game,index);else if(review)reviewFrame(game,index);else if(combat)combatFrame(game,index);else replayFrame(game,index);
             if(polar&&(!game.polar()||(index>=6&&!game.control())||
                (index==9&&game.screen!=bm::Screen::Pause)||(index==10&&game.screen!=bm::Screen::Score))){
                 fprintf(stderr,"Unexpected Polar state at frame %d\n",index+1);
@@ -628,7 +665,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
             printf("Frame: %u draws %u triangles, texture bytes=%u, mesh bytes=%u\n",
                    bm::scene.draws,bm::scene.submitted,bm::scene.imageBytes,bm::scene.triangles*96);
             ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review,modes,tour,front,polar,arsenal,patrol);
-            if(!ok||index==(townRun?7:buildingRun?7:weaponRun?25:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
+            if(!ok||index==(elementRun?8:townRun?7:buildingRun?7:weaponRun?25:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
         }
         SDL_GL_SwapWindow(window);
     }
@@ -656,7 +693,8 @@ int main(int argc,char** argv){
     weaponRun=argc==2&&!strcmp(argv[1],"--weapons");
     buildingRun=argc==2&&!strcmp(argv[1],"--building");
     townRun=argc==2&&!strcmp(argv[1],"--town");
-    const bool patrol=lobbyRun||weaponRun||buildingRun||townRun||(argc==2&&!strcmp(argv[1],"--patrol"));
+    elementRun=argc==2&&!strcmp(argv[1],"--elements");
+    const bool patrol=lobbyRun||weaponRun||buildingRun||townRun||elementRun||(argc==2&&!strcmp(argv[1],"--patrol"));
     const bool arsenal=argc==2&&!strcmp(argv[1],"--arsenal");
     const bool polar=argc==2&&!strcmp(argv[1],"--polar");
     const bool front=argc==2&&!strcmp(argv[1],"--front");

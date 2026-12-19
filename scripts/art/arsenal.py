@@ -426,7 +426,40 @@ def streaks():
         face([(x, y, z - .004), (x, y, z + .004), (x + .03, y + l, z + .014), (x + .03, y + l, z + .006)], (.75, .8, .86), g.WHITE, 3, (-1, 0, 0))
 
 
+def shard():
+    """Ice shard of the Éléments mode, along +Z, faceted, pale and bright."""
+    g.model = 105
+    n = 6
+    for i in range(n):
+        a, b = 2 * pi * i / n, 2 * pi * (i + 1) / n
+        r = .045 if i % 2 else .035
+        p0, p1 = (r * cos(a), r * sin(a), 0), (r * cos(b), r * sin(b), 0)
+        k = .8 + .2 * (i % 3) / 2
+        face([(0, 0, .42), p0, p1, (0, 0, .42)], (1.3 * k, 1.6 * k, 2.0 * k))
+        face([(0, 0, -.12), p1, p0, (0, 0, -.12)], (1.0 * k, 1.3 * k, 1.8 * k))
+
+
+def flame_puff():
+    """Low tongue of flame for streams and burning bodies: hot core, orange skin, ~250 triangles."""
+    from random import Random
+    rnd = Random(606)
+    g.model = 106
+    for k, (r, c) in enumerate(((.5, (1.5, .48, .1)), (.36, (2.0, .95, .22)), (.22, (2.4, 1.7, .6)))):
+        for blob in range(2 if k else 3):
+            cx, cy, cz = rnd.uniform(-.15, .15), rnd.uniform(-.05, .25) + k * .08, rnd.uniform(-.15, .15)
+            lat, lon = 4, 7
+            for i in range(lat):
+                for j in range(lon):
+                    def at(a, b):
+                        t, f = pi * a / lat, 2 * pi * b / lon
+                        stretch = 1.5 if a < lat / 2 else 1.0
+                        return (cx + r * sin(t) * cos(f), cy + r * stretch * cos(t), cz + r * sin(t) * sin(f))
+                    face([at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)], c)
+
+
 def build():
+    flame_puff()
+    shard()
     streaks()
     decal()
     blasts()

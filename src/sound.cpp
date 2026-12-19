@@ -19,7 +19,8 @@ constexpr float level[SoundCount]={
     .38f,.46f,.46f,.44f,.44f,.50f,.44f,.36f,
     .54f,.62f,.80f,.60f,.15f,.14f,.24f,.17f,.085f,.15f,
     .62f,.92f,.70f,.48f,.52f,.50f,.34f,
-    .86f,.78f,.80f,.66f,.84f,.90f,.96f,.42f,.55f,.30f,.17f,.26f,.5f};
+    .86f,.78f,.80f,.66f,.84f,.90f,.96f,.42f,.55f,.30f,.17f,.26f,.5f,
+    .72f,.86f,.92f,.7f,.66f};
 
 struct Voice {
     const Clip* clip;
@@ -49,7 +50,7 @@ unsigned lastTake(Sound s){return history[s][0];}
 
 bool loadAudio(FILE* f){
     unsigned header[2];
-    if(fread(header,sizeof header,1,f)!=1||header[0]!=SoundCount||!header[1]||header[1]>12000000)return false;
+    if(fread(header,sizeof header,1,f)!=1||header[0]!=SoundCount||!header[1]||header[1]>16000000)return false;
     pool=static_cast<int16_t*>(malloc(header[1]*sizeof(int16_t)));
     if(!pool)return false;
     unsigned used=0;

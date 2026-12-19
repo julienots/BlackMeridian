@@ -313,6 +313,16 @@ void Game::ai(){
         if(b.radar)--b.radar;
         if(b.dodge)--b.dodge;
         if(b.blind){--b.blind;b.enemy=-1;b.focus=0;}
+        if(b.chill)--b.chill;
+        if(b.burn){
+            // On fire: a little damage every sixth of a second, credited to the player.
+            --b.burn;
+            if(b.burn%10==0&&!b.respawn){
+                b.hp-=4;
+                if(b.hp<=0){b.respawn=114;b.burn=0;++kills;score+=100;frag=64;hear(Fall,b.pos,.9f,30);drop(b.pos,random());
+                    if(finished()){screen=Screen::Score;return;}}
+            }
+        }
         if(!b.mag&&b.cooldown==40){
             constexpr unsigned kitBox[botLimit]={30,40,27,30,75,30,40,27,75,30,40};
             b.mag=kitBox[i];hear(MagIn,b.pos,.8f,22);
@@ -393,7 +403,7 @@ void Game::ai(){
         Vec aim=b.heard?b.memory-b.pos:d;
         float error=angle(atan2f(aim.x,aim.z)-b.yaw);
         b.yaw=angle(b.yaw+limit(error,-.078f,.078f));
-        float advance=(tracking?1.48f:3.34f)*(b.dodge?2.6f:1)*(b.blind?.45f:1);
+        float advance=(tracking?1.48f:3.34f)*(b.dodge?2.6f:1)*(b.blind?.45f:1)*(b.chill?.4f:1);
         if(len<=advance/60){b.cell=b.next;b.pos=arena().node(b.next);}
         else b.pos=b.pos+d*(advance/(60*len));
         float footYaw=angle(atan2f(d.x,d.z)-b.yaw);
@@ -437,17 +447,20 @@ void Game::ai(){
         }
         float distance=(point-origin).length();
         Vec offset=b.pos-eye.pos;
-        if(b.focus%2==0){
-            // Every other round glows; a miss passes close by.
+        if(b.focus%2==0||elements()){
+            // Every other round glows; a miss passes close by. In Éléments, every cast is a fire bolt.
             Vec end=point+(random()%1000>=500?Vec{(float(random()%100)-50)*.012f,.2f,0}:Vec{});
-            tracer(origin+Vec{0,.05f,0},end);
+            tracer(origin+Vec{0,.05f,0},end,elements()?1:0);
         }
         {
             // Near: the weapon itself. Far: pressure and echo, late by the speed of sound.
             constexpr unsigned kit[botLimit]={0,1,5,0,4,0,1,5,4,0,1};
             float away=offset.length(),far=limit((away-9)/26,0,1);
-            hear(Shot0+kit[i],b.pos,(1-.85f*far)*1.15f,90);
-            hear(Far,b.pos,.25f+.95f*far,190,kit[i]==1?1.12f:kit[i]==4?.92f:1);
+            if(elements())hear(Cast,b.pos,(1-.7f*far)*1.1f,90);
+            else{
+                hear(Shot0+kit[i],b.pos,(1-.85f*far)*1.15f,90);
+                hear(Far,b.pos,.25f+.95f*far,190,kit[i]==1?1.12f:kit[i]==4?.92f:1);
+            }
         }
         float accuracy=limit(.53f+.105f*difficulty-distance*.018f,.12f,.88f);
         if(float(random()%1000) >= accuracy*1000){
@@ -517,11 +530,19 @@ void Game::showRivals(const Matrix& view,Vec light,bool heat) const {
         Vec tint=triad()&&side(i)==2?Vec{1.31f,1.14f,.46f}:(teams()||triad())?(ally(i)?Vec{.57f,1.06f,1.49f}:Vec{1.24f,.86f,.69f}):colors[i%6];
         Vec tone=Vec{light.x*tint.x,light.y*tint.y,light.z*tint.z}*(b.stagger?1.28f:1.04f);
         if(heat){float pulse=.9f+.1f*sinf(step*.21f+i);tone=Vec{3.4f,1.35f,.36f}*pulse;}
+        else if(b.chill)tone=Vec{tone.x*.7f,tone.y*.88f,tone.z*1.45f};
         Matrix torso=root*move({0,1,0})*turn(.037f*walk,.016f*b.stagger-(b.muzzle?.04f:0))*move({0,-1,0});
         unsigned lod=d.dot(d)>400?50:0;
         scene.show(lod+30,torso,tone);
         scene.show(lod+31,torso*move({0,1.55f,.08f})*turn(-.045f*walk)*move({0,-1.55f,-.08f}),tone);
-        if(b.muzzle>3&&!heat)scene.show(37,torso,{2,1.6f,1},0);
+        if(b.muzzle>3&&!heat&&!elements())scene.show(37,torso,{2,1.6f,1},0);
+        if(b.burn&&!heat&&!b.respawn){
+            // Flames on a burning body.
+            float f=.8f+.2f*sinf(step*.9f+i);
+            for(int k=0;k<2;k++)
+                scene.show(106,root*move({.1f*(k?1.f:-1.f),1.0f+.4f*k,0})*turn(step*.2f+k)*Matrix{{.9f*f,0,0,0,0,1.1f*f,0,0,0,0,.9f*f,0,0,0,0,1}},
+                           Vec{1.9f,1.3f,1}*f,0);
+        }
         for(int leg=0;leg<2;leg++){
             float phase=(leg?1.f:-1.f)*walk;
             float lift=fmaxf(0,(leg?1.f:-1.f)*cosf(b.phase))*stride;

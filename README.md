@@ -4,6 +4,21 @@ FPS solo sur Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTA
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
 
+## Mode Éléments • 0.4.6
+
+Un mode sans armes : six contre six, mains nues, et quatre éléments sur la gâchette droite. Y (ou la croix gauche / droite) change d'élément. Une jauge d'énergie remplace les munitions et se recharge seule. LB et RB gardent les pouvoirs choisis dans Équipement, et le double saut marche aussi.
+
+| Élément | Gâchette | Effet | Énergie |
+|---|---|---|---:|
+| Feu | Maintenir | Lance-flammes de 9 m qui enflamme : brûlure de 3 s | 37 / s |
+| Boule de feu | Appui | Projectile en cloche, explosion de 5,5 m qui met le feu | 35 |
+| Foudre | Appui | Éclair sur l'ennemi le plus proche du viseur à 38 m (55), puis rebondit sur deux voisins (32) | 30 |
+| Glace | Appui | Éclat rapide (40) qui ralentit la cible à 40 % pendant 3 s | 14 |
+
+Les ennemis répondent par des boules de feu. Un corps en feu se voit de loin. On choisit le mode au salon (Mode Éléments) ou sur la ligne Mode des réglages.
+
+![Lance-flammes, boule de feu, éclair en chaîne et éclat de glace](docs/qa/salon/elements.jpg)
+
 ## Réalisme, deuxième passe • 0.4.5
 
 - **Pluie sur le Vieux Port** : rideaux de pluie autour du joueur, ciel gris, rues assombries, bruit de pluie et de gouttières, tonnerre au loin. À l'abri d'un toit, la pluie s'arrête.
@@ -156,7 +171,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.5.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.6.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 
