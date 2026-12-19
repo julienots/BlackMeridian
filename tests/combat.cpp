@@ -518,6 +518,40 @@ static void lobbyAndPowers(){
     }
     CHECK(late.deaths==1&&late.grenades[0]==1);
     puts("Grenades: cooking, throw, bounce, blast, flash blindness and cooking off checked");
+    // Limited reserves, caches, drops, bandages and kits.
+    Game kit;
+    press(kit,A);
+    CHECK(kit.limited()&&kit.reserve[0]==90&&kit.pickups[10].cache&&kit.pickups[10].life);
+    kit.ammo=0;kit.reserve[0]=12;
+    Input x{};x.pad.buttons=X;
+    kit.tick(x,dt);
+    for(int i=0;i<140;i++)kit.tick({},dt);
+    CHECK(kit.ammo==12&&kit.reserve[0]==0);
+    kit.ammo=0;
+    for(int i=0;i<140;i++)kit.tick({},dt);
+    CHECK(kit.ammo==0&&!kit.reload);
+    for(auto& b:kit.bots)b.pos={60,0,-60};
+    Pickup& can=kit.pickups[10];
+    can.kind=unsigned(Supply::Ammo);
+    kit.feet=can.pos;kit.velocity={};
+    kit.tick({},dt);
+    CHECK(kit.reserve[0]==60&&!can.life&&can.wait>1000&&kit.notice);
+    Pickup& band=kit.pickups[11];
+    band.kind=unsigned(Supply::Bandage);
+    kit.hp=50;kit.feet=band.pos;kit.velocity={};
+    kit.tick({},dt);
+    CHECK(kit.hp>=75&&kit.hp<=76&&!band.life);
+    for(int i=0;i<1500;i++){kit.pickups[10].pos={-50,0,-60};kit.feet={50,0,80};kit.tick({},dt);if(kit.screen!=Screen::Playing)break;}
+    CHECK(kit.pickups[10].life||kit.screen!=Screen::Playing);
+    // A kill leaves a pickup behind about four times in five.
+    unsigned dropped=0;
+    for(unsigned roll=0;roll<100;roll++){
+        Game d;
+        d.drop({1,0,1},roll);
+        for(auto& p:d.pickups)dropped+=p.life>0;
+    }
+    CHECK(dropped==92);
+    puts("Supplies: limited reserve, empty reload, ammunition can, bandage, cache return and drops checked");
 }
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));

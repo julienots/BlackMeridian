@@ -436,7 +436,7 @@ void Game::explode(Vec at,unsigned kind,int owner){
         if(owner==playerId){++hits;marker=14;}
         if(b.hp<=0){
             b.respawn=114;hear(Fall,b.pos,.9f,30);
-            if(owner==playerId){++kills;score+=150;frag=64;}
+            if(owner==playerId){++kills;score+=150;frag=64;drop(b.pos,random());}
             else if(owner!=i)++bots[owner].kills;
         }else if(owner==playerId)score+=10;
     }
@@ -449,6 +449,50 @@ void Game::explode(Vec at,unsigned kind,int owner){
         if(hp<=0){++deaths;revive=94;flash=marker=0;cook=0;if(owner!=playerId)++bots[owner].kills;}
     }
     if(finished())screen=Screen::Score;
+}
+// Three magazines in reserve, with a few exceptions for single loads.
+unsigned Game::startReserve(unsigned gun){
+    constexpr unsigned spare[weaponCount]={90,120,36,24,150,81,15,30,60,45,18,2};
+    return spare[gun%weaponCount];
+}
+void Game::refill(){
+    for(unsigned i=0;i<weaponCount;i++){reserve[i]=startReserve(i);stock[i]=weapons[i].capacity;}
+}
+// A fallen opponent sometimes leaves something behind, for thirty seconds.
+void Game::drop(Vec at,unsigned roll){
+    unsigned kind=roll%100<52?0:roll%100<80?1:roll%100<92?2:3;
+    if(kind==3)return;
+    for(auto& p:pickups)if(!p.life&&!p.cache&&!p.wait){p={at,kind,1800,0,false};return;}
+}
+// Walk over a pickup to take it, if it is of any use.
+void Game::gather(){
+    for(auto& p:pickups){
+        if(p.wait&&!--p.wait)p.life=1;
+        if(!p.life)continue;
+        if(!p.cache&&!--p.life)continue;
+        Vec d=p.pos-feet;
+        if(d.x*d.x+d.z*d.z>1.1f||fabsf(feet.y-p.pos.y)>1.2f||revive)continue;
+        bool used=false;
+        if(p.kind==unsigned(Supply::Ammo)){
+            for(unsigned i=0;i<weaponCount;i++){
+                unsigned cap=startReserve(i)+startReserve(i)/2;
+                unsigned more=i==gun?weapons[i].capacity*2:weapons[i].capacity;
+                if(reserve[i]<cap){reserve[i]=reserve[i]+more>cap?cap:reserve[i]+more;used=true;}
+            }
+            if(grenades[0]<2){++grenades[0];used=true;}
+            if(used){play(MagIn,{1,0,.9f});play(Cloth,{1.1f,0,1,1,.05f});play(Lid,{.6f,0,1.1f,1,.12f});}
+        }else if(hp<100){
+            hp=hp+(p.kind==unsigned(Supply::Bandage)?25:60)>100?100:hp+(p.kind==unsigned(Supply::Bandage)?25:60);
+            used=true;
+            if(p.kind==unsigned(Supply::Bandage)){play(Cloth,{1.3f,0,1.25f});play(Cloth,{1.1f,0,1.4f,1,.16f});}
+            else{play(Lid,{1,0,1.25f});play(Cloth,{1.2f,0,1.1f,1,.1f});play(Shell,{.5f,0,1.4f,1,.25f});}
+            rest=0;
+        }
+        if(!used)continue;
+        notice=110;noticeKind=p.kind;
+        p.life=0;
+        if(p.cache)p.wait=1500;
+    }
 }
 // Ticks of recharge and of effect, in the order of enum Power.
 unsigned Game::cooldown(unsigned power){
@@ -551,7 +595,7 @@ void Game::blast(){
         b.hp-=int(25+65*strength);
         ++hits;marker=14;
         hear(Body,b.pos,.9f,30,.9f);
-        if(b.hp<=0){b.respawn=114;++kills;score+=150;frag=64;hear(Fall,b.pos,.9f,30);}
+        if(b.hp<=0){b.respawn=114;++kills;score+=150;frag=64;hear(Fall,b.pos,.9f,30);drop(b.pos,random());}
     }
     if(finished())screen=Screen::Score;
 }
@@ -560,7 +604,7 @@ void Game::begin(bool inspect,unsigned buttons){
     fresh.map=map;fresh.mode=mode;fresh.difficulty=difficulty;fresh.seed=seed;
     fresh.review=inspect;
     fresh.gun=fresh.review?0:gun;
-    for(unsigned i=0;i<weaponCount;i++)fresh.stock[i]=weapons[i].capacity;
+    fresh.refill();
     fresh.ammo=fresh.stock[fresh.gun];
     play(Bolt,{.8f});
     if(fresh.review)fresh.eye.pitch=-.155f;
@@ -586,6 +630,8 @@ void Game::update(Pad p,unsigned edge){
     }
     flyMissiles();
     if(screen!=Screen::Playing)return;
+    if(limited())gather();
+    if(notice)--notice;
     if(swap)--swap;
     if((edge&(Y|Left|Right))&&!swap&&!review){
         stock[gun]=ammo;gun=(gun+((edge&Left)?weaponCount-1:1))%weaponCount;ammo=stock[gun];
@@ -617,11 +663,19 @@ void Game::update(Pad p,unsigned edge){
         else play(hard?Brass:BrassSoft,{1,.35f,look.brass,1,late});
     }
     if(pumped&&reload&&ammo&&p.rt>45)reload=0;
+    bool spare=!limited()||reserve[gun]>0;
     if(reload&&!--reload){
-        if(!pumped)ammo=w.capacity+(w.chamber&&ammo?1:0);
-        else if(++ammo<w.capacity&&p.rt<=45)reload=reloadTotal=w.reload;
+        if(!pumped){
+            unsigned want=w.capacity+(w.chamber&&ammo?1:0),need=want-ammo;
+            if(limited()){if(need>reserve[gun])need=reserve[gun];reserve[gun]-=need;}
+            ammo+=need;
+        }else{
+            ++ammo;
+            if(limited())--reserve[gun];
+            if(ammo<w.capacity&&p.rt<=45&&(!limited()||reserve[gun]))reload=reloadTotal=w.reload;
+        }
     }
-    if(!swap&&!reload&&ammo<w.capacity&&(!pumped||!delay)&&((edge&X)||(!ammo&&!delay))){
+    if(!swap&&!reload&&spare&&ammo<w.capacity&&(!pumped||!delay)&&((edge&X)||(!ammo&&!delay))){
         burstLeft=0;reload=reloadTotal=w.reload+(ammo?0:w.empty);
     }
     if(reload)reloadSounds();
@@ -976,6 +1030,13 @@ void Game::draw(Text text) const {
         scene.show(7,base*move({0,.86f,0})*turn(0,tilt)*move({0,-.86f,0}),light);
     }
     if(active&&flash)scene.show(8,vp*move(spark),{2,1.5f,1},0);
+    if(!title&&limited())for(const auto& k:pickups)if(k.life){
+        // Turning slowly a hand above the ground, blinking before a drop expires.
+        if(!k.cache&&k.life<180&&(k.life/8)%2)continue;
+        float spin=step*.025f+k.pos.x,bob=.06f+.035f*sinf(step*.06f+k.pos.z);
+        Matrix m=vp*move(k.pos+Vec{0,bob,0})*turn(spin);
+        scene.show(k.kind==0?78:k.kind==1?86:79,scaled(m,1.7f),light*1.2f,0);
+    }
     for(const auto& m:missiles)if(m.live){
         float speed=m.vel.length();
         if(m.kind==0){
@@ -1270,6 +1331,8 @@ void Game::draw(Text text) const {
                          ally(i)?Vec{.28f,.86f,1}:Vec{1,.287f,.112f});
             }
             markers(1147,origin,scale);
+            if(limited())for(const auto& k:pickups)if(k.life&&(k.cache||k.life>=180||(k.life/8)%2==0))
+                rect(1146+scale*k.pos.x,origin-2-scale*k.pos.z,4,4,k.kind==0?Vec{1,.85f,.25f}:Vec{.4f,1,.6f});
             float px=1147+scale*feet.x,py=origin-scale*feet.z;
             rect(px-3,py-3,7,7,paper);
             rect(px-1+7*sinf(eye.yaw),py-1-7*cosf(eye.yaw),3,3,gold);
@@ -1296,7 +1359,8 @@ void Game::draw(Text text) const {
         rect(1012,585,198,86,base);
         rect(1084,611,2,21,gold);
         digits(ammo,2,1028,596,1.48f,ammo<7?gold:paper);
-        digits(w.capacity,2,1092,612,.8f,paper);
+        if(limited())digits(reserve[gun],3,1092,612,.8f,reserve[gun]?paper:Vec{1,.3f,.2f});
+        else digits(w.capacity,2,1092,612,.8f,paper);
         for(unsigned j=0;j<w.capacity;j++)rect(1028+167.f*j/w.capacity,640,160.f/w.capacity-1,5,j<ammo?gold:Vec{.27f,.28f,.29f});
         if(revive){
             rect(433,399,415,56,base);
@@ -1469,6 +1533,11 @@ void Game::draw(Text text) const {
         label(615,370,1,amber,"/   \\");
     }
     if(reload&&!revive)label(519,508,2,amber,english?"RELOADING":"RECHARGEMENT");
+    if(notice&&limited()){
+        const char* fr[]={"MUNITIONS","BANDAGE  +25 PV","TROUSSE DE SOIN  +60 PV"};
+        const char* en[]={"AMMUNITION","BANDAGE  +25 HP","MEDICAL KIT  +60 HP"};
+        label(520,440,2,noticeKind?0xff75ffbd:amber,english?en[noticeKind]:fr[noticeKind]);
+    }
     overlays(false);
     powerHud(false);
     if(fps){snprintf(line,sizeof line,"%u FPS",fps);label(1126,match()?226:45,1,white,line);}

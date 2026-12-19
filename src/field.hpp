@@ -96,6 +96,9 @@ extern const Look looks[weaponCount];
 // Rockets and grenades in flight, and the blasts they leave.
 struct Missile { Vec pos{},vel{}; unsigned kind=0,fuse=0; bool live=false; int owner=-1; };
 struct Blast { Vec at{}; unsigned age=99,kind=0; };
+// Ammunition can, bandage pack, medical kit. Fixed caches come back, drops expire.
+enum class Supply : unsigned {Ammo,Bandage,Medkit};
+struct Pickup { Vec pos{}; unsigned kind=0,life=0,wait=0; bool cache=false; };
 struct Rival {
     Vec pos{},memory{},last{};
     float yaw=0,phase=0,speed=0,legs=0;
@@ -172,6 +175,15 @@ struct Game {
     unsigned grenades[2]{2,2},cook=0,cookKind=0,throwing=0,flashed=0;
     void throwGrenade();
     bool roomAt(Vec p) const;
+    // Limited reserves in matches, refilled by ammunition cans and on respawn.
+    unsigned reserve[weaponCount]{};
+    Pickup pickups[16]{};
+    unsigned notice=0,noticeKind=0;
+    bool limited() const {return match()&&!review;}
+    static unsigned startReserve(unsigned gun);
+    void refill();
+    void drop(Vec at,unsigned roll);
+    void gather();
     Camera eye;
     bool quit=false,english=false;
     unsigned fps=0,frames=0;

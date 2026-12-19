@@ -407,6 +407,22 @@ void weaponFrame(bm::Game& game,int n){
         for(int i=0;i<40;i++)game.tick(up,1.f/60);
     }else if(n==21){
         for(int i=0;i<200&&game.blasts[0].age>4;i++){game.tick({},1.f/60);game.eye.pitch=-.05f;}
+    }else if(n==23){
+        // A match: the medical kit cache and a dropped ammunition can in view.
+        game=initial;game.mode=bm::Mode::Teams;
+        bm::Input start{};start.pad.buttons=bm::A;game.tick(start,1.f/60);
+        auto& kitBox=game.pickups[12];
+        kitBox.kind=2;
+        game.feet=kitBox.pos+bm::Vec{.5f,0,-2.2f};game.eye.yaw=-.32f;game.eye.pitch=-.45f;
+        game.drop(kitBox.pos+bm::Vec{1.1f,0,.4f},0);
+        game.drop(kitBox.pos+bm::Vec{-1.1f,0,.5f},60);
+        for(auto& b:game.bots)b.pos={60,0,-60};
+        game.hp=45;
+        settle(2);
+    }else if(n==24){
+        bm::Input walk{};walk.pad.ly=32767;
+        for(int i=0;i<60&&!game.notice;i++){game.tick(walk,1.f/60);for(auto& b:game.bots)b.pos={60,0,-60};}
+        settle(10);
     }else{
         settle(60);
         bm::Input down{};down.pad.buttons=bm::Down;
@@ -560,7 +576,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
             printf("Frame: %u draws %u triangles, texture bytes=%u, mesh bytes=%u\n",
                    bm::scene.draws,bm::scene.submitted,bm::scene.imageBytes,bm::scene.triangles*96);
             ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review,modes,tour,front,polar,arsenal,patrol);
-            if(!ok||index==(weaponRun?23:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
+            if(!ok||index==(weaponRun?25:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
         }
         SDL_GL_SwapWindow(window);
     }

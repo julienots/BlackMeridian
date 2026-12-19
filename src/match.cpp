@@ -109,6 +109,15 @@ void Game::startMatch(){
         {-26,0,-17},{26,0,-5},{-24,0,48},{23,0,49},{-9,0,2}};
     constexpr Vec pairs[]={{5,0,-6},{-24,0,31},{-18,0,36},{23,0,36},{27,0,31}};
     auto scale=[&](Vec p){return Vec{p.x*extent(),0,14+(p.z-14)*extent()};};
+    {
+        // Six supply caches spread over the arena: ammunition, bandages, a kit.
+        constexpr Vec caches[]={{-18,0,0},{18,0,6},{0,0,24},{-20,0,36},{20,0,42},{0,0,-8}};
+        constexpr unsigned kinds[]={0,1,0,2,0,1};
+        for(int k=0;k<6;k++){
+            auto& p=pickups[10+k];
+            p={arena().node(arena().nearest(scale(caches[k]))),kinds[k],1,0,true};
+        }
+    }
     if(control()){
         constexpr Vec positions[]={{-23,0,9},{0,0,14},{23,0,19}};
         for(int i=0;i<3;i++)posts[i].cell=arena().nearest(scale(positions[i]));
@@ -160,7 +169,7 @@ void Game::shotAtRivals(Vec dir,float distance,unsigned pellet){
     b.heard=132;b.memory=feet;
     // Enemies of the Pouvoirs mode answer a hit with a burst of speed.
     if(mode==Mode::Powers&&b.hp>0&&!b.evade&&random()%100<45){b.dodge=21;b.evade=180;}
-    if(b.hp<=0){b.respawn=114;++kills;score+=head?150:100;frag=64;hear(Fall,b.pos,.9f,30);}
+    if(b.hp<=0){b.respawn=114;++kills;score+=head?150:100;frag=64;hear(Fall,b.pos,.9f,30);drop(b.pos,random());}
     else score+=10;
 }
 void Game::collect(Vec pos,int& health,bool player){
@@ -229,7 +238,8 @@ void Game::ai(){
     if(damage)--damage;
     if(frag)--frag;
     if(rest)--rest;
-    else if(hp>0&&hp<100&&step%2==0)++hp;
+    // The body steadies itself up to 60; beyond that it takes bandages or a kit.
+    else if(hp>0&&hp<60&&step%2==0)++hp;
     auto spawn=[&](int owner){
         float best=-1e9f;
         unsigned cell=0;
@@ -262,7 +272,7 @@ void Game::ai(){
         stance=vault=rush=slamming=0;lying=eye.roll=fovKick=0;grounded=true;boosted=false;
         grenades[0]=grenades[1]=2;cook=throwing=flashed=0;
         heat=climbLeft=pullLeft=rise=sprint=dip=lagX=lagY=tilt=0;heading=eye.yaw;
-        for(unsigned j=0;j<weaponCount;j++)stock[j]=weapons[j].capacity;
+        refill();
         ammo=stock[gun];burstLeft=casing=0;
     }
     for(int i=0;i<botCount();i++){
