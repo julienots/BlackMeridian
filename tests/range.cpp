@@ -101,8 +101,8 @@ static unsigned replay(unsigned seed){
         in.pad.lt=seed%10>5?255:0;
         game.tick(in,tick);
         CHECK(game.step<=3600&&game.ammo<=30&&game.hits<=game.shots);
-        CHECK(fabsf(game.feet.x)<=31.41f && game.feet.z>=-29.41f && game.feet.z<=57.41f);
-        hash=hashPixel(hash,unsigned(100*(game.feet.x+32))+game.shots*41+game.score*127+game.ammo);
+        CHECK(fabsf(game.feet.x)<=63.41f && game.feet.z>=-73.41f && game.feet.z<=101.41f);
+        hash=hashPixel(hash,unsigned(100*(game.feet.x+64))+game.shots*41+game.score*127+game.ammo);
     }
     CHECK(game.screen==Screen::Score&&game.step==3600&&game.shots>300);
     begin(game);
@@ -134,7 +134,7 @@ static void sound(){
         }
     }
     CHECK(peak>.1f);
-    puts("PCM: 8 clips, 48000 Hz, 6-channel planar and interleaved stereo checked");
+    puts("PCM: 11 clips, 48000 Hz, 6-channel planar and interleaved stereo checked");
 }
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));

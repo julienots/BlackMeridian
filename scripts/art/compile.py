@@ -66,13 +66,28 @@ def write_texture(f,tex):
 yard()
 for kind in range(3):armory.carbine(kind)
 operator_mesh.generate()
-for ids in ((2,3,4),(20,3,4),(21,3,4),range(30,36)):
+armory.support()
+for ids in ((2,3,4),(20,3,4),(21,3,4),(70,73,4),(71,74,4),(72,75,4),range(30,36)):
     print('model',ids[0],sum(len(v)//3 for (m,t),v in parts.items() if m in ids),'triangles')
 armory.targets()
 armory.interface()
 review.bake()
 front.build()
 polar.build()
+# Coarser geometry for distant operators. Merge vertices within 3 cm and
+# keep the original UVs, colors and joint origins of surviving triangles.
+def simplify(vertices,grid):
+    arr=np.array(vertices,dtype=np.float32).reshape(-1,3,8)
+    pos=arr[:,:,:3]
+    original=pos.copy()
+    pos[:]=np.round(pos/grid)*grid
+    area=np.cross(pos[:,1]-pos[:,0],pos[:,2]-pos[:,0])
+    if grid>.1: pos[:]=original
+    return arr[np.sum(area*area,axis=1)>1e-10].reshape(-1,8)
+for (model,mat),vertices in list(parts.items()):
+    if 30<=model<=35:
+        lod=simplify(vertices,.031)
+        if len(lod):parts[model+50,mat]=lod
 # Cluster static triangles into spatial batches. Keep articulated meshes intact.
 batches=[]
 for (model,mat),vertices in parts.items():
@@ -82,17 +97,21 @@ for (model,mat),vertices in parts.items():
             tri=vertices[i:i+3]
             x=sum(v[0] for v in tri)/3
             z=sum(v[2] for v in tri)/3
-            key=(int(max(0,min(3,(x+32)//16))),int(max(0,min(5,(z+30)//15))))
+            key=(int(max(0,min(7,(x+64)//16))),int(max(0,min(10,(z+74)//16))))
             if model==60:key=(int(max(0,min(3,(x+48)//24))),int(max(0,min(5,(z+52)//22))))
             groups.setdefault(key,[]).extend(tri)
     else:
         groups[0]=vertices
     for v in groups.values():
+        if model in (1,50):
+            coarse=simplify(v,.28)
+            if len(coarse):
+                batches.append((90 if model==1 else 91,mat,coarse))
         batches.extend((model,mat,v[i:i+60000]) for i in range(0,len(v),60000))
-assert len(batches)<=768 and max(len(polar.walls),len(front.walls),len(obstacles))<=160
+assert len(batches)<=1800 and max(len(polar.walls),len(front.walls),len(obstacles))<=300
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:
-    f.write(struct.pack(order+'3I',0x424d3307,len(names),len(batches)))
+    f.write(struct.pack(order+'3I',0x424d3308,len(names),len(batches)))
     for name in names:write_texture(f,material(name))
     for model,mat,vertices in batches:
         assert len(vertices)%3==0
@@ -101,12 +120,23 @@ with target.open('wb') as f:
     for cover in (obstacles,front.walls,polar.walls):
         f.write(struct.pack(order+'I',len(cover)))
         for bounds in cover:f.write(struct.pack(order+'5f',*bounds))
-        navigation.bake(f,order,cover,48 if cover is polar.walls else 32)
+        navigation.bake(f,order,cover,48 if cover is polar.walls else 64)
     navigation.loadout(f,order)
+    clips=[]
     for name in ('rifle','magazine','impact','left','right','smg','precision','selector'):
         with wave.open('assets/sound/'+name+'.wav') as source:
             assert (source.getframerate(),source.getnchannels(),source.getsampwidth())==(48000,1,2)
             n=source.getnframes()
             f.write(struct.pack(order+'I',n))
-            f.write(np.frombuffer(source.readframes(n),'<i2').astype(order+'i2').tobytes())
+            clip=np.frombuffer(source.readframes(n),'<i2')
+            clips.append(clip)
+            f.write(clip.astype(order+'i2').tobytes())
+    # Layered variations of our licensed recordings. Offline resampling at 48 kHz.
+    for primary,secondary,rate,delay in ((6,1,.85,11760),(0,6,.83,350),(5,0,1.08,156)):
+        clip=clips[primary]
+        end=min(96000,max(int(len(clip)/rate),delay+len(clips[secondary])))
+        signal=np.interp(np.arange(end)*rate,np.arange(len(clip)),clip,right=0)*.83
+        signal[delay:]+=.43*np.pad(clips[secondary],(0,end))[:end-delay]
+        f.write(struct.pack(order+'I',end))
+        f.write(np.clip(signal,-32768,32767).astype(order+'i2').tobytes())
 print('field:',sys.argv[2],sum(len(v)//3 for _,_,v in batches),'triangles',len(batches),'batches',target.stat().st_size,'bytes')

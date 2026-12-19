@@ -23,16 +23,16 @@ Animation rigide sans capture de mouvement, IK des pieds ni ragdoll. Des glissem
 
 ## Contrôle console réservé au propriétaire
 
-- [ ] 1. Depuis Aurora, lancer le nouveau dossier complet sur clé FAT32 en 720p. Vérifier le chargement puis le titre.
-- [ ] 2. Faire ↑ ← pour Crête polaire puis ↓ ← A pour explorer.
-- [ ] 3. Traverser vers les deux galeries puis tester les limites au nord et au sud, les collisions et la lisibilité de la neige.
-- [ ] 4. Start puis B pour revenir au menu. Depuis Exploration, faire deux fois gauche puis A pour Domination.
-- [ ] 5. Vérifier le plan A, B, C, la barre de capture et le gel du compteur quand un ennemi entre dans le cercle.
-- [ ] 6. Tester LT, RT, recharge, changement des trois armes, vibrations et tirs spatialisés.
-- [ ] 7. Attendre le classement puis rejouer. Vérifier la remise à zéro des scores et des drapeaux.
-- [ ] 8. Tester le cercle de Mini Royale et une caisse de protection dans la neige.
-- [ ] 9. Revenir aux tranchées puis au quai. Contrôler le 3 contre 3, les trois duos et le stand.
-- [ ] 10. Noter les FPS pendant les combats, tester la pause par déconnexion puis quitter avec Back et récupérer default.log si disponible.
+- [ ] 1. Lancer depuis Aurora sur clé FAT32 avec le dossier complet de la 0.3.7 en 720p. Attendre le menu.
+- [ ] 2. Faire ↑ → ↓ → pour choisir Ligne de Cendre en Équipes 6 vs 6 puis ↓ ← A pour le Delta 3.
+- [ ] 3. Appuyer brièvement sur RT et vérifier le passage de 27 à 24. Tester LT, le son et les vibrations.
+- [ ] 4. Faire ← pour le Bastion 75. Tenir RT, recharger puis changer avec ← pour le Ressac 8.
+- [ ] 5. Tirer trois fois, presser X et interrompre avec RT après une cartouche. Observer la pompe et la douille rouge.
+- [ ] 6. Vérifier les cinq alliés bleus, six adversaires et douze lignes de classement. Noter les FPS en plein combat.
+- [ ] 7. Essayer Exploration, Start pour le plan, puis les fermes, les épaves et les passages des deux lignes de défense.
+- [ ] 8. Sur Quai 07 XL, contrôler la collision des docks et des cuves puis essayer Mini Royale à douze.
+- [ ] 9. Tester le contrôle des drapeaux en Domination sur Crête polaire puis les trois duos et le stand.
+- [ ] 10. Vérifier la pause par déconnexion et le retour au menu, quitter avec Back et récupérer default.log si disponible.
 
 ## Scène témoin 0.3.1
 
@@ -115,3 +115,22 @@ Le replay PC --polar propose trois vues générales, trois détails, le menu, la
 | Sol lumineux sous les galeries | Ombres au sol précalculées |
 
 Le relief montagneux est un panorama. Les bâtiments sont fermés, les échelles décoratives, la neige ne se déforme pas et le sol reste horizontal. Les câbles et les tubes supérieurs sont décoratifs. Les compteurs de rendu décrivent les lots soumis sur les vues mesurées. Mesurer la mémoire et les FPS sur Xbox.
+
+## 0.3.7 • Grand front
+
+La commande --arsenal place la caméra PC dans six secteurs en exploration. Les trois premières vues montrent les docks et le flanc des épaves. Les trois suivantes montrent les éjections de près. Les trois dernières ouvrent les fiches du menu. Les positions sont imposées pour comparer les rendus. Utiliser --match pour la mêlée et --polar pour le classement complet à douze.
+
+| Observation | Modification ou limite |
+|---|---|
+| Acier des nouvelles armes trop plat | Même éclairage de bord que le Fracture |
+| Cartouches latérales du Ressac sans amorce | Culots et amorces en relief |
+| Œilleton noir sur fond sombre | Bague métallique sur la face arrière |
+| Pieds de visée lisses | Boulons traversants et molette crantée |
+| Hausse du Bastion trop uniforme | Repères et vis de réglage |
+| Capot du Delta peu lisible | Rainures, attaches et repères latéraux |
+| Approvisionnement trop semblable entre armes | Cartouches individuelles pour le Ressac et boîte à bande mobile du Bastion |
+| Portée des tirs du Ressac mal décrite au menu | Nombre de plombs et dégâts par plomb sur sa fiche |
+| Rails décalés sur le plan après agrandissement | Recalcul en coordonnées du terrain |
+| Ancien panneau de score limité à sept lignes | Douze places et rangs à deux chiffres |
+
+Les silhouettes des épaves restent sommaires, particulièrement dans le contre-jour. Les fermes se ressemblent et les mains partagent une animation de base. Les reflets restent précalculés. Le test de deux heures, les mesures en conditions réelles et la validation visuelle du témoin restent à faire.

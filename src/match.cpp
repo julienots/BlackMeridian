@@ -1,7 +1,7 @@
 #include "field.hpp"
 #include "sound.hpp"
 namespace bm {
-Weapon weapons[3];
+Weapon weapons[weaponCount];
 namespace {
 // Grow a reverse breadth-first tree only until this bot can reach its goal.
 // Retain the frontier across steps. A new destination discards that tree.
@@ -27,7 +27,7 @@ struct Route {
         return next[from]==maxCells?from:next[from];
     }
 };
-Route routes[6];
+Route routes[botLimit];
 float squared(Vec d){return d.x*d.x+d.z*d.z;}
 }
 unsigned Arena::nearest(Vec p) const {
@@ -53,11 +53,11 @@ float angle(float a){return atan2f(sinf(a),cosf(a));}
 constexpr Vec shoulder{0,1.48f,0};
 }
 bool Arena::load(FILE* f,bool large){
-    static_assert(sizeof(Weapon)==44&&sizeof(Point)==24);
+    static_assert(sizeof(Weapon)==52&&sizeof(Point)==24);
     if(fread(&total,4,1,f)!=1||total<2200||total>maxCells||
        fread(cells,sizeof(Point),total,f)!=total)return false;
     for(unsigned i=0;i<total;i++){
-        if(!(fabsf(cells[i].x)<=(large?47:31) && fabsf(cells[i].z-14)<=(large?65:43)))return false;
+        if(!(fabsf(cells[i].x)<=(large?47:63) && fabsf(cells[i].z-14)<=(large?65:87)))return false;
         for(auto n:cells[i].links)if(n>=total)return false;
     }
     for(auto& path:routes)path.destination=maxCells;
@@ -67,7 +67,7 @@ bool Arena::load(FILE* f,bool large){
 }
 bool loadWeapons(FILE* f){
     if(fread(weapons,sizeof weapons,1,f)!=1)return false;
-    for(auto& w:weapons)if(w.name[15]||!w.capacity||w.capacity>50||w.reload<20||w.reload>300||
+    for(auto& w:weapons)if(w.name[15]||!w.capacity||w.capacity>90||!w.pellets||w.pellets>9||!w.burst||w.burst>3||w.reload<20||w.reload>300||
         !w.interval||w.interval>90||!w.power||w.power>150||!(w.zoom>0&&w.zoom<.8f))return false;
     return true;
 }
@@ -101,8 +101,10 @@ bool Game::finished() const {
     return maxKills()>=15;
 }
 void Game::startMatch(){
-    constexpr Vec spawns[]={{-3,0,10},{3,0,15},{-21,0,17},{24,0,22},{0,0,38},{9,0,-13}};
-    constexpr Vec scattered[]={{-23,0,9},{22,0,8},{-16,0,32},{18,0,37},{-2,0,49},{14,0,-19}};
+    constexpr Vec spawns[]={{-3,0,10},{3,0,15},{-21,0,17},{24,0,22},{0,0,38},{9,0,-13},
+        {-22,0,-12},{19,0,45},{-24,0,43},{18,0,3},{-11,0,24}};
+    constexpr Vec scattered[]={{-23,0,9},{22,0,8},{-16,0,32},{18,0,37},{-2,0,49},{14,0,-19},
+        {-26,0,-17},{26,0,-5},{-24,0,48},{23,0,49},{-9,0,2}};
     constexpr Vec pairs[]={{5,0,-6},{-24,0,31},{-18,0,36},{23,0,36},{27,0,31}};
     auto scale=[&](Vec p){return Vec{p.x*extent(),0,14+(p.z-14)*extent()};};
     if(control()){
@@ -114,10 +116,11 @@ void Game::startMatch(){
         eye.pos=feet+Vec{0,1.7f,0};
         centerCell=arena().nearest({0,0,14});
         center=arena().node(centerCell);
-        constexpr Vec drops[]={{-2,0,-13},{-19,0,9},{19,0,24},{-6,0,39},{9,0,6}};
+        constexpr Vec drops[]={{-2,0,-17},{-19,0,9},{19,0,24},{-6,0,39},{9,0,6}};
         for(int i=0;i<5;i++)supplies[i]=arena().node(arena().nearest(scale(drops[i])));
     }
-    constexpr Vec squads[]={{-8,0,-3},{9,0,-4},{-16,0,33},{0,0,29},{16,0,31}};
+    constexpr Vec squads[]={{-8,0,-3},{9,0,-4},{-20,0,-7},{20,0,-8},{0,0,4},
+        {-16,0,33},{0,0,29},{16,0,31},{-24,0,24},{24,0,25},{7,0,39}};
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
         b.cell=b.next=arena().nearest(scale(triad()?pairs[i]:teams()?squads[i]:last()?scattered[i]:spawns[i]));b.goal=random()%arena().total;
@@ -228,18 +231,18 @@ void Game::ai(){
             unsigned candidate=random()%arena().total;
             Vec p=arena().node(candidate);
             float separation=10000;
-            for(int j=0;j<=6;j++){
-                if((j!=6&&j>=botCount())||owner==j||(j==6?revive:bots[j].respawn))continue;
-                Vec opponent=j==6?feet:bots[j].pos;
+            for(int j=0;j<=playerId;j++){
+                if((j!=playerId&&j>=botCount())||owner==j||(j==playerId?revive:bots[j].respawn))continue;
+                Vec opponent=j==playerId?feet:bots[j].pos;
                 separation=fminf(separation,squared(opponent-p));
             }
             // Prefer a covered approach within running distance of action.
             float value=separation<100?separation-500:-fabsf(sqrtf(separation)-17.f);
             if(value<=best)continue;
-            for(int j=0;j<=6;j++){
-                if(owner==j||(j!=6&&j>=botCount())||side(j)==side(owner))continue;
-                if(j==6?revive:bots[j].respawn)continue;
-                Vec enemy=j==6?eye.pos:bots[j].pos+shoulder;
+            for(int j=0;j<=playerId;j++){
+                if(owner==j||(j!=playerId&&j>=botCount())||side(j)==side(owner))continue;
+                if(j==playerId?revive:bots[j].respawn)continue;
+                Vec enemy=j==playerId?eye.pos:bots[j].pos+shoulder;
                 if(squared(p-enemy)<26*26&&arena().clear(p+shoulder,enemy))value-=18;
             }
             if(value>best){best=value;cell=candidate;}
@@ -247,11 +250,11 @@ void Game::ai(){
         return cell;
     };
     if(revive&&!--revive){
-        feet=arena().node(spawn(6)); velocity={};
+        feet=arena().node(spawn(playerId)); velocity={};
         eye.pos=feet+Vec{0,1.7f,0};eye.yaw=atan2f(-feet.x,14-feet.z);eye.pitch=0;
         hp=100;damage=rest=0;ads=crouch=kick=spring=0;slide=flash=swap=reload=0;
-        for(unsigned j=0;j<3;j++)stock[j]=weapons[j].capacity;
-        ammo=stock[gun];
+        for(unsigned j=0;j<weaponCount;j++)stock[j]=weapons[j].capacity;
+        ammo=stock[gun];burstLeft=casing=0;
     }
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
@@ -271,18 +274,18 @@ void Game::ai(){
         if(b.stagger)--b.stagger;
         if(b.muzzle)--b.muzzle;
         if(b.radar)--b.radar;
-        auto alive=[&](int j){return j==6?!revive:!bots[j].respawn;};
-        auto centre=[&](int j){return j==6?eye.pos-Vec{0,.17f,0}:bots[j].pos+shoulder;};
+        auto alive=[&](int j){return j==playerId?!revive:!bots[j].respawn;};
+        auto centre=[&](int j){return j==playerId?eye.pos-Vec{0,.17f,0}:bots[j].pos+shoulder;};
         Vec origin=b.pos+shoulder;
         if(b.enemy>=0&&!alive(b.enemy)){b.enemy=-1;b.focus=0;}
         if((step+i)%6==0){
-            float best=26*26;
+            float best=38*38;
             int chosen=-1;
-            for(int j=0;j<=6;j++){
-                if((j!=6&&j>=botCount())||i==j||side(i)==side(j)||!alive(j))continue;
+            for(int j=0;j<=playerId;j++){
+                if((j!=playerId&&j>=botCount())||i==j||side(i)==side(j)||!alive(j))continue;
                 Vec pos=centre(j),r=pos-origin;
                 float d=squared(r);
-                if((j==6?flash>0:bots[j].muzzle>0)&&d<15*15){
+                if((j==playerId?flash>0:bots[j].muzzle>0)&&d<15*15){
                     b.memory=pos;b.heard=100;
                 }
                 if(d>best||d<.01f)continue;
@@ -325,7 +328,7 @@ void Game::ai(){
             }
             if(control()){
                 // Split up for the opening, rotate to an unsecured flag when held.
-                int target=ally(i)?i*2:i-2;
+                int target=ally(i)?i%3:(i-5)%3;
                 int camp=ally(i)?1:-1;
                 for(int j=0;j<2&&posts[target].owner==camp&&!posts[target].contested;j++)
                     target=(target+1)%3;
@@ -367,13 +370,13 @@ void Game::ai(){
         remoteShot(offset.length(),pan,arena().clear(origin,eye.pos));
         float accuracy=limit(.53f+.105f*difficulty-distance*.018f,.12f,.88f);
         if(float(random()%1000) >= accuracy*1000)continue;
-        int& health=b.enemy==6?hp:bots[b.enemy].hp;
+        int& health=b.enemy==playerId?hp:bots[b.enemy].hp;
         health-=22;
-        if(b.enemy==6){damage=20;rest=152;bearing=atan2f(offset.x,offset.z);}
+        if(b.enemy==playerId){damage=20;rest=152;bearing=atan2f(offset.x,offset.z);}
         else bots[b.enemy].stagger=5;
         if(health<=0){
             ++b.kills;
-            if(b.enemy==6){++deaths;revive=94;flash=marker=0;}
+            if(b.enemy==playerId){++deaths;revive=94;flash=marker=0;}
             else bots[b.enemy].respawn=114;
             b.enemy=-1;b.focus=0;
             if(finished()){screen=Screen::Score;return;}
@@ -410,19 +413,20 @@ void Game::showRivals(const Matrix& vp,Vec light) const {
         root=root*move({0,.245f*fall-bend,0})*turn(0,(i%2?1.54f:-1.55f)*fall,.18f*fall);
         constexpr Vec colors[]={{1.05f,1.01f,.96f},{.79f,.89f,1.02f},{1.17f,1.09f,.93f},
             {.95f,1.08f,1.01f},{.84f,.87f,.9f},{1.12f,1.03f,.88f}};
-        Vec tint=triad()&&side(i)==2?Vec{1.31f,1.14f,.46f}:(teams()||triad())?(ally(i)?Vec{.57f,1.06f,1.49f}:Vec{1.24f,.86f,.69f}):colors[i];
+        Vec tint=triad()&&side(i)==2?Vec{1.31f,1.14f,.46f}:(teams()||triad())?(ally(i)?Vec{.57f,1.06f,1.49f}:Vec{1.24f,.86f,.69f}):colors[i%6];
         Vec tone=Vec{light.x*tint.x,light.y*tint.y,light.z*tint.z}*(b.stagger?1.28f:1.04f);
         Matrix torso=root*move({0,1,0})*turn(.037f*walk,.016f*b.stagger-(b.muzzle?.04f:0))*move({0,-1,0});
-        scene.show(30,torso,tone);
-        scene.show(31,torso*move({0,1.55f,.08f})*turn(-.045f*walk)*move({0,-1.55f,-.08f}),tone);
+        unsigned lod=d.dot(d)>400?50:0;
+        scene.show(lod+30,torso,tone);
+        scene.show(lod+31,torso*move({0,1.55f,.08f})*turn(-.045f*walk)*move({0,-1.55f,-.08f}),tone);
         if(b.muzzle>3)scene.show(37,torso,{2,1.6f,1},0);
         for(int leg=0;leg<2;leg++){
             float phase=(leg?1.f:-1.f)*walk;
             float lift=fmaxf(0,(leg?1.f:-1.f)*cosf(b.phase))*stride;
             Matrix thigh=root*turn(b.legs)*move({0,.875f,0})*turn(0,phase*stride+.5f*lift)*move({0,-.875f,0});
             Matrix shin=thigh*move({0,.485f,.02f})*turn(0,-lift*1.38f)*move({0,-.485f,-.02f});
-            scene.show(32+leg*2,thigh,tone);
-            scene.show(33+leg*2,shin,tone);
+            scene.show(lod+32+leg*2,thigh,tone);
+            scene.show(lod+33+leg*2,shin,tone);
         }
     }
 }

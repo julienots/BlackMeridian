@@ -1,5 +1,8 @@
 [
-  {"name":"FRACTURE 06","capacity":30,"interval":6,"reload":96,"power":35,"kick":0.94,"spread":0.002,"zoom":0.392},
-  {"name":"SILEX 9","capacity":40,"interval":4,"reload":76,"power":24,"kick":0.7,"spread":0.004,"zoom":0.24},
-  {"name":"ISOBAR 12","capacity":12,"interval":19,"reload":118,"power":74,"kick":1.59,"spread":0.001,"zoom":0.62}
+  {"name":"FRACTURE 06","capacity":30,"interval":6,"reload":96,"power":35,"kick":0.94,"spread":0.002,"zoom":0.392,"pellets":1,"burst":1},
+  {"name":"SILEX 9","capacity":40,"interval":4,"reload":76,"power":24,"kick":0.7,"spread":0.004,"zoom":0.24,"pellets":1,"burst":1},
+  {"name":"ISOBAR 12","capacity":12,"interval":19,"reload":118,"power":74,"kick":1.59,"spread":0.001,"zoom":0.62,"pellets":1,"burst":1},
+  {"name":"RESSAC 8","capacity":8,"interval":44,"reload":33,"power":21,"kick":2.24,"spread":0.043,"zoom":0.19,"pellets":9,"burst":1},
+  {"name":"BASTION 75","capacity":75,"interval":7,"reload":187,"power":39,"kick":1.11,"spread":0.006,"zoom":0.27,"pellets":1,"burst":1},
+  {"name":"DELTA 3","capacity":27,"interval":5,"reload":86,"power":33,"kick":0.79,"spread":0.003,"zoom":0.36,"pellets":1,"burst":3}
 ]

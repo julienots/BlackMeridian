@@ -26,7 +26,7 @@ void trigger(Sound s){__atomic_fetch_or(&pending,1u<<s,__ATOMIC_RELEASE);}
 void mix(float* out,unsigned count,bool planar){
     static unsigned cursor;
     unsigned mask=__atomic_exchange_n(&pending,0,__ATOMIC_ACQUIRE);
-    constexpr float gain[]={.79f,.43f,.50f,.29f,.29f,.62f,.96f,.32f};
+    constexpr float gain[]={.79f,.43f,.50f,.29f,.29f,.62f,.96f,.32f,.93f,.81f,.77f};
     for(unsigned i=0;i<SoundCount;i++)if(mask&(1u<<i))
         channels[cursor++%16]={clips+i,0,gain[i]/32768,0,1,0,0};
     unsigned tail=__atomic_load_n(&writer,__ATOMIC_ACQUIRE);

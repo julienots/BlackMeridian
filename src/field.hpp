@@ -21,9 +21,10 @@ Matrix lens(float fov);
 struct Vertex { Vec position, color; float u,v; };
 struct Primitive { unsigned model, texture, count; };
 struct Cover {float x,z,w,d,height;};
-constexpr unsigned maxWalls=160;
+constexpr unsigned maxWalls=300,maxBatches=1800,weaponCount=6;
+constexpr int botLimit=11,playerId=botLimit;
 struct Bounds { Vec center,half; bool visible(const Matrix&) const; };
-constexpr unsigned maxCells=12500;
+constexpr unsigned maxCells=22400;
 struct Point {float x,z; uint16_t links[8];};
 struct Arena {
     Cover walls[maxWalls]{};
@@ -36,8 +37,9 @@ struct Arena {
 };
 struct Scene {
     Arena maps[3];
-    Bounds bounds[768]{};
-    Primitive parts[768]{};
+    unsigned first[96]{},next[maxBatches]{};
+    Bounds bounds[maxBatches]{};
+    Primitive parts[maxBatches]{};
     unsigned batches{},triangles{},imageBytes{};
     mutable unsigned draws{},submitted{};
     bool load(const char* path="assets/field.bin");
@@ -68,8 +70,9 @@ struct Weapon {
     char name[16];
     unsigned capacity,interval,reload,power;
     float kick,spread,zoom;
+    unsigned pellets,burst;
 };
-extern Weapon weapons[3];
+extern Weapon weapons[weaponCount];
 struct Rival {
     Vec pos{},memory{};
     float yaw=0,phase=0,speed=0,legs=0;
@@ -84,7 +87,7 @@ struct Game {
     unsigned mapIndex() const {return review||mode==Mode::Range?0:map;}
     bool trenches() const {return mapIndex()==1;}
     bool polar() const {return mapIndex()==2;}
-    float extent() const {return polar()?1.5f:1.f;}
+    float extent() const {return polar()?1.5f:2.f;}
     const Arena& arena() const {return scene.maps[mapIndex()];}
     bool review=false,holster=false;
     unsigned row=0;
@@ -112,10 +115,10 @@ struct Game {
     float radius() const {return 58.f*extent()-(58.f*extent()-1.5f)*limit((float(step)-600)/4800,0,1);}
     bool exposed(Vec p) const {return (p-center).length()>radius();}
     bool storm();
-    int botCount() const { return teams()||triad()?5:6; }
+    int botCount() const { return triad()?5:botLimit; }
     int side(int i) const {
-        if(triad())return i==6?0:(i+1)/2;
-        if(teams())return i<2||i==6?0:1;
+        if(triad())return i==playerId?0:(i+1)/2;
+        if(teams())return i<5||i==playerId?0:1;
         return i;
     }
     bool ally(int i) const {return (triad()||teams())&&side(i)==0;}
@@ -123,11 +126,11 @@ struct Game {
     unsigned teamScore(bool ours) const;
     unsigned survivors() const;
     bool finished() const;
-    unsigned difficulty=1,gun=0,stock[3]{30,40,12},seed=47;
+    unsigned difficulty=1,gun=0,stock[weaponCount]{30,40,12,8,75,27},seed=47;
     unsigned kills=0,deaths=0,revive=0,damage=0,rest=0,frag=0,swap=0;
     float bearing=0;
     int hp=100;
-    Rival bots[6]{};
+    Rival bots[botLimit]{};
     unsigned random();
     unsigned maxKills() const;
     unsigned duration() const {return !match()?3600:teams()||triad()?7200:royale()?6300:5400;}
@@ -149,7 +152,9 @@ struct Game {
     Target target(int i) const;
     void tick(Input in,float dt);
     void update(Pad p,unsigned edge);
+    unsigned burstLeft=0,casing=0;
     void shoot();
+    void ray(Camera c);
     void draw(Text text) const;
 };
 }

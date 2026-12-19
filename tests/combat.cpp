@@ -12,6 +12,43 @@ static void press(Game& g,unsigned key){
     g.tick(input,dt);
     g.tick({},dt);
 }
+static void arsenal(){
+    Game burst;
+    burst.mode=Mode::Range;
+    burst.gun=5;
+    press(burst,A);
+    Input trigger{};trigger.pad.rt=255;
+    burst.tick(trigger,dt);
+    CHECK(burst.burstLeft==2&&burst.ammo==26);
+    for(int i=0;i<24;i++)burst.tick({},dt);
+    CHECK(!burst.burstLeft&&burst.ammo==24&&burst.shots==3);
+    burst.tick(trigger,dt);
+    press(burst,Left);
+    CHECK(!burst.burstLeft&&burst.gun==4&&burst.ammo==75);
+    for(int i=0;i<20;i++)burst.tick({},dt);
+    press(burst,Right);
+    CHECK(burst.ammo==23);
+    Game pump;
+    pump.gun=3;
+    press(pump,A);
+    pump.bots[0].pos={0,0,3};
+    pump.eye.pitch=-.15f;
+    pump.shoot();
+    CHECK(pump.hits>=5&&pump.kills==1&&pump.ammo==7&&!pump.casing);
+    for(int i=0;i<15;i++)pump.tick({},dt);
+    CHECK(pump.casing&&pump.shots==1);
+    Game tube;
+    tube.mode=Mode::Range;tube.gun=3;
+    press(tube,A);
+    tube.ammo=3;
+    press(tube,X);
+    for(unsigned i=0;i<weapons[3].reload;i++)tube.tick({},dt);
+    CHECK(tube.ammo==4&&tube.reload>0);
+    tube.tick(trigger,dt);
+    CHECK(!tube.reload&&tube.shots==1&&tube.ammo==3);
+    puts("Pump: single-shell reload interrupted by trigger");
+    puts("Arsenal: 3-round burst, interruption, belt capacity, magazine memory, buckshot and ejection checked");
+}
 static void rules(){
     Game inspect;
     press(inspect,RS);
@@ -34,10 +71,10 @@ static void rules(){
     CHECK(g.match()&&g.difficulty==2);
     press(g,A);
     CHECK(g.screen==Screen::Playing);
-    for(unsigned i=1;i<=3;i++){
+    for(unsigned i=1;i<=weaponCount;i++){
         press(g,Y);
         for(int j=0;j<20;j++)g.tick({},dt);
-        CHECK(g.gun==i%3&&g.ammo==weapons[g.gun].capacity);
+        CHECK(g.gun==i%weaponCount&&g.ammo==weapons[g.gun].capacity);
     }
     press(g,Start);
     CHECK(g.screen==Screen::Pause);
@@ -62,7 +99,7 @@ static void rules(){
     CHECK(g.revive==1);
     g.tick({},dt);
     CHECK(g.hp==100&&!g.revive);
-    puts("FFA: mode, difficulty, 3 weapons, pause, cover, headshot, victory, restart, respawn checked");
+    puts("FFA: mode, difficulty, 6 weapons, pause, cover, headshot, victory, restart, respawn checked");
 }
 static unsigned longest,finished,frags,totalSteps,visits[4];
 static unsigned simulate(unsigned seed,bool stats){
@@ -70,8 +107,8 @@ static unsigned simulate(unsigned seed,bool stats){
     g.difficulty=seed%4;
     g.seed=seed;
     press(g,A);
-    Vec last[6]{};
-    unsigned idle[6]{};
+    Vec last[botLimit]{};
+    unsigned idle[botLimit]{};
     unsigned h=hashSeed;
     Input input{};
     while(g.screen==Screen::Playing){
@@ -81,7 +118,7 @@ static unsigned simulate(unsigned seed,bool stats){
         input.pad.buttons=(g.step%260==0)?Y:0;
         g.tick(input,dt);
         CHECK(g.step<=5400&&g.ammo<=weapons[g.gun].capacity);
-        for(unsigned j=0;j<6;j++){
+        for(unsigned j=0;j<botLimit;j++){
             auto& b=g.bots[j];
             if(b.respawn){idle[j]=0;continue;}
             if((b.pos-last[j]).dot(b.pos-last[j])<.09f)++idle[j];
@@ -89,16 +126,16 @@ static unsigned simulate(unsigned seed,bool stats){
             CHECK(idle[j]<=180);
             if(idle[j]>longest)longest=idle[j];
             if(stats&&g.step>600&&b.speed>0){
-                if(b.pos.x< -22)visits[0]++;
-                if(b.pos.x>22)visits[1]++;
-                if(b.pos.z>42)visits[2]++;
-                if(b.pos.z< -15)visits[3]++;
+                if(b.pos.x< -32)visits[0]++;
+                if(b.pos.x>32)visits[1]++;
+                if(b.pos.z>58)visits[2]++;
+                if(b.pos.z< -30)visits[3]++;
             }
             if(g.step%10==0)for(unsigned w=0;w<scene.maps[0].wallCount;w++){
                 auto& c=scene.maps[0].walls[w];
                 CHECK(fabsf(b.pos.x-c.x)>=c.w*.5f+.25f||fabsf(b.pos.z-c.z)>=c.d*.5f+.25f);
             }
-            h=hashPixel(h,unsigned((b.pos.z+31)*50)+b.kills*67+b.hp);
+            h=hashPixel(h,unsigned((b.pos.z+75)*50)+b.kills*67+b.hp);
         }
     }
     CHECK(g.screen==Screen::Score&&(g.step==g.duration()||g.maxKills()>=15));
@@ -113,9 +150,9 @@ static unsigned simulate(unsigned seed,bool stats){
 static void expandedRules(){
     Game menu;
     press(menu,Right);
-    CHECK(menu.teams()&&menu.botCount()==5);
+    CHECK(menu.teams()&&menu.botCount()==botLimit);
     press(menu,Down);
-    press(menu,Left);
+    press(menu,Right);press(menu,Right);
     CHECK(menu.row==1&&menu.gun==2);
     press(menu,Down);press(menu,Right);
     CHECK(menu.difficulty==2);
@@ -146,9 +183,9 @@ static void expandedRules(){
     team.mode=Mode::Teams;
     press(team,A);
     team.bots[0].pos={0,0,3};
-    team.bots[2].pos={0,0,6};
+    team.bots[5].pos={0,0,6};
     team.shoot();
-    CHECK(team.bots[0].hp==100&&team.bots[2].hp<=0&&team.teamScore(true)==1);
+    CHECK(team.bots[0].hp==100&&team.bots[5].hp<=0&&team.teamScore(true)==1);
     team.bots[1].kills=29;
     CHECK(team.finished()&&team.teamScore(false)==0);
     Game last;
@@ -165,7 +202,7 @@ static void expandedRules(){
             Game g;
             g.mode=mode;g.seed=seed;g.difficulty=seed%4;
             press(g,A);
-            bool dead[6]{};
+            bool dead[botLimit]{};
             while(g.screen==Screen::Playing){
                 g.tick({},dt);
                 CHECK(g.step<=g.duration());
@@ -218,7 +255,7 @@ static void frontRules(){
         Game ring;
         ring.map=front;ring.mode=Mode::Royale;
         press(ring,A);
-        CHECK(ring.radius()==58&&!ring.exposed(ring.feet));
+        CHECK(ring.radius()==116&&!ring.exposed(ring.feet));
         ring.collect(ring.supplies[0],ring.hp,true);
         CHECK(ring.collected==1&&ring.hp==140&&ring.protectionNotice>0);
         ring.hp=100;
@@ -240,16 +277,16 @@ static void frontRules(){
         for(int i=0;i<180;i++)ring.tick({},dt);
         CHECK(ring.screen==Screen::Score&&ring.deaths<=1);
         press(ring,A);
-        CHECK(ring.radius()==58&&ring.hp==100&&ring.trenches()==front);
+        CHECK(ring.radius()==116&&ring.hp==100&&ring.trenches()==front);
         for(auto mode:{Mode::Triad,Mode::Royale}){
             unsigned longestRun=0,seed=0;
             for(unsigned k=1;k<=25;k++){
                 Game g;
                 g.map=front;g.mode=mode;g.seed=k;
                 press(g,A);
-                bool down[6]{};
-                Vec last[6]{};
-                unsigned idle[6]{};
+                bool down[botLimit]{};
+                Vec last[botLimit]{};
+                unsigned idle[botLimit]{};
                 while(g.screen==Screen::Playing){
                     g.tick({},dt);
                     for(int i=0;i<g.botCount();++i){
@@ -294,12 +331,12 @@ static void polarRules(){
         Game g;
         g.map=k;g.mode=Mode::Control;
         press(g,A);
-        CHECK(g.control()&&g.teams()&&g.botCount()==5);
+        CHECK(g.control()&&g.teams()&&g.botCount()==botLimit);
         for(auto& b:g.bots)b.respawn=2;
         g.feet=g.arena().node(g.posts[1].cell);
         for(int t=1;t<=240;t++){g.step=t;g.capturePosts();}
         CHECK(g.posts[1].owner==1&&g.teamScore(true)==1);
-        g.bots[2].respawn=0;g.bots[2].pos=g.feet;
+        g.bots[5].respawn=0;g.bots[5].pos=g.feet;
         g.step=360;g.capturePosts();
         CHECK(g.posts[1].contested&&g.teamScore(true)==1);
         g.revive=1;
@@ -312,10 +349,10 @@ static void polarRules(){
             Game game;
             game.mode=Mode::Control;game.map=k;game.seed=seed;
             press(game,A);
-            Vec pos[5]{};unsigned idle[5]{};
+            Vec pos[botLimit]{};unsigned idle[botLimit]{};
             while(game.screen==Screen::Playing){
                 game.tick({},dt);
-                for(int i=0;i<5;i++){
+                for(int i=0;i<game.botCount();i++){
                     auto& b=game.bots[i];
                     if(b.respawn){idle[i]=0;continue;}
                     if((pos[i]-b.pos).length()>.3f){pos[i]=b.pos;idle[i]=0;}
@@ -338,6 +375,7 @@ int main(){
     CHECK(win);
     auto context=SDL_GL_CreateContext(win);
     CHECK(context&&rendererOpen());
+    arsenal();
     rules();
     expandedRules();
     frontRules();
@@ -350,7 +388,7 @@ int main(){
     }
     for(unsigned n:visits)CHECK(n>0);
     printf("XL bot ticks after 10 s: W=%u E=%u N=%u S=%u\n",visits[0],visits[1],visits[2],visits[3]);
-    printf("FFA: 100 matches without drawing, 6 bots each, 4 duplicate seeds, hash=%08x\n",replayHash);
+    printf("FFA: 100 matches without drawing, 11 bots each, 4 duplicate seeds, hash=%08x\n",replayHash);
     printf("Bot kills=%u, limit reached=%u, timer=%u, ticks=%u, longest <0.3m=%u ticks (limit 180)\n",frags,finished,100-finished,totalSteps,longest);
     rendererClose();
     SDL_GL_DeleteContext(context);

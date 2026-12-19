@@ -8,7 +8,7 @@
 
 namespace bm {
 static XsdkTexture images[20];
-static volatile uint32_t* streams[768];
+static volatile uint32_t* streams[maxBatches];
 static XsdkShader vertex,pixel;
 static XsdkSamplerState filter;
 static XsdkDepthStencilState depth;

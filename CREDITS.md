@@ -56,3 +56,7 @@ Géométrie des tranchées, abris, bois calcinés, obstacles, fortifications, ca
 - [Lago Disola](https://polyhaven.com/a/lago_disola), Andreas Mischok, Poly Haven, CC0. Panorama JPG réduit à 4 096 × 2 048 pour les sources puis 2 048 × 1 024 en jeu. Utilisé aussi pour les reflets des lunettes.
 - [Snow 03](https://polyhaven.com/a/snow_03), Rob Tuytel, Poly Haven, CC0. Couleur et normales OpenGL en 1 024 × 1 024, ombrage précalculé.
 - Station de recherche, paraboles, mâts, galeries, balises et neige en mouvement créés pour le jeu dans scripts/art/polar.py. Autres matériaux et sons repris du projet.
+
+## Grand front • 0.3.7
+
+Créations originales du projet dans scripts/art/armory.py, front.py et yard.py pour les trois armes supplémentaires, leurs pièces mobiles, les douilles, les fermes, les épaves et les extensions portuaires. Les surfaces réemploient les matériaux déjà crédités. Les trois nouveaux tirs sont des variations par superposition et rééchantillonnage des enregistrements existants à 48 kHz, préparées dans scripts/art/compile.py. Aucun nouvel enregistrement ni modèle tiers.

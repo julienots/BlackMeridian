@@ -27,8 +27,8 @@ def atmosphere():
     g.model=1
 
 def ground():
-    xs=np.linspace(-32,32,97)
-    zs=np.linspace(-30,58,133)
+    xs=np.linspace(-64,64,129)
+    zs=np.linspace(-74,102,177)
     x,z=np.meshgrid(xs,zs)
     light=np.ones_like(x)
     ao=np.ones_like(x)
@@ -280,20 +280,25 @@ def outer():
                   (3,-25,4),(-11,-15,3.8),(15,-6,4.2),(-12,36,3.2),(3,35,3.2)]:
         barrier(x,z,w)
     # Lower walls close the actual perimeter, not the former combat area.
-    for z in (-29.94,57.94):
-        box(0,1.4,z,64,2.8,.12,wall,CAST,3)
-        for x in range(-31,32,3):
+    for z in (-73.94,101.94):
+        box(0,1.4,z,128,2.8,.12,wall,CAST,3)
+        for x in range(-63,64,3):
             tube((x,0,z),(x,4.28,z),.064,steel,segments=6)
-        for y in (3,3.42,3.9,4.2):tube((-32,y,z),(32,y,z),.028,black,segments=4)
+        for y in (3,3.42,3.9,4.2):tube((-64,y,z),(64,y,z),.028,black,segments=4)
 
 
 def yard():
     atmosphere()
     hangar(0,64,32,12,8)
-    hangar(-37,9,10,29,6.2)
-    hangar(37,19,10,27,7.3)
+    hangar(-39,12,10,21,6.2)
+    hangar(39,19,10,23,7.3)
     hangar(0,-36,32,12,6)
-    crane(-23,66,21,1); crane(38,51,17,-1)
+    for x,z,h,s in [(-23,66,21,1),(38,51,17,-1),(48,-51,20,-1),(-51,-25,19,1)]:
+        crane(x,z,h,s)
+        for k in (-1,1):
+            for l in (-1,1):
+                obstacles.append((x+2.3*k,z+2*l,.78,.72,h))
+                box(x+2.3*k,.47,z+2*l,.78,.94,.72,wall,CAST,1.3,.09)
     outer()
     for i in range(5):
         h=3.9+.68*i
@@ -301,15 +306,16 @@ def yard():
         for z in range(10,29,3):
             tube((-31.56,h,z),(-31.56,h,z+.095),.192,zinc,segments=12)
     for x,z,h in [(-36,33,12),(36,35,11),(39,42,15),(-39,29,18),(36,-1,13)]:
+        obstacles.append((x,z,5.9,5.9,h))
         tube((x,0,z),(x,h,z),2.9,(1.08,1.15,1.15),CAST,segments=32,scale=6)
         for y in (h-.25,h*.56,h*.31):tube((x,y,z),(x,y+.15,z),2.99,steel,segments=32)
         tube((x,h,z),(x,h+1.3,z),2.96,steel,segments=32,r2=.8)
         tube((x,h,z),(x,h+3,z),.35,steel)
-    for x in (-31.9,31.9):
-        box(x,1.42,14,.28,2.84,88,wall,CAST)
+    for x in (-63.9,63.9):
+        box(x,1.42,14,.28,2.84,176,wall,CAST)
         for y in (2.96,3.36,3.8,4.25):
-            tube((x,y,-30),(x,y,58),.032,black)
-        for z in range(-30,59,3):
+            tube((x,y,-74),(x,y,102),.032,black)
+        for z in range(-74,103,3):
             tube((x,0,z),(x,4.36,z),.066,steel)
         for z in (2,22):
             tube((x,0,z),(x,8,z),.14,steel,r2=.073)
@@ -363,4 +369,33 @@ def yard():
                 end=(x+sin(angle)*(1+t*.23)+i*.052,.026+.012*i,z+(cos(angle)-1)*(.54+.08*t))
                 tube(last,end,.024,black if not i else (.34,.205,.117),segments=6,caps=False)
                 last=end
+    # Dry docks, sheltered maintenance apron and fuel terminal outside the old fence.
+    for x,z in [(-47,60),(50,74),(-47,-54),(37,-34),(-12,89),(20,-61)]:
+        hangar(x,z,16,12,7.5)
+    for x,z in [(-54,8),(-48,24),(-56,39),(52,8),(52,31),(49,55),
+                (-23,-47),(-12,-63),(24,75),(32,89)]:
+        tank(x,z,8+(x+z)%6)
+    for x,z in [(-24,80),(6,84),(54,-16),(-40,-8),(-29,-62),(10,-52),(-43,85),(33,-60),(-32,53)]:
+        for i in (-1,1):
+            X=x+3*i
+            container(X,z,0,red if i<0 else blue)
+            if x%2==0 and i<0:container(X,z,2.58,(.73,.67,.53))
+    for x,z in [(-54,-11),(-39,-30),(52,-38),(37,-11),(47,18),(-43,43),
+                (35,68),(11,70),(-9,78),(5,94),(-49,76),(52,91),(-31,93),
+                (-12,-48),(4,-56),(36,-45),(-57,-64),(-36,-44),(54,-62)]:
+        barrier(x,z,5.4)
+    for x in (-60,-32,31,60):
+        for z in range(-69,100,5):
+            box(x,.008,z,.135,.009,3.8,(1.38,.93,.22),CAST,2)
+    for z in (-67,-42,72,97):
+        for x in range(-57,60,5):
+            box(x,.008,z,3.75,.008,.135,(1.37,1.34,1.24),CAST,2)
+    for x,z in [(-53,82),(47,-6),(-32,-42),(21,92)]:
+        for j in (-1,1):
+            X=x+j*6
+            obstacles.append((X,z,.74,.74,6))
+            box(X,3,z,.74,6,.74,paint,RUST,1.8)
+            for i in range(3):box(X,.3+i*.42,z,.77,.15,.77,black)
+        box(x,6,z,13,.83,1.2,paint,CAST)
+        cable((x-6,5.5,z),(x+6,5.5,z),1)
     ground()

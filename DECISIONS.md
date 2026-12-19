@@ -93,3 +93,12 @@ Le premier assemblage 0.3.5 utilisait une instruction PowerPC rldic dans Scene::
 - L’agrandissement et les objectifs poursuivent la version solo demandée. La validation visuelle du témoin et les essais matériels restent ouverts. Le multijoueur et les modes de campagne restent hors de cette livraison.
 
 Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin du décor. Une comparaison avec les trois identifiants de carte générait une instruction rldic dans Scene::show, ignorée par Xenia Canary.
+
+## 0.3.7 • Grand front
+
+- J3 continue avant validation artistique. Étendre le quai et les tranchées de 64 × 88 à 128 × 176 m, autour du même centre. Conserver Crête polaire à 96 × 132 m pour proposer aussi un trajet court. Les murs, graphes de navigation et plans suivent ces limites.
+- Limiter le combat à onze bots et un humain. Cinq alliés contre six ennemis en Équipes et Domination. La règle des trois duos reste à six personnes. Le premier ravitaillement de Mini Royale reste à environ huit mètres du départ sur les deux cartes agrandies. L’IA repère une cible visible à 38 m au maximum.
+- Ajouter trois armes de fonctions différentes. Le Ressac tire neuf plombs déterministes par cartouche. Au stand, la précision compte les pressions qui touchent. Le Bastion dispose de 75 coups et d’une recharge longue. Le Delta termine sa rafale au relâchement de RT. Changer d’arme ou recharger l’interrompt.
+- Le format 0x424d3308 étend les données avec le nombre de plombs et la longueur de rafale par tir. Les onze sons sont préparés au build. Changer ensemble XEX et assets. Aucun ajout de bibliothèque console.
+- Répartir le terrain en lots de 16 mètres, indexés par modèle au chargement. Au-delà de 32 mètres de profondeur, retirer les petits triangles du terrain en conservant les coordonnées des sommets restants. Partager les limites entre versions d’un même lot pour éviter les trous aux transitions. Alléger les soldats à partir de 20 m. Conserver tous les détails de l’arme et des mains.
+- Les buffers CPU sources de textures et de sommets représentent respectivement 86 682 304 et 77 063 808 octets. Ces tailles de données ne mesurent ni le pic d’allocation ni le débit de la console. L’image FAT32 de vérification passe à 192 Mio.

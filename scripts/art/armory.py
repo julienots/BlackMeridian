@@ -254,3 +254,150 @@ def interface():
         for bit,(x,y,w,h) in enumerate(((1,0,12,3),(11,1,3,11),(11,13,3,11),(1,22,12,3),(0,13,3,11),(0,1,3,11),(1,11,12,3))):
             if mask & (1<<bit):
                 g.quad(WHITE,[(a/14,b/25,0) for a,b in [(x,y),(x+w,y),(x+w,y+h),(x,y+h)]],[(1,1,1)]*4,[(0,0)]*4)
+
+def support():
+    # Three distinct upper assemblies. The shared sleeve uses the same grip datum.
+    for model,coat in [(70,(.47,.37,.27)),(71,(.38,.43,.285)),(72,(.31,.405,.48))]:
+        g.model=model
+        block(0,-.013,.16,.054,.064,.244,oxide,.009)
+        block(0,-.006,.32,.073,.079,.218,coat,.009)
+        block(0,-.062,.302,.048,.095,.061,rubber,.01)
+        for side in (-1,1):
+            block(.037*side,.004,.334,.005,.038,.15,steel)
+            for i in range(4):
+                z=.26+i*.047
+                rod((side*.038,.006,z),(side*.042,.006,z),.0058,oxide,12)
+                rod((side*.042,.006,z),(side*.043,.006,z),.0025,rim,6)
+            block(.04*side,-.025,.375,.004,.007,.063,rubber)
+        block(0,.035,.339,.052,.011,.197,rubber)
+        for i in range(19):block(0,.044,.252+.01*i,.045,.009,.006,steel)
+        # Receiver pins, rail stops, trigger guard and textured grip.
+        for side in (-1,1):
+            for i in range(13):
+                block(side*.024,-.042-i*.0046,.305,.002,.002,.043,oxide,.0004)
+            for i in range(6):
+                z=.26+.028*i
+                block(side*.033,.024,z,.011,.014,.017,rubber)
+                rod((side*.038,.024,z),(side*.041,.024,z),.0053,steel,16)
+                rod((side*.041,.024,z),(side*.0415,.024,z),.0032,rubber,6)
+            rod((side*.012,-.087,.327),(side*.012,-.087,.381),.004,steel)
+            rod((side*.012,-.087,.381),(side*.012,-.043,.39),.004,steel)
+        rod((0,-.046,.361),(0,-.071,.35),.005,steel)
+        rod((0,-.071,.35),(0,-.077,.355),.005,steel)
+        # Recessed cross bolts and captive thumbwheel below the sight.
+        for side in (-1,1):
+            for z in (.274,.32):
+                rod((0,.048,z),(side*.034,.048,z),.007,oxide,20)
+                rod((side*.034,.048,z),(side*.036,.048,z),.005,steel,20)
+                rod((side*.036,.048,z),(side*.0365,.048,z),.003,rubber,6)
+        rod((-.023,.058,.301),(-.057,.058,.301),.014,oxide,32)
+        rod((-.057,.058,.301),(-.058,.058,.301),.009,rim,28)
+        rod((-.058,.058,.301),(-.059,.058,.301),.006,rubber,6)
+        for i in range(24):
+            y=.058+.014*sin(i*pi/12)
+            z=.301+.014*cos(i*pi/12)
+            rod((-.056,y,z),(-.043,y,z),.001,steel,6)
+        if model==70:
+            # Tubular magazine, ventilated rib, brass bead, spare shells and ghost ring.
+            rod((0,.009,.41),(0,.009,.951),.022,steel,28)
+            rod((0,-.03,.403),(0,-.03,.821),.019,oxide,24)
+            for z in (.458,.773,.815,.929):
+                rod((0,.009,z),(0,.009,z+.014),.024,oxide,24)
+            block(0,.036,.69,.018,.012,.51,oxide)
+            for k in range(13):block(0,.029,.455+.039*k,.019,.012,.012,rubber)
+            sleeve(0,.009,.949,.963,.023,.005,oxide)
+            block(0,.064,.289,.019,.049,.036,steel)
+            sleeve(0,.099,.272,.302,.024,.004,rubber)
+            block(0,.066,.895,.009,.048,.015,steel)
+            rod((0,.094,.89),(0,.094,.905),.004,brass,12)
+            sleeve(0,.099,.269,.273,.0248,.002,steel)
+            for i in range(5):
+                z=.288+.026*i
+                rod((-.058,.034,z),(-.058,.0346,z),.008,oxide,20)
+                rod((-.058,.0346,z),(-.058,.035,z),.0048,rim,20)
+                rod((-.058,.035,z),(-.058,.0354,z),.0016,rubber,10)
+            block(-.047,.001,.34,.02,.041,.148,oxide)
+            for i in range(5):
+                z=.288+.026*i
+                rod((-.058,-.03,z),(-.058,.026,z),.012,(.81,.135,.078))
+                rod((-.058,.022,z),(-.058,.034,z),.0127,brass)
+            g.model=73
+            rod((0,-.017,.53),(0,-.017,.739),.039,(.5,.27,.11),14)
+            for i in range(14):
+                z=.538+.013*i
+                rod((0,-.017,z),(0,-.017,z+.004),.04,rubber,14)
+        elif model==71:
+            # Belt-fed gun with ammunition box and folding carry handle.
+            block(0,-.008,.454,.102,.107,.253,coat,.014)
+            block(0,.032,.395,.116,.031,.247,oxide,.007)
+            block(0,.056,.355,.076,.027,.154,steel)
+            for s in (-1,1):
+                block(.042*s,.097,.38,.008,.072,.062,oxide)
+                block(.042*s,.127,.38,.012,.015,.072,steel)
+            rod((0,.003,.55),(0,.003,1.023),.019,steel,26)
+            for i in range(23):
+                z=.556+.011*i
+                rod((0,.003,z),(0,.003,z+.007),.035,oxide,14)
+            for s in (-1,1):
+                rod((s*.047,.018,.515),(s*.047,.135,.59),.006,steel)
+                rod((s*.025,-.025,.806),(s*.044,-.061,.61),.007,oxide)
+            rod((-.051,.135,.59),(.051,.135,.59),.014,rubber,18)
+            sleeve(0,.003,.97,1.031,.026,.008,oxide)
+            block(0,.05,.79,.012,.087,.024,oxide)
+            block(0,.098,.79,.006,.009,.013,brass)
+            for i in range(12):
+                block(0,.049,.443+i*.008,.094,.008,.004,steel,.001)
+            for s in (-1,1):
+                for i in range(3):
+                    y=.076+i*.023
+                    rod((s*.042,y,.349),(s*.042,y,.346),.0052,rim,14)
+                    rod((s*.042,y,.346),(s*.042,y,.345),.003,oxide,6)
+                block(s*.042,.114,.345,.003,.014,.003,brass)
+            g.model=74
+            block(-.022,-.122,.451,.16,.146,.119,coat,.009)
+            for i in range(3):block(-.022,-.068-.051*i,.451,.164,.009,.126,steel)
+            for i in range(10):
+                a=i*.185
+                x=-.048-.071*sin(a)
+                y=.013-.071*(1-cos(a))
+                rod((x,y,.325),(x,y,.397),.0076,brass,12)
+                rod((x,y,.359),(x,y,.368),.0086,oxide,12)
+                rod((x,y,.397),(x,y,.421),.0074,(.84,.47,.23),10,.001)
+        else:
+            # Burst carbine, broad shielded prism with open centre and short shroud.
+            block(0,-.036,.429,.066,.11,.08,steel,.007)
+            block(0,.008,.567,.076,.076,.298,coat,.013)
+            rod((0,.006,.684),(0,.006,.868),.026,rubber,24)
+            for j in range(9):
+                z=.729+j*.014
+                rod((0,.006,z),(0,.006,z+.008),.028,steel,22)
+            for s in (-1,1):
+                for i in range(12):
+                    z=.484+i*.018
+                    block(.037*s,.011,z,.005,.017,.013,rubber)
+                    block(.028*s,.043,z,.011,.004,.009,steel)
+                block(s*.042,.099,.328,.013,.087,.066,oxide,.004)
+                rod((s*.041,.143,.326),(s*.024,.16,.326),.009,steel)
+                block(s*.041,.129,.29,.006,.007,.006,brass)
+                rod((s*.042,.082,.342),(s*.062,.082,.342),.015,oxide)
+            block(0,.159,.326,.057,.016,.067,oxide)
+            block(0,.056,.336,.093,.017,.115,steel)
+            for i in range(8):block(-.026+i*.007,.059,.276,.003,.005,.004,brass)
+            for s in (-1,1):
+                for i in range(7):
+                    y=.071+i*.01
+                    block(s*.042,y,.294,.014,.004,.005,steel,.001)
+                for y in (.072,.145):
+                    rod((s*.042,y,.294),(s*.042,y,.291),.005,steel,18)
+                    rod((s*.042,y,.291),(s*.042,y,.29),.003,rubber,6)
+                rod((s*.031,.151,.293),(s*.031,.151,.289),.004,rim,14)
+            g.model=75
+            block(0,-.128,.428,.054,.137,.071,oxide,.008)
+            for i in range(6):block(0,-.132,.4+.011*i,.056,.086,.005,steel)
+            block(0,-.2,.428,.063,.021,.079,rubber)
+    # Ejected brass and spent red shell, in camera space.
+    for model,length,r in ((76,.043,.005),(77,.066,.011)):
+        g.model=model
+        rod((0,0,0),(0,0,length),r,brass if model==76 else (.78,.09,.04))
+        rod((0,0,0),(0,0,.009),r*1.11,brass)
+        rod((0,0,length),(0,0,length+.001),r*.79,rubber)

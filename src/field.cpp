@@ -32,8 +32,8 @@ Matrix Camera::view(float fov,bool sky) const {
 
 static bool loadData(FILE* f,Scene& s,void* scratch){
     unsigned header[3];
-    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3307 || !header[1] ||
-       header[1]>20 || !header[2] || header[2]>768) return false;
+    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3308 || !header[1] ||
+       header[1]>20 || !header[2] || header[2]>maxBatches) return false;
     for(unsigned i=0;i<header[1];i++){
         unsigned spec[3];
         if(fread(spec,sizeof spec,1,f)!=1) return false;
@@ -48,6 +48,7 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
         }
     }
     s.batches=header[2];
+    for(auto& head:s.first)head=0;
     for(unsigned i=0;i<s.batches;i++){
         Primitive& p=s.parts[i];
         if(fread(&p,sizeof p,1,f)!=1||!p.count||p.count>65535||p.count%3||p.texture>=header[1])return false;
@@ -64,6 +65,14 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
         }
         s.bounds[i]={(low+high)*.5f,(high-low)*.5f};
         s.triangles+=p.count/3;
+        if(p.model>=96)return false;
+        // A distant tile immediately precedes its detailed mesh. Share bounds
+        // so both passes agree on the transition, even at grazing angles.
+        if(i&&((p.model==1&&s.parts[i-1].model==90)||(p.model==50&&s.parts[i-1].model==91)))
+            s.bounds[i-1]=s.bounds[i];
+        unsigned parent=p.model==57||p.model==91?50:p.model==90?1:p.model;
+        s.next[i]=s.first[parent];
+        s.first[parent]=i+1;
     }
     static_assert(sizeof(Cover)==20);
     for(auto& arena:s.maps){
@@ -93,16 +102,17 @@ bool Bounds::visible(const Matrix& vp) const {
     return true;
 }
 void Scene::show(unsigned model,const Matrix& matrix,Vec gain,float haze,bool cull) const {
-    for(unsigned i=0;i<batches;i++)
-        if(parts[i].model==model||(model==50&&parts[i].model==57)){
+    for(unsigned link=first[model];link;link=next[link-1]){
+            unsigned i=link-1;
             if(cull&&!bounds[i].visible(matrix))continue;
-            if(parts[i].model==57){
+            if(model==1||model==50){
                 // Depth of the nearest box corner in camera space.
                 const float* m=matrix.m;
                 Vec n{m[3],m[7],m[11]};
                 const auto& b=bounds[i];
                 float radius=fabsf(n.x)*b.half.x+fabsf(n.y)*b.half.y+fabsf(n.z)*b.half.z;
-                if(n.dot(b.center)+m[15]-radius>23)continue;
+                float depth=n.dot(b.center)+m[15]-radius;
+                if(parts[i].model==57?depth>23:(parts[i].model>=90)!=(depth>32))continue;
             }
             ++draws;submitted+=parts[i].count/3;
             renderPart(i,matrix,gain,haze);

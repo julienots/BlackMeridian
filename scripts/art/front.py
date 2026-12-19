@@ -131,7 +131,7 @@ def ruin(x,z,length,side=False):
         if i%2:tube((X,2.25+h,Z),(X+u(-.3,.3),2.7+h,Z+.11),.033,iron,RUST,4)
 
 def ground():
-    xs=np.linspace(-33,33,111);zs=np.linspace(-31,59,151)
+    xs=np.linspace(-65,65,131);zs=np.linspace(-75,103,179)
     X,Z=np.meshgrid(xs,zs)
     light=np.ones_like(X)
     ao=np.ones_like(X)
@@ -208,13 +208,14 @@ def build():
     for x,z in [(-30,34),(29,12),(-21,-6),(23,-26),(28,55),(-30,-18)]:
         walls.append((x,z,.83,.83,6))
         dead_tree(x,z,u(4,8))
+    flanks()
     # Shattered tree line beyond the earthworks.
     for i in range(55):
         a=i*2*pi/55
-        x=sin(a)*u(51,78);z=14+cos(a)*u(65,97)
+        x=sin(a)*u(108,124);z=14+cos(a)*u(134,148)
         dead_tree(x,z,u(5,18))
         tube((x,-3,z),(x,u(1,6),z),13,dirt,SAND,8,4,6)
-    for x,z in [(-13,70),(37,61),(-49,31),(6,-42)]:
+    for x,z in [(-13,110),(70,61),(-89,31),(6,-83)]:
         for i in range(6):
             X=x+3.2*i
             h=u(3.4,11) if i!=2 else 14.5
@@ -227,7 +228,7 @@ def build():
                 box(X,2+3*j,z,3.29,1.68,3.84,(.06,.05,.04))
             for j in range(3):
                 tube((X+j*.48-.72,h-.3,z+1),(X+j*.61-.61,h+u(.25,1.96),z+1.3),.062,iron,segments=4)
-    for x,z,w,d in ((0,-30.6,67,1),(0,58.6,67,1),(-32.6,14,1,91),(32.6,14,1,91)):
+    for x,z,w,d in ((0,-74.6,131,1),(0,102.6,131,1),(-64.6,14,1,179),(64.6,14,1,179)):
         box(x,.62,z,w,1.24,d,dirt,SAND,1.8)
         for i in range(int(max(w,d)/1.5)):
             X=x+(-w/2+1.5*i if w>1 else 0)
@@ -288,3 +289,45 @@ def build():
     for i in range(62):
         x,y,z=u(-13,13),u(-7,9),u(-13,13)
         face([(x,y,z),(x+.037,y+.01,z),(x+.019,y+.047,z+.03),(x,y+.02,z+.03)],(.77,.74,.66))
+
+def flanks():
+    # Destroyed farmhouses with open doors and a blast wall on one side.
+    for x,z in [(-49,-54),(-48,-14),(-46,24),(-46,70),(41,-47),(47,-6),(46,34),(46,80),(-16,82),(21,67),(5,-54)]:
+        ruin(x-3.85,z,5);ruin(x+3.85,z,5)
+        ruin(x-6,z+3.6,6,True)
+        ruin(x+6,z+6.6,6,True)
+        ruin(x-2,z+9,8)
+        for j in (-1,1):
+            X=x+j*3
+            tube((X,2.51,z),(x,4.11,z),.136,wood,timber,5)
+            for i in range(4):
+                face([(X+j*i*.7,2.66-i*.08,z),(X+j*(i+1)*.7,2.57-i*.08,z),
+                      (X+j*(i+1)*.7,2.57-i*.08,z+3.5),(X+j*i*.7,2.66-i*.08,z+u(2,4))],wood,timber,1.3,(0,1,0))
+        for _ in range(32):
+            a=x+u(-6,6);b=z+u(-.98,1.37)
+            tube((a,-.06,b),(a+.07,u(.015,.23),b),u(.13,.41),ash,CAST,5,.078)
+    # A second broken trench line to the south and the north.
+    for z in (-65,-43,62,92):
+        for X in (-27,19):
+            bank(X-8,X+8,z-3,z+2,u(1.63,2.24))
+    for z in (-29,9,53,85):
+        for x in (-55,54):
+            bank(x-3,x+3,z-6,z+6,1.69)
+    for x,z in [(-36,-41),(36,-29),(-39,5),(38,11),(36,55),(-38,49),(-5,73),(9,85),(-4,-35),(25,-53),(-16,-54)]:
+        sandbags(x,z,6,False,4)
+        dead_tree(x+1.5,z+.02,u(4,8))
+    # Burned-out tracked hulls. Static cover, with the collapsed turret inside the footprint.
+    for x,z,a in [(-43,-32,.45),(45,14,-.38),(-34,88,-.25),(6,65,.4),(24,-37,.51)]:
+        walls.append((x,z,3.74,7.55,2.25))
+        box(x,.85,z,3.54,1.09,7.44,iron,RUST,2,.34)
+        box(x,1.32,z,3.55,.37,7.21,(.35,.37,.31),CAST,2,.26)
+        tube((x,1.42,z),(x,2.21,z),1.64,(.45,.42,.33),RUST,10,1.04,2)
+        tube((x,2.21,z),(x,2.37,z),.54,iron,RUST,12)
+        tube((x,1.89,z),(x+2*a,1.66,z+3.64),.134,iron,RUST,8,.096)
+        for s in (-1,1):
+            X=x+1.68*s
+            for i in range(7):
+                Z=z-2.95+.97*i
+                tube((X,.56,Z),(X+s*.19,.56,Z),.47,iron,RUST,10)
+                tube((X+s*.19,.56,Z),(X+s*.22,.56,Z),.21,ash,RUST,8)
+            for i in range(18):box(X,.12,z-3.4+.4*i,.41,.13,.36,iron,RUST)
