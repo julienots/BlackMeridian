@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 img=$work/usb.img
 python3 -m zipfile -e "$archive" "$work/Games"
-truncate -s 192M "$img"
+truncate -s 512M "$img"
 mkfs.fat -F 32 -n BMTEST "$img"
 mcopy -i "$img" -s "$work/Games" ::/
 mkdir "$work/readback"
