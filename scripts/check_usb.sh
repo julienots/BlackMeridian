@@ -33,7 +33,7 @@ for name, digest in hashes.items():
 if (root / 'assets/theme.bin').stat().st_size != 32:
     raise SystemExit('Invalid theme')
 with (root / 'assets/field.bin').open('rb') as field:
-    if field.read(4) != bytes.fromhex('424d3309'):
+    if field.read(4) != bytes.fromhex('424d330a'):
         raise SystemExit('Wrong field format or endianness')
 print(f'FAT32: {len(names)} files identical, Games/BlackMeridian, source {manifest["source"]}')
 PY
