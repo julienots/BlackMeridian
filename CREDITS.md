@@ -50,3 +50,9 @@ Géométrie originale des cuves, rails, wagons, portiques, transformateurs et de
 ## 0.3.5 • Ligne de Cendre
 
 Géométrie des tranchées, abris, bois calcinés, obstacles, fortifications, caisses et ruines créée pour BLACK MERIDIAN dans scripts/art/front.py. Ciel de fumée et grain du bois procéduraux originaux. Les autres surfaces reprennent les textures CC0 déjà créditées. Aucun nouvel enregistrement audio.
+
+## 0.3.6 • Crête polaire
+
+- [Lago Disola](https://polyhaven.com/a/lago_disola), Andreas Mischok, Poly Haven, CC0. Panorama JPG réduit à 4 096 × 2 048 pour les sources puis 2 048 × 1 024 en jeu. Utilisé aussi pour les reflets des lunettes.
+- [Snow 03](https://polyhaven.com/a/snow_03), Rob Tuytel, Poly Haven, CC0. Couleur et normales OpenGL en 1 024 × 1 024, ombrage précalculé.
+- Station de recherche, paraboles, mâts, galeries, balises et neige en mouvement créés pour le jeu dans scripts/art/polar.py. Autres matériaux et sons repris du projet.

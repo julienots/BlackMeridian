@@ -6,14 +6,16 @@ import numpy as np
 from PIL import Image
 from geometry import parts
 from yard import yard,obstacles
-import front, armory, wave, navigation, operator_mesh, review
+import polar, front, armory, wave, navigation, operator_mesh, review
 
 root=Path('assets/materials')
 target=Path(sys.argv[1])
 order={'big':'>','little':'<'}[sys.argv[2]]
 names=['white','concrete_layers_02','asphalt_02','metal_plate_02','blue_metal_plate',
-       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth','anodized','webbing','firebreak','timber']
+       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth','anodized','webbing','firebreak','timber','snow_03','lago_disola']
 def material(name):
+    if name=='lago_disola':
+        return Image.open(root/'lago_disola.jpg').convert('RGB').resize((2048,1024),Image.Resampling.LANCZOS)
     if name in ("firebreak","timber"):return front.texture(name)
     if name in ('anodized','webbing'):
         rng=np.random.default_rng(907)
@@ -44,6 +46,10 @@ def material(name):
     n=np.array(Image.open(root/(name+'-nor_gl.jpg')).convert('RGB'),dtype=np.float32)/127.5-1
     # Bake raking light from the normal scan into the diffuse response.
     value=np.clip(.97+n[:,:,0]*.78+n[:,:,1]*.6+(.55*(n[:,:,2]-1)),.27,1.65)
+    if name=='snow_03':
+        # Preserve shadow detail in the albedo and soften the micro-normal response.
+        base=base*.39+np.array([142,148,153],dtype=np.float32)
+        value=.66+.34*value
     return Image.fromarray(np.clip(base*value[:,:,None],0,255).astype('uint8'))
 
 def write_texture(f,tex):
@@ -66,34 +72,36 @@ armory.targets()
 armory.interface()
 review.bake()
 front.build()
+polar.build()
 # Cluster static triangles into spatial batches. Keep articulated meshes intact.
 batches=[]
 for (model,mat),vertices in parts.items():
     groups={}
-    if model in (1,50,57):
+    if model in (1,50,57,60):
         for i in range(0,len(vertices),3):
             tri=vertices[i:i+3]
             x=sum(v[0] for v in tri)/3
             z=sum(v[2] for v in tri)/3
             key=(int(max(0,min(3,(x+32)//16))),int(max(0,min(5,(z+30)//15))))
+            if model==60:key=(int(max(0,min(3,(x+48)//24))),int(max(0,min(5,(z+52)//22))))
             groups.setdefault(key,[]).extend(tri)
     else:
         groups[0]=vertices
     for v in groups.values():
         batches.extend((model,mat,v[i:i+60000]) for i in range(0,len(v),60000))
-assert len(batches)<=512 and max(len(front.walls),len(obstacles))<=160
+assert len(batches)<=768 and max(len(polar.walls),len(front.walls),len(obstacles))<=160
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:
-    f.write(struct.pack(order+'3I',0x424d3306,len(names),len(batches)))
+    f.write(struct.pack(order+'3I',0x424d3307,len(names),len(batches)))
     for name in names:write_texture(f,material(name))
     for model,mat,vertices in batches:
         assert len(vertices)%3==0
         f.write(struct.pack(order+'3I',model,mat,len(vertices)))
         f.write(np.asarray(vertices,dtype=order+'f4').tobytes())
-    for cover in (obstacles,front.walls):
+    for cover in (obstacles,front.walls,polar.walls):
         f.write(struct.pack(order+'I',len(cover)))
         for bounds in cover:f.write(struct.pack(order+'5f',*bounds))
-        navigation.bake(f,order,cover)
+        navigation.bake(f,order,cover,48 if cover is polar.walls else 32)
     navigation.loadout(f,order)
     for name in ('rifle','magazine','impact','left','right','smg','precision','selector'):
         with wave.open('assets/sound/'+name+'.wav') as source:

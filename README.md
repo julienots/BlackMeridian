@@ -1,8 +1,14 @@
 # BLACK MERIDIAN • J3
 
-FPS solo sur Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTAG sous Aurora. La validation sur console appartient au propriétaire. L'exécutable homebrew est non signé. Utiliser uniquement une console déjà préparée, hors Xbox Live.
+FPS solo sur Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTAG sous Aurora. La validation sur console appartient au propriétaire. L'exécutable homebrew est non signé. Utiliser uniquement une console déjà préparée, hors Xbox Live.
 
 ![Mêlée au Quai 07, capture PC du moteur](docs/qa/j3/match-04.png)
+
+## Crête polaire • 96 × 132 m
+
+Depuis le menu initial, **↑ ←** sélectionne Crête polaire. **↓** revient à la ligne Mode. Depuis Mêlée, **← ← ← A** lance Domination et **← A** lance Exploration. Les laboratoires numérotés et leurs paraboles permettent de se repérer. Les deux galeries relient les passages de flanc. Les portes des bâtiments sont fermées. La carte est accessible dans tous les modes sauf le stand. L’inspection reste au quai.
+
+En Domination, le joueur et deux alliés bleus affrontent trois bots rouges. Entrer dans le cercle de 3,5 m de rayon autour de A, B ou C avec une ligne de vue sur le centre. Tenir trois secondes pour prendre un point neutre, six secondes pour retourner un point adverse. La présence des deux camps suspend la capture et le décompte sur ce point. Chaque drapeau contrôlé et non contesté rapporte un point toutes les deux secondes. Les éliminations ne comptent pas dans le score d’équipe. Start affiche le plan avec les trois repères.
 
 ## Ligne de Cendre • 64 × 88 m
 
@@ -10,11 +16,11 @@ Au démarrage, appuyer sur **↑** pour aller directement à **Carte**, puis sur
 
 Suivre les planches dans la tranchée centrale pour rejoindre les abris. Les passages entre les talus rejoignent les deux flancs et leurs ruines. Les crêtes sont des obstacles. Le stand et l’inspection restent au quai.
 
-En Mini Royale, le cercle orange sur le radar et le plan délimite la zone sûre. Des balises rouges indiquent sa limite sur le terrain. En dehors du cercle, un signe + doré indique la direction du centre. Le rayon décroît de 58 à 1,5 m entre 10 et 90 secondes de jeu. Hors zone, perte de 12 PV par seconde puis 25 dans les quinze dernières secondes. Les croix vertes signalent cinq caisses à usage unique. Passer au contact avec 100 PV ou moins pour gagner 40 PV. Les bots ont le même droit de ramassage.
+En Mini Royale, le cercle orange sur le radar et le plan délimite la zone sûre. Des balises rouges indiquent sa limite sur le terrain. En dehors du cercle, un signe + doré indique la direction du centre. Le rayon initial de 58 m (87 m sur Crête polaire) décroît à 1,5 m entre 10 et 90 secondes de jeu. Hors zone, perte de 12 PV par seconde puis 25 dans les quinze dernières secondes. Les croix vertes signalent cinq caisses à usage unique. Passer au contact avec 100 PV ou moins pour gagner 40 PV. Les bots ont le même droit de ramassage.
 
 ## Quai 07 XL • 64 × 88 m
 
-Pour visiter la carte au calme, depuis Mêlée, appuyer une fois sur **←** sur la ligne Mode puis sur **A**. Au départ, la halle est en face, les cuves à gauche, les trains à droite et le poste électrique derrière. **Start** affiche le plan avec votre position et la direction du regard en jaune. Le nord reste en haut. Start reprend le jeu. Les cinq modes de combat utilisent cette même extension.
+Pour visiter la carte au calme, depuis Mêlée, appuyer une fois sur **←** sur la ligne Mode puis sur **A**. Au départ, la halle est en face, les cuves à gauche, les trains à droite et le poste électrique derrière. **Start** affiche le plan avec votre position et la direction du regard en jaune. Le nord reste en haut. Start reprend le jeu. Les six modes de combat utilisent cette même extension.
 
 **Mise à jour USB** • Remplacer ensemble le dossier assets et default.xex. Les anciens fichiers field.bin sont incompatibles. Garder la sauvegarde de la version précédente hors du chemin scanné par Aurora.
 
@@ -29,6 +35,7 @@ Utiliser la croix directionnelle de la manette ou les flèches du clavier. **Hau
 | Élimination | Sept participants, une vie par personne. La partie se termine pour vous dès la mort ou quand vous restez seul en vie. Égalité entre survivants au bout de 90 secondes. |
 | 3 Duos | Trois équipes de deux. Le joueur et son allié en bleu affrontent les rouges et les dorés. Sans tir allié. Vingt éliminations par équipe ou meilleur score à 120 s. |
 | Mini Royale | Sept participants, une vie, cinq caisses, zone qui rétrécit. Dernier en vie, égalité entre survivants au bout de 105 s. |
+| Domination | Trois contre trois, trois objectifs. Premier à 60 points ou meilleur score après 120 secondes. |
 | Exploration | Promenade sans adversaire ni chronomètre. |
 | Stand de tir | Sept cibles, 60 secondes pour améliorer son score. |
 
@@ -36,13 +43,13 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.3.5.0.
+Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.3.6.0.
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 
 ## Installer le ZIP
 
-1. Télécharger [BlackMeridian-J3-Temoin.zip](https://github.com/julienots/BlackMeridian/releases/download/v0.3.5/BlackMeridian-J3-Temoin.zip) dans les fichiers de la version 0.3.5. Les archives « Source code » contiennent les sources. Extraire le ZIP du jeu sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.
+1. Télécharger [BlackMeridian-J3-Temoin.zip](https://github.com/julienots/BlackMeridian/releases/download/v0.3.6/BlackMeridian-J3-Temoin.zip) dans les fichiers de la version 0.3.6. Les archives « Source code » contiennent les sources. Extraire le ZIP du jeu sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.
 2. Copier tout le dossier sur un support lisible par Aurora, par exemple `Usb0:\Games\BlackMeridian\` ou `Hdd1:\Games\BlackMeridian\`. En FTP sur le réseau local, quitter le titre avant de transférer en binaire dans `/Hdd1/Games/BlackMeridian/`. Ne pas écraser un dossier existant sans sauvegarde.
 3. Dans les réglages de contenu d'Aurora, ajouter le chemin `Hdd1:\Games\` ou `Usb0:\Games\` en utilisant le nom réel du volume. Choisir une profondeur d'au moins 2, puis rescanner. On peut aussi lancer directement `default.xex` depuis le gestionnaire de fichiers d'Aurora.
 4. Régler la Xbox sur **720p** si disponible et utiliser la manette du port 1. Le titre fonctionne hors ligne. Attendre « Chargement du Quai 07… » puis le menu. A lance la mêlée.
@@ -63,7 +70,7 @@ Depuis le titre, cliquer sur le stick droit (RS) ou taper V sur PC. Marcher libr
 
 Au premier démarrage, A lance la mêlée générale. Vous affrontez six bots qui se combattent également entre eux. La partie dure 90 secondes au maximum. Le premier à 15 éliminations gagne. À la limite de temps, le meilleur total gagne, les ex æquo en tête partagent la première place. Les points supplémentaires pour les impacts ne changent pas le classement. Les adversaires proches apparaissent brièvement sur le radar lorsqu'ils tirent. Le marqueur rouge indique la direction du tir reçu. La vie remonte après un répit. La réapparition est automatique.
 
-X au menu reste un raccourci vers le stand ou la mêlée. Au stand, les silhouettes rapportent 100 points au corps et 200 à la tête. Le meilleur score du stand est conservé pendant la session. Trois armes sont disponibles dans les sept modes. Les chargeurs de réserve sont illimités. Le jeu ne contient pas encore la campagne ni le réseau.
+X au menu reste un raccourci vers le stand ou la mêlée. Au stand, les silhouettes rapportent 100 points au corps et 200 à la tête. Le meilleur score du stand est conservé pendant la session. Trois armes sont disponibles dans les huit modes. Les chargeurs de réserve sont illimités. Le jeu ne contient pas encore la campagne ni le réseau.
 
 | Arme | Catégorie | Cartouches | Cadence théorique |
 |---|---|---:|---:|
@@ -90,7 +97,7 @@ Voir les dix contrôles matériels dans QA-J3.md. Seul le propriétaire peut val
 
 ## Version PC Linux x86-64
 
-Extraire BlackMeridian-J3-Temoin-PC-Linux.zip. Sur un bureau Linux avec SDL2, OpenGL et un pilote graphique, entrer dans BlackMeridian puis lancer `sh jouer.sh`. Si le support ne permet pas l'exécution, recopier le dossier sur le disque Linux et utiliser `chmod +x meridian`. Le jeu utilise une fenêtre de 1280 × 720. Pour reproduire les captures sur Mesa dans un dossier accessible en écriture, lancer `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 sh jouer.sh --match`. Cette option écrit six fichiers match-*.bmp et trois fichiers battle-menu-*.bmp. Utiliser --replay pour le stand, --review pour la scène témoin, --modes pour les menus ou --tour pour six points de vue du quai et le plan. --front produit treize images des tranchées et des nouveaux modes.
+Extraire BlackMeridian-J3-Temoin-PC-Linux.zip. Sur un bureau Linux avec SDL2, OpenGL et un pilote graphique, entrer dans BlackMeridian puis lancer `sh jouer.sh`. Si le support ne permet pas l'exécution, recopier le dossier sur le disque Linux et utiliser `chmod +x meridian`. Le jeu utilise une fenêtre de 1280 × 720. Pour reproduire les captures sur Mesa dans un dossier accessible en écriture, lancer `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 sh jouer.sh --match`. Cette option écrit six fichiers match-*.bmp et trois fichiers battle-menu-*.bmp. Utiliser --replay pour le stand, --review pour la scène témoin, --modes pour les menus ou --tour pour six points de vue du quai et le plan. --front produit treize images des tranchées et des modes. --polar produit onze captures de la station et de Domination.
 
 ## Recompiler depuis les sources
 

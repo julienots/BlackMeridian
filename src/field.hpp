@@ -23,7 +23,7 @@ struct Primitive { unsigned model, texture, count; };
 struct Cover {float x,z,w,d,height;};
 constexpr unsigned maxWalls=160;
 struct Bounds { Vec center,half; bool visible(const Matrix&) const; };
-constexpr unsigned maxCells=5600;
+constexpr unsigned maxCells=12500;
 struct Point {float x,z; uint16_t links[8];};
 struct Arena {
     Cover walls[maxWalls]{};
@@ -32,12 +32,12 @@ struct Arena {
     Vec node(unsigned i) const {return {cells[i].x,0,cells[i].z};}
     unsigned nearest(Vec p) const;
     bool clear(Vec a,Vec b) const;
-    bool load(FILE* f);
+    bool load(FILE* f,bool large);
 };
 struct Scene {
-    Arena maps[2];
-    Bounds bounds[512]{};
-    Primitive parts[512]{};
+    Arena maps[3];
+    Bounds bounds[768]{};
+    Primitive parts[768]{};
     unsigned batches{},triangles{},imageBytes{};
     mutable unsigned draws{},submitted{};
     bool load(const char* path="assets/field.bin");
@@ -61,7 +61,7 @@ struct Input {
     Pad pad{};
     float dx=0,dy=0;
 };
-enum class Mode {Free,Teams,Last,Range,Explore,Triad,Royale};
+enum class Mode {Free,Teams,Last,Range,Explore,Triad,Royale,Control};
 enum class Screen {Title,Playing,Pause,Score};
 struct Target { Vec center; float width,phase; };
 struct Weapon {
@@ -80,14 +80,27 @@ float trace(Vec from,Vec direction,const Cover& wall);
 bool loadWeapons(FILE* file);
 struct Game {
     Mode mode=Mode::Free;
-    bool front=false;
-    bool trenches() const { return front&&!review&&mode!=Mode::Range; }
-    const Arena& arena() const {return scene.maps[trenches()];}
+    unsigned map=0;
+    unsigned mapIndex() const {return review||mode==Mode::Range?0:map;}
+    bool trenches() const {return mapIndex()==1;}
+    bool polar() const {return mapIndex()==2;}
+    float extent() const {return polar()?1.5f:1.f;}
+    const Arena& arena() const {return scene.maps[mapIndex()];}
     bool review=false,holster=false;
     unsigned row=0;
     bool explore() const { return mode==Mode::Explore; }
     bool match() const { return mode!=Mode::Range&&!explore(); }
-    bool teams() const { return mode==Mode::Teams; }
+    bool control() const {return mode==Mode::Control;}
+    bool teams() const {return mode==Mode::Teams||control();}
+    struct Post {
+        unsigned cell=0;
+        int progress=0,owner=0;
+        bool contested=false;
+        Vec tint() const {return owner==1?Vec{.16f,.76f,1}:owner==-1?Vec{1,.27f,.12f}:Vec{1,.81f,.46f};}
+    };
+    Post posts[3]{};
+    unsigned points[2]{};
+    void capturePosts();
     bool triad() const {return mode==Mode::Triad;}
     bool royale() const {return mode==Mode::Royale;}
     bool last() const {return mode==Mode::Last||royale();}
@@ -96,7 +109,7 @@ struct Game {
     Vec supplies[5]{};
     unsigned collected=0,protectionNotice=0;
     void collect(Vec pos,int& health,bool player);
-    float radius() const {return 58.f-56.5f*limit((float(step)-600)/4800,0,1);}
+    float radius() const {return 58.f*extent()-(58.f*extent()-1.5f)*limit((float(step)-600)/4800,0,1);}
     bool exposed(Vec p) const {return (p-center).length()>radius();}
     bool storm();
     int botCount() const { return teams()||triad()?5:6; }

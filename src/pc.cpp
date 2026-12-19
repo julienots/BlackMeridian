@@ -116,14 +116,14 @@ bool capture(const bm::Theme& theme) {
     return true;
 }
 
-bool snapshot(int index,bool combat=false,bool review=false,bool modes=false,bool tour=false,bool front=false){
+bool snapshot(int index,bool combat=false,bool review=false,bool modes=false,bool tour=false,bool front=false,bool polar=false){
     static uint32_t pixels[bm::height][bm::width];
     glReadPixels(0,0,bm::width,bm::height,GL_BGRA,GL_UNSIGNED_BYTE,pixels);
     if(glGetError())return false;
     for(int y=0;y<bm::height;y++)
         memcpy(static_cast<char*>(screen->pixels)+screen->pitch*y,pixels[bm::height-y-1],bm::width*4);
     char path[40];
-    if(index>=0)snprintf(path,sizeof path,front?"front-%02d.bmp":tour?"tour-%02d.bmp":modes?"modes-%02d.bmp":review?"temoin-%02d.bmp":combat?"match-%02d.bmp":"quai-%02d.bmp",index+1);
+    if(index>=0)snprintf(path,sizeof path,polar?"polar-%02d.bmp":front?"front-%02d.bmp":tour?"tour-%02d.bmp":modes?"modes-%02d.bmp":review?"temoin-%02d.bmp":combat?"match-%02d.bmp":"quai-%02d.bmp",index+1);
     else snprintf(path,sizeof path,combat?"battle-menu-%d.bmp":"menu-%d.bmp",-index);
     return SDL_SaveBMP(screen,path)==0;
 }
@@ -237,7 +237,7 @@ void frontFrame(bm::Game& game,int n){
         game.eye=views[n];
         game.feet={game.eye.pos.x,0,game.eye.pos.z};
     }else if(n==6){
-        press(bm::Start);press(bm::B);press(bm::Left);press(bm::Left);press(bm::Left);
+        press(bm::Start);press(bm::B);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);
     }else if(n==7){
         press(bm::A);
         for(int i=0;i<80;i++)game.tick({},1.f/60);
@@ -262,7 +262,37 @@ void frontFrame(bm::Game& game,int n){
     }
     game.fps=0;
 }
-bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front){
+void polarFrame(bm::Game& game,int n){
+    auto press=[&](uint16_t key){
+        bm::Input input{};input.pad.buttons=key;
+        game.tick(input,1.f/60);
+        game.tick({},1.f/60);
+    };
+    if(!n){
+        press(bm::Up);press(bm::Left);press(bm::Down);press(bm::Left);press(bm::A);
+    }
+    const bm::Camera views[]={{{-1,1.7f,-5},-.71f,.27f},{{24,1.7f,30},.09f,.14f},
+        {{-25,1.7f,18},-.65f,.29f},{{-13,1.7f,2.4f},-.22f,.13f},
+        {{-12,1.7f,-17},-.44f,.14f},{{3,1.7f,1.1f},.29f,-.21f}};
+    if(n<6){
+        game.eye=views[n];
+        game.feet={game.eye.pos.x,0,game.eye.pos.z};
+    }else if(n==6){
+        press(bm::Start);press(bm::B);press(bm::Left);press(bm::Left);
+    }else if(n==7){
+        press(bm::A);
+        bm::Input walk{};walk.pad.ly=32767;
+        for(int i=0;i<210;i++)game.tick(walk,1.f/60);
+    }else if(n==8){
+        for(int i=0;i<185;i++)game.tick({},1.f/60);
+    }else if(n==9)press(bm::Start);
+    else{
+        press(bm::Start);
+        for(unsigned i=0;i<game.duration()&&game.screen==bm::Screen::Playing;i++)game.tick({},1.f/60);
+    }
+    game.fps=0;
+}
+bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bool polar){
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,24);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
     auto* window=SDL_CreateWindow("BLACK MERIDIAN / Quai 07",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
@@ -286,7 +316,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front){
     uint64_t previous=SDL_GetPerformanceCounter();
     bool ok=true;
     int index=0;
-    if(replay&&!review&&!modes&&!tour&&!front){
+    if(replay&&!review&&!modes&&!tour&&!front&&!polar){
         auto screenShot=[&](int i){
             bm::rendererBegin();
             SDL_FillRect(screen,nullptr,0);
@@ -356,7 +386,12 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front){
         float dt=float(now-previous)/float(SDL_GetPerformanceFrequency());
         previous=now;
         if(replay){
-            if(front)frontFrame(game,index);else if(tour)tourFrame(game,index);else if(modes)modeFrame(game,index);else if(review)reviewFrame(game,index);else if(combat)combatFrame(game,index);else replayFrame(game,index);
+            if(polar)polarFrame(game,index);else if(front)frontFrame(game,index);else if(tour)tourFrame(game,index);else if(modes)modeFrame(game,index);else if(review)reviewFrame(game,index);else if(combat)combatFrame(game,index);else replayFrame(game,index);
+            if(polar&&(!game.polar()||(index>=6&&!game.control())||
+               (index==9&&game.screen!=bm::Screen::Pause)||(index==10&&game.screen!=bm::Screen::Score))){
+                fprintf(stderr,"Unexpected Polar state at frame %d\n",index+1);
+                ok=false;break;
+            }
             if(front&&((index==9&&game.screen!=bm::Screen::Playing)||
                (index==10&&game.screen!=bm::Screen::Pause)||(index==12&&!game.protectionNotice))){
                 fprintf(stderr,"Unexpected Royale replay state at frame %d\n",index+1);
@@ -374,8 +409,8 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front){
         if(replay){
             printf("Frame: %u draws %u triangles, texture bytes=%u, mesh bytes=%u\n",
                    bm::scene.draws,bm::scene.submitted,bm::scene.imageBytes,bm::scene.triangles*96);
-            ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review,modes,tour,front);
-            if(!ok||index==(front?13:tour?7:6))break;
+            ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review,modes,tour,front,polar);
+            if(!ok||index==(polar?11:front?13:tour?7:6))break;
         }
         SDL_GL_SwapWindow(window);
     }
@@ -399,6 +434,7 @@ int main(int argc,char** argv){
         return 1;
     }
     screen=SDL_CreateRGBSurfaceWithFormat(0,bm::width,bm::height,32,SDL_PIXELFORMAT_ARGB8888);
+    const bool polar=argc==2&&!strcmp(argv[1],"--polar");
     const bool front=argc==2&&!strcmp(argv[1],"--front");
     const bool tour=argc==2&&!strcmp(argv[1],"--tour");
     const bool modes=argc==2&&!strcmp(argv[1],"--modes");
@@ -406,7 +442,7 @@ int main(int argc,char** argv){
     const bool review=argc==2&&!strcmp(argv[1],"--review");
     const bool replay=argc==2&&!strcmp(argv[1],"--replay");
     bool ok=screen && (argc==2&&!strcmp(argv[1],"--capture")?capture(theme):
-                      play(combat||review||replay||modes||tour||front,combat,review,modes,tour,front));
+                      play(combat||review||replay||modes||tour||front||polar,combat,review,modes,tour,front,polar));
     if(!ok)fprintf(stderr,"PC display/input failure: %s\n",SDL_GetError());
     SDL_FreeSurface(screen);
     SDL_Quit();

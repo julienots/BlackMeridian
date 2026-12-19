@@ -131,7 +131,7 @@ static void expandedRules(){
     press(menu,Start);press(menu,Down);press(menu,A);
     CHECK(menu.screen==Screen::Title&&menu.row==0);
     press(menu,Right);press(menu,Right);
-    CHECK(menu.triad());press(menu,Right);CHECK(menu.royale());press(menu,Right);
+    CHECK(menu.triad());press(menu,Right);CHECK(menu.royale());press(menu,Right);CHECK(menu.control());press(menu,Right);
     CHECK(!menu.match());
     press(menu,Down);press(menu,Down);
     CHECK(menu.row==3);
@@ -205,7 +205,7 @@ static void frontRules(){
     CHECK(menu.trenches()&&menu.mode==Mode::Free);
     for(bool front:{false,true}){
         Game duo;
-        duo.front=front;duo.mode=Mode::Triad;
+        duo.map=front;duo.mode=Mode::Triad;
         press(duo,A);
         CHECK(duo.botCount()==5&&duo.ally(0)&&duo.side(1)==duo.side(2)
             &&duo.side(3)==duo.side(4)&&duo.side(1)!=duo.side(3));
@@ -216,7 +216,7 @@ static void frontRules(){
         duo.bots[1].kills=9;duo.bots[2].kills=11;
         CHECK(duo.sideScore(1)==20&&duo.sideScore(2)==0&&duo.finished());
         Game ring;
-        ring.front=front;ring.mode=Mode::Royale;
+        ring.map=front;ring.mode=Mode::Royale;
         press(ring,A);
         CHECK(ring.radius()==58&&!ring.exposed(ring.feet));
         ring.collect(ring.supplies[0],ring.hp,true);
@@ -245,7 +245,7 @@ static void frontRules(){
             unsigned longestRun=0,seed=0;
             for(unsigned k=1;k<=25;k++){
                 Game g;
-                g.front=front;g.mode=mode;g.seed=k;
+                g.map=front;g.mode=mode;g.seed=k;
                 press(g,A);
                 bool down[6]{};
                 Vec last[6]{};
@@ -273,6 +273,65 @@ static void frontRules(){
     }
     puts("Trench access and cover, friendly fire, storm, pause and restart checked");
 }
+static void polarRules(){
+    for(int dir=0;dir<4;dir++){
+        Game walk;
+        press(walk,Up);press(walk,Left);press(walk,Down);press(walk,Left);press(walk,A);
+        CHECK(walk.polar()&&walk.explore()&&walk.arena().total>9000);
+        Input movement{};
+        if(dir<2)movement.pad.lx=dir==0?32767:-32767;
+        else movement.pad.ly=dir==2?32767:-32767;
+        for(int i=0;i<1300;i++)walk.tick(movement,dt);
+        printf("Polar walk %d: x=%.1f z=%.1f\n",dir,walk.feet.x,walk.feet.z);
+        CHECK(dir==0?walk.feet.x>47:dir==1?walk.feet.x< -47:dir==2?walk.feet.z>79:walk.feet.z< -51);
+    }
+    Game br;
+    br.map=2;br.mode=Mode::Royale;
+    press(br,A);
+    CHECK(br.radius()==87&&br.feet.z< -37&&!br.exposed(br.feet));
+    for(auto& bot:br.bots)CHECK(!br.exposed(bot.pos));
+    for(int k=0;k<3;k++){
+        Game g;
+        g.map=k;g.mode=Mode::Control;
+        press(g,A);
+        CHECK(g.control()&&g.teams()&&g.botCount()==5);
+        for(auto& b:g.bots)b.respawn=2;
+        g.feet=g.arena().node(g.posts[1].cell);
+        for(int t=1;t<=240;t++){g.step=t;g.capturePosts();}
+        CHECK(g.posts[1].owner==1&&g.teamScore(true)==1);
+        g.bots[2].respawn=0;g.bots[2].pos=g.feet;
+        g.step=360;g.capturePosts();
+        CHECK(g.posts[1].contested&&g.teamScore(true)==1);
+        g.revive=1;
+        for(int t=361;t<=720;t++){g.step=t;g.capturePosts();}
+        CHECK(g.posts[1].owner==-1&&g.teamScore(false)==1);
+        g.points[1]=60;
+        CHECK(g.finished());
+        unsigned score=0,steps=0;
+        for(unsigned seed=1;seed<=12;seed++){
+            Game game;
+            game.mode=Mode::Control;game.map=k;game.seed=seed;
+            press(game,A);
+            Vec pos[5]{};unsigned idle[5]{};
+            while(game.screen==Screen::Playing){
+                game.tick({},dt);
+                for(int i=0;i<5;i++){
+                    auto& b=game.bots[i];
+                    if(b.respawn){idle[i]=0;continue;}
+                    if((pos[i]-b.pos).length()>.3f){pos[i]=b.pos;idle[i]=0;}
+                    CHECK(++idle[i]<=180);
+                    if(b.enemy>=0)CHECK(game.side(i)!=game.side(b.enemy));
+                }
+            }
+            CHECK(game.finished()||game.step==game.duration());
+            CHECK(game.points[0]+game.points[1]>0);
+            score+=game.points[0]+game.points[1];steps+=game.step;
+            press(game,A);
+            CHECK(!game.points[0]&&!game.points[1]&&game.mapIndex()==unsigned(k));
+        }
+        printf("Control arena %d: 12 matches, %u points, %u ticks\n",k,score,steps);
+    }
+}
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));
     auto win=SDL_CreateWindow("FFA",0,0,width,height,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
@@ -282,6 +341,7 @@ int main(){
     rules();
     expandedRules();
     frontRules();
+    polarRules();
     unsigned replayHash=0;
     for(unsigned i=0;i<100;i++){
         auto run=simulate(i,true);

@@ -23,16 +23,16 @@ Animation rigide sans capture de mouvement, IK des pieds ni ragdoll. Des glissem
 
 ## Contrôle console réservé au propriétaire
 
-- [ ] 1. Copier le dossier complet 0.3.5 sur clé FAT32 et ouvrir Games/BlackMeridian/default.xex dans Aurora en 720p.
-- [ ] 2. Au menu, ↑ → pour Ligne de Cendre. Vérifier le changement du décor et la lisibilité à trois mètres.
-- [ ] 3. Faire ↓ ← A et marcher en Exploration. Contrôler les collisions dans le boyau central et les ruines.
-- [ ] 4. Start pour le plan, vérifier son orientation, puis B pour le menu.
-- [ ] 5. Choisir 3 Duos. Vérifier les trois scores, la protection de l’allié bleu et le classement.
-- [ ] 6. Tester LT, RT, recharge, vibrations, pas et changement des trois armes à la croix.
-- [ ] 7. Essayer Mini Royale, avancer vers la première caisse verte et vérifier le gain de 40 PV.
-- [ ] 8. Vérifier la fermeture de la zone, la perte de vie, la mort définitive et la remise à zéro avec A.
-- [ ] 9. Revenir au quai, contrôler le stand et le 3 contre 3 ainsi que la pause par déconnexion de la manette.
-- [ ] 10. Noter les FPS aux moments chargés, quitter avec Back et récupérer default.log si disponible.
+- [ ] 1. Depuis Aurora, lancer le nouveau dossier complet sur clé FAT32 en 720p. Vérifier le chargement puis le titre.
+- [ ] 2. Faire ↑ ← pour Crête polaire puis ↓ ← A pour explorer.
+- [ ] 3. Traverser vers les deux galeries puis tester les limites au nord et au sud, les collisions et la lisibilité de la neige.
+- [ ] 4. Start puis B pour revenir au menu. Depuis Exploration, faire deux fois gauche puis A pour Domination.
+- [ ] 5. Vérifier le plan A, B, C, la barre de capture et le gel du compteur quand un ennemi entre dans le cercle.
+- [ ] 6. Tester LT, RT, recharge, changement des trois armes, vibrations et tirs spatialisés.
+- [ ] 7. Attendre le classement puis rejouer. Vérifier la remise à zéro des scores et des drapeaux.
+- [ ] 8. Tester le cercle de Mini Royale et une caisse de protection dans la neige.
+- [ ] 9. Revenir aux tranchées puis au quai. Contrôler le 3 contre 3, les trois duos et le stand.
+- [ ] 10. Noter les FPS pendant les combats, tester la pause par déconnexion puis quitter avec Back et récupérer default.log si disponible.
 
 ## Scène témoin 0.3.1
 
@@ -96,3 +96,22 @@ Le replay PC --front produit six vues en exploration (trois larges, trois détai
 | Caisse hors champ à l’approche du joueur | Regard incliné dans le replay de ramassage |
 
 Le rendu reste celui d’un prototype. Répétitions des renforts, sacs facettés, fumée distante fixe, collisions simplifiées et sol jouable à une seule hauteur. Les crédits et les limites de l’animation du témoin restent applicables. Vérifier la lisibilité des couleurs et le coût de la diagonale sud-est sur console.
+
+## 0.3.6 • Crête polaire et Domination
+
+Le replay PC --polar propose trois vues générales, trois détails, le menu, la prise du point central, la suite du combat, le plan et le score. Les six caméras de visite sont positionnées dans le moteur. La séquence de jeu utilise les commandes à partir du menu. Les tests sans dessin ajoutent 12 parties de Domination sur chaque carte, des parcours au stick sur les quatre axes et des cas de capture, contestation, changement de camp, victoire et remise à zéro.
+
+| Première passe | Correction |
+|---|---|
+| Mât devant le viseur | Masquage à moins d’un mètre, cercle conservé |
+| Distances illisibles sur le ciel | Fond sombre pour les trois distances |
+| Pourcentage perdu dans la neige | Fond et barre de capture colorée |
+| Objectifs difficiles à identifier en pause | Lettres sur le plan |
+| Neige grise et trop contrastée | Éclaircissement et modulation des normales |
+| Laboratoires similaires | Numéro sur les deux façades de chaque bâtiment |
+| Toits trop uniformes | Toitures en pente sur une partie des bâtiments |
+| Murs plats | Échelles, gaines, prises d’air et glaçons |
+| Flancs exposés | Deux galeries couvertes |
+| Sol lumineux sous les galeries | Ombres au sol précalculées |
+
+Le relief montagneux est un panorama. Les bâtiments sont fermés, les échelles décoratives, la neige ne se déforme pas et le sol reste horizontal. Les câbles et les tubes supérieurs sont décoratifs. Les compteurs de rendu décrivent les lots soumis sur les vues mesurées. Mesurer la mémoire et les FPS sur Xbox.

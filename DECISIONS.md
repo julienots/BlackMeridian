@@ -84,3 +84,10 @@ Le guide AGENTS.md synthétise les contraintes de compilation, de provenance et 
 - Conserver les silhouettes originales, remplacer les reflets du quai sur les lunettes par le ciel du front et réutiliser les matières CC0. Les colonnes de fumée sont peintes procéduralement dans le panorama. Les cendres sont animées.
 
 Le premier assemblage 0.3.5 utilisait une instruction PowerPC rldic dans Scene::load pour sélectionner trois numéros de modèles. Xenia peut ignorer cette instruction. Calculer les bornes de tous les lots une seule fois au chargement supprime ce masque et évite des tests de visibilité incohérents dans l’émulateur.
+
+## 0.3.6.0 • Crête polaire et Domination
+
+- Ajouter une station de 96 × 132 m pour proposer des lignes de tir plus longues et deux routes couvertes. Conserver le centre de référence en (0, 14). Les limites, le radar, le plan, les points de départ des bots et la zone de Mini Royale utilisent le rapport 1,5. Le cercle de capture reste fixé à 3,5 m sur chaque carte.
+- Conserver les trois graphes en mémoire. Réserver 12 500 cellules par graphe et six files de parcours réutilisables, sans allocation supplémentaire par image. Nouveau format 0x424D3307, limite de 768 lots et image de test FAT32 portée à 160 Mio. Les textures et les maillages occupent environ 120 Mio avant alignement, pilote, son et tampons.
+- Domination se joue avec cinq bots et un humain, par équipes de trois. Répartir les bots sur les trois postes. Une fois leur point tenu, ils se dirigent vers un autre poste. Un objectif contesté ne rapporte aucun point. Les prises nécessitent une ligne de vue, même lorsque le poteau est masqué à moins d’un mètre de la caméra.
+- L’agrandissement et les objectifs poursuivent la version solo demandée. La validation visuelle du témoin et les essais matériels restent ouverts. Le multijoueur et les modes de campagne restent hors de cette livraison.

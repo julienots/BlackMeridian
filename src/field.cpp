@@ -32,8 +32,8 @@ Matrix Camera::view(float fov,bool sky) const {
 
 static bool loadData(FILE* f,Scene& s,void* scratch){
     unsigned header[3];
-    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3306 || !header[1] ||
-       header[1]>20 || !header[2] || header[2]>512) return false;
+    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3307 || !header[1] ||
+       header[1]>20 || !header[2] || header[2]>768) return false;
     for(unsigned i=0;i<header[1];i++){
         unsigned spec[3];
         if(fread(spec,sizeof spec,1,f)!=1) return false;
@@ -68,7 +68,7 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
     static_assert(sizeof(Cover)==20);
     for(auto& arena:s.maps){
         if(fread(&arena.wallCount,4,1,f)!=1||arena.wallCount>maxWalls||
-           fread(arena.walls,20,arena.wallCount,f)!=arena.wallCount||!arena.load(f))return false;
+           fread(arena.walls,20,arena.wallCount,f)!=arena.wallCount||!arena.load(f,&arena==&s.maps[2]))return false;
     }
     if(!loadWeapons(f)||!loadAudio(f))return false;
     return fgetc(f)==EOF && !ferror(f);
@@ -95,7 +95,7 @@ bool Bounds::visible(const Matrix& vp) const {
 void Scene::show(unsigned model,const Matrix& matrix,Vec gain,float haze) const {
     for(unsigned i=0;i<batches;i++)
         if(parts[i].model==model||(model==50&&parts[i].model==57)){
-            if((model==1||model==50)&&!bounds[i].visible(matrix))continue;
+            if((model==1||model==50||model==60)&&!bounds[i].visible(matrix))continue;
             if(parts[i].model==57){
                 // Depth of the nearest box corner in camera space.
                 const float* m=matrix.m;

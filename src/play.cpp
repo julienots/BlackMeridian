@@ -93,19 +93,19 @@ void Game::tick(Input in,float delta){
         if(edge&(Left|Right)){
             bool back=edge&Left;
             if(row==0){
-                constexpr Mode cycle[]={Mode::Free,Mode::Teams,Mode::Last,Mode::Triad,Mode::Royale,Mode::Range,Mode::Explore};
-                for(unsigned i=0;i<7;i++)if(mode==cycle[i]){
-                    mode=cycle[(i+(back?6:1))%7];break;
+                constexpr Mode cycle[]={Mode::Free,Mode::Teams,Mode::Last,Mode::Triad,Mode::Royale,Mode::Control,Mode::Range,Mode::Explore};
+                for(unsigned i=0;i<8;i++)if(mode==cycle[i]){
+                    mode=cycle[(i+(back?7:1))%8];break;
                 }
             }
-            if(row==4&&mode!=Mode::Range)front=!front;
+            if(row==4&&mode!=Mode::Range)map=(map+(back?2:1))%3;
             if(row==1)gun=(gun+(back?2:1))%3;
             if(row==2)difficulty=(difficulty+(back?3:1))%4;
             if(row==3)english=!english;
         }
         if(edge&(A|Start|RS)){
             Game fresh;
-            fresh.front=front;fresh.mode=mode;fresh.difficulty=difficulty;fresh.seed=seed;
+            fresh.map=map;fresh.mode=mode;fresh.difficulty=difficulty;fresh.seed=seed;
             fresh.review=edge&RS;
             fresh.gun=fresh.review?0:gun;
             for(unsigned i=0;i<3;i++)fresh.stock[i]=weapons[i].capacity;
@@ -170,8 +170,8 @@ void Game::update(Pad p,unsigned edge){
     Vec old=feet;
     feet=feet+velocity*dt;
     if(feet.y<=0){feet.y=0;velocity.y=0;}
-    feet.x=limit(feet.x,-31.4f,31.4f);
-    feet.z=limit(feet.z,-29.4f,57.4f);
+    feet.x=limit(feet.x,-32*extent()+.6f,32*extent()-.6f);
+    feet.z=limit(feet.z,14-44*extent()+.6f,14+44*extent()-.6f);
     auto collide=[&](Cover w){
         float x=feet.x-w.x,z=feet.z-w.z;
         float a=w.w*.5f+.31f,b=w.d*.5f+.31f;
@@ -208,13 +208,21 @@ void Game::draw(Text text) const {
     bool active=screen==Screen::Playing;
     Camera camera=eye;
     bool title=screen==Screen::Title;
-    if(title&&trenches())camera={{-.5f,1.67f,-3.6f},-.24f,.045f};
+    if(title&&polar())camera={{-1,1.67f,-4},-.87f,.225f};
+    else if(title&&trenches())camera={{-.5f,1.67f,-3.6f},-.24f,.045f};
     else if(title)camera={{1.21f,1.52f,2.43f},-1.10f,-.19f};
     const auto& w=weapons[gun];
     float fov=title?.78f:1.05f-w.zoom*ads;
     Matrix vp=camera.view(fov);
     Vec light=active?Vec{.94f,.953f,.99f}:Vec{.365f,.435f,.485f};
-    if(trenches()){
+    if(polar()){
+        scene.show(61,camera.view(fov,true),light,0);
+        scene.show(60,vp,light,.006f);
+        if(active)for(int i=0;i<4;i++){
+            float phase=fmodf(step/60.f+i*1.5f,6.f);
+            scene.show(64,vp*move({eye.pos.x+phase-3,9-3*phase,eye.pos.z+phase*.47f}),{1.22f,1.3f,1.36f},0);
+        }
+    }else if(trenches()){
         scene.show(51,camera.view(fov,true),light,0);
         scene.show(50,vp,light,.012f);
         if(active){
@@ -228,12 +236,21 @@ void Game::draw(Text text) const {
         scene.show(0,camera.view(fov,true),light,0);
         scene.show(1,vp,light);
     }
+    if(!title&&control()&&!review){
+        for(auto& post:posts){
+            Vec pos=arena().node(post.cell);
+            Matrix base=vp*move(pos);
+            scene.show(65,base,post.tint(),.002f);
+            float dx=pos.x-camera.pos.x,dz=pos.z-camera.pos.z;
+            if(dx*dx+dz*dz>1.0f)scene.show(66,base,post.tint(),.002f);
+        }
+    }
     if(!title&&royale()&&!review){
         for(int k=0;k<5;k++)if(!(collected&(1u<<k)))scene.show(56,vp*move(supplies[k]),light);
         for(int i=0;i<60;i++){
             float a=i*.104719755f;
             Vec p=center+Vec{radius()*sinf(a),0,radius()*cosf(a)};
-            if(fabsf(p.x)<32&&fabsf(p.z-14)<44)scene.show(52,vp*move(p),{1.3f,.87f,.95f},0);
+            if(fabsf(p.x)<32*extent()&&fabsf(p.z-14)<44*extent())scene.show(52,vp*move(p),{1.3f,.87f,.95f},0);
         }
     }
     if(title){
@@ -244,7 +261,7 @@ void Game::draw(Text text) const {
             scene.show(gun==0?2:19+gun,preview,{1.34f,1.31f,1.28f},0);
             scene.show(24,preview,{1.14f,1.16f,1.18f},0);
             scene.show(3,preview,{1.23f,1.20f,1.18f},0);
-        }else if(!trenches())scene.show(40,vp,{1.27f,1.25f,1.21f});
+        }else if(!mapIndex())scene.show(40,vp,{1.27f,1.25f,1.21f});
     }else if(review){
         scene.show(45,vp,light);
         scene.show(41,vp,light);
@@ -274,7 +291,7 @@ void Game::draw(Text text) const {
             scene.show(5,weapon*move({0,0,gun==1?-.158f:gun==2?.137f:0}),{2.4f,1.38f,.84f},0);
         }
         scene.show(review?42:gun==0?2:19+gun,weapon,light,0);
-        if(ads<.38f&&gun!=1)scene.show((gun==0?22:23)+(trenches()?32:0),weapon,{1,1,1},0);
+        if(ads<.38f&&gun!=1)scene.show((gun==0?22:23)+(polar()?40:trenches()?32:0),weapon,{1,1,1},0);
         scene.show(review?43:3,weapon*move({0,-reloadMotion*.234f,0}),light,0);
         scene.show(review?44:4,weapon*move({-.09f*reloadMotion,-.2f*reloadMotion,-.14f*reloadMotion-(gun==1?.047f:0)}),light,0);
     }
@@ -285,6 +302,9 @@ void Game::draw(Text text) const {
         if(trenches())zone=feet.x< -18?(english?"WEST RUINS":"RUINES OUEST"):
             feet.x>18?(english?"EAST RUINS":"RUINES EST"):feet.z>38?(english?"NORTH RIDGE":"CRÊTE NORD"):
             feet.z< -10?(english?"SOUTH LINE":"LIGNE SUD"):(english?"TRENCHES":"TRANCHÉES");
+        if(polar())zone=feet.z>46?(english?"NORTH ARRAY":"RADAR NORD"):feet.z< -20?(english?"SOUTH BASE":"BASE SUD"):
+            feet.x< -24?(english?"WEST MAST":"RELAIS OUEST"):feet.x>24?(english?"EAST MAST":"RELAIS EST"):
+            (english?"LABORATORIES":"LABORATOIRES");
         text(69,51,2,0xff0a131a,zone);
         text(67,49,2,0xffffbd53,zone);
         text(68,96,1,0xff071018,english?"START   MAP":"START   PLAN");
@@ -309,7 +329,13 @@ void Game::draw(Text text) const {
             value/=10;
         }
     };
-    auto ring=[&](float x,float y,float scale){
+    auto markers=[&](float x,float y,float scale){
+        if(control()&&!review)for(auto& post:posts){
+            Vec p=arena().node(post.cell);
+            float X=x+scale*p.x,Y=y-scale*p.z;
+            rect(X-5,Y-5,10,10,base);
+            rect(X-4,Y-4,8,8,post.tint());
+        }
         if(!royale()||review)return;
         for(int k=0;k<5;k++)if(!(collected&(1u<<k))){
             float X=x+scale*supplies[k].x,Y=y-scale*supplies[k].z;
@@ -320,7 +346,7 @@ void Game::draw(Text text) const {
         for(int i=0;i<88;i++){
             float a=i*.07139983f;
             float dx=center.x+radius()*sinf(a),dz=center.z+radius()*cosf(a);
-            if(fabsf(dx)<32&&fabsf(dz-14)<44)
+            if(fabsf(dx)<32*extent()&&fabsf(dz-14)<44*extent())
                 rect(x+scale*dx-1.5f,y-scale*dz-1.5f,3,3,{1,.35f,.08f});
         }
         rect(x+scale*center.x-2,y-scale*center.z-2,5,5,gold);
@@ -347,23 +373,24 @@ void Game::draw(Text text) const {
             rect(68,508,4,72,gold);
         }
         if(screen==Screen::Pause){
-            // North-up plan from the collision footprints, six pixels per metre.
+            // North-up plan scaled to the current arena.
             rect(724,49,477,620,base);
             rect(771,101,384,528,{.113f,.16f,.18f});
             for(int i=-3;i<=3;i++)rect(963+i*60,101,1,528,{.16f,.21f,.226f});
             for(int i=-4;i<=4;i++)rect(771,365+i*60,384,1,{.16f,.21f,.226f});
-            if(!trenches())for(int track=0;track<2;track++){
+            float scale=6/extent(),origin=365+14*scale;
+            if(!mapIndex())for(int track=0;track<2;track++){
                 rect(1078+48*track,101,2,528,{.39f,.32f,.22f});
                 rect(1088+48*track,101,2,528,{.39f,.32f,.22f});
             }
             for(unsigned i=0;i<arena().wallCount;i++){
                 auto c=arena().walls[i];
-                if(fabsf(c.x)>31.5f||fabsf(c.z-14)>43)continue;
-                rect(963+6*(c.x-c.w*.5f),449-6*(c.z+c.d*.5f),6*c.w,6*c.d,
+                if(fabsf(c.x)>32*extent()-.5f||fabsf(c.z-14)>44*extent()-1)continue;
+                rect(963+scale*(c.x-c.w*.5f),origin-scale*(c.z+c.d*.5f),scale*c.w,scale*c.d,
                      c.height>1.5f?Vec{.412f,.49f,.527f}:Vec{.285f,.345f,.38f});
             }
-            ring(963,449,6);
-            float x=963+6*feet.x,y=449-6*feet.z;
+            markers(963,origin,scale);
+            float x=963+scale*feet.x,y=origin-scale*feet.z;
             rect(x-7,y-7,14,14,base);
             rect(x-5,y-5,10,10,gold);
             for(int d=8;d<18;d+=3)rect(x-1+d*sinf(eye.yaw),y-1-d*cosf(eye.yaw),3,3,gold);
@@ -374,6 +401,17 @@ void Game::draw(Text text) const {
     }else{
         rect(66,40,triad()?240:168,65,base);
         rect(66,40,4,65,gold);
+        if(control()){
+            rect(477,88,326,37,base);
+            for(auto& post:posts){
+                Vec p=arena().node(post.cell);
+                float dx=p.x-feet.x,dz=p.z-feet.z;
+                if(dx*dx+dz*dz<=12.25f&&!revive&&arena().clear(feet+Vec{0,1.48f,0},p+Vec{0,1.48f,0})){
+                    rect(436,472,408,61,base);
+                    rect(436,529,408.f*abs(post.progress)/180,4,post.tint());
+                }
+            }
+        }
         if(match()){
             if(triad()){
                 digits(sideScore(0),2,82,50,1,{.39f,.83f,1});
@@ -387,20 +425,21 @@ void Game::draw(Text text) const {
             // North-up minimap. Only audible shots disclose an opponent.
             rect(1084,40,126,180,base);
             rect(1090,48,114,164,{.14f,.17f,.18f});
+            float scale=1.75f/extent(),origin=130+14*scale;
             for(unsigned j=0;j<arena().wallCount;j++){
                 const auto& c=arena().walls[j];
-                if(fabsf(c.x)>31.5f||c.z< -29||c.z>57)continue;
-                rect(1147+1.75f*(c.x-c.w*.5f),154.5f-1.75f*(c.z+c.d*.5f),
-                     fmaxf(2,c.w*1.75f),fmaxf(2,c.d*1.75f),{.36f,.405f,.407f});
+                if(fabsf(c.x)>32*extent()-.5f||fabsf(c.z-14)>44*extent()-1)continue;
+                rect(1147+scale*(c.x-c.w*.5f),origin-scale*(c.z+c.d*.5f),
+                     fmaxf(2,c.w*scale),fmaxf(2,c.d*scale),{.36f,.405f,.407f});
             }
             for(int i=0;i<botCount();i++){
                 auto& b=bots[i];
                 if(!b.respawn&&(ally(i)||(b.radar&&(b.pos-feet).length()<16)))
-                    rect(1144+1.75f*b.pos.x,151.5f-1.75f*b.pos.z,6,6,
+                    rect(1144+scale*b.pos.x,origin-3-scale*b.pos.z,6,6,
                          ally(i)?Vec{.28f,.86f,1}:Vec{1,.287f,.112f});
             }
-            ring(1147,154.5f,1.75f);
-            float px=1147+1.75f*feet.x,py=154.5f-1.75f*feet.z;
+            markers(1147,origin,scale);
+            float px=1147+scale*feet.x,py=origin-scale*feet.z;
             rect(px-3,py-3,7,7,paper);
             rect(px-1+7*sinf(eye.yaw),py-1-7*cosf(eye.yaw),3,3,gold);
             if(damage){
@@ -452,26 +491,28 @@ void Game::draw(Text text) const {
     };
     char line[80];
     if(title){
-        label(105,86,1,amber,trenches()?(english?"ASH LINE   /   64 x 88 M   /   SOLO":"LIGNE DE CENDRE   /   64 x 88 M   /   SOLO"):english?"QUAY 07 XL   /   64 x 88 M   /   SOLO":"QUAI 07 XL   /   64 x 88 M   /   SOLO");
+        label(105,86,1,amber,polar()?(english?"POLAR RIDGE   /   96 x 132 M   /   SOLO":"CRÊTE POLAIRE   /   96 x 132 M   /   SOLO"):trenches()?(english?"ASH LINE   /   64 x 88 M   /   SOLO":"LIGNE DE CENDRE   /   64 x 88 M   /   SOLO"):english?"QUAY 07 XL   /   64 x 88 M   /   SOLO":"QUAI 07 XL   /   64 x 88 M   /   SOLO");
         label(101,111,4,white,"BLACK MERIDIAN");
         const char* labels[]={"MODE","ARME","NIVEAU","LANGUE","CARTE","MODE","WEAPON","SKILL","LANGUAGE","MAP"};
-        const char* modes[]={"MÊLÉE","ÉQUIPES 3 VS 3","ÉLIMINATION","STAND DE TIR","EXPLORATION","3 DUOS","MINI ROYALE",
-                             "FREE FOR ALL","TEAMS 3 VS 3","LAST STANDING","FIRING RANGE","EXPLORE","3 DUOS","MINI ROYALE"};
+        const char* modes[]={"MÊLÉE","ÉQUIPES 3 VS 3","ÉLIMINATION","STAND DE TIR","EXPLORATION","3 DUOS","MINI ROYALE","DOMINATION",
+                             "FREE FOR ALL","TEAMS 3 VS 3","LAST STANDING","FIRING RANGE","EXPLORE","3 DUOS","MINI ROYALE","DOMINATION"};
         const char* levels[]={"RECRUE","RÉGULIER","VÉTÉRAN","ÉLITE","ROOKIE","REGULAR","VETERAN","ELITE"};
         const char* rules[]={"6 BOTS   /   15 ÉLIMINATIONS   /   90 S","BLEUS CONTRE ROUGES   /   30 ÉLIMS   /   120 S",
                              "UNE VIE   /   DERNIER SURVIVANT   /   90 S","7 CIBLES   /   SCORE LIBRE   /   60 S",
                              "SANS BOTS   /   TEMPS LIBRE   /   START POUR LE PLAN",
                              "3 ÉQUIPES DE 2   /   20 ÉLIMS PAR DUO   /   120 S",
                              "7 JOUEURS   /   1 VIE   /   RESTEZ DANS LE CERCLE",
+                             "3 VS 3    /    TENIR A B C    /    60 POINTS",
                              "6 BOTS   /   15 KILLS   /   90 S","BLUE VS RED   /   30 KILLS   /   120 S",
                              "ONE LIFE   /   LAST ONE ALIVE   /   90 S","7 TARGETS   /   SCORE ATTACK   /   60 S",
                              "NO BOTS   /   NO TIME LIMIT   /   START FOR MAP",
                              "3 TEAMS OF 2   /   20 KILLS PER DUO   /   120 S",
-                             "7 PLAYERS   /   1 LIFE   /   STAY INSIDE THE RING"};
-        int modeIndex=unsigned(mode)+(english?7:0);
+                             "7 PLAYERS   /   1 LIFE   /   STAY INSIDE THE RING",
+                             "3 VS 3    /    HOLD A B C    /    60 POINTS"};
+        int modeIndex=unsigned(mode)+(english?8:0);
         int offset=english?5:0;
         const char* values[]={modes[modeIndex],w.name,match()?levels[(english?4:0)+difficulty]:"-",
-                              english?"ENGLISH":"FRANÇAIS",trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):(english?"QUAY 07 XL":"QUAI 07 XL")};
+                              english?"ENGLISH":"FRANÇAIS",polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):(english?"QUAY 07 XL":"QUAI 07 XL")};
         for(unsigned i=0;i<5;i++){
             int y=219+56*i;
             unsigned color=i==row?ink:((!match()&&i==2)||(i==4&&mode==Mode::Range))?0xff64747b:white;
@@ -492,14 +533,19 @@ void Game::draw(Text text) const {
         return;
     }
     if(!active){
-        label(84,150,2,amber,trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):english?"07   /   INDUSTRIAL DOCK":"07   /   QUAI INDUSTRIEL");
+        label(84,150,2,amber,polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):english?"07   /   INDUSTRIAL DOCK":"07   /   QUAI INDUSTRIEL");
         label(80,202,5,white,screen==Screen::Title?"BLACK MERIDIAN":screen==Screen::Pause?"PAUSE":english?"RESULTS":"RÉSULTATS");
         if(screen==Screen::Pause){
-            label(895,67,1,white,trenches()?(english?"N   RIDGE":"N   CRÊTE"):english?"N   NORTH HALL":"N   HALLE NORD");
-            label(731,334,1,white,trenches()?(english?"W":"O"):english?"TANKS":"CUVES");
-            label(1156,334,1,white,trenches()?"E":english?"RAIL":"FRET");
-            label(879,638,1,white,trenches()?(english?"S   SOUTH LINE":"S   LIGNE SUD"):english?"S   POWER STATION":"S   POSTE ÉLECTRIQUE");
-            label(86,241+45,1,amber,english?"64 x 88 M   /   GOLD MARKER = YOU":"64 x 88 M   /   REPÈRE DORÉ = VOUS");
+            if(control()&&!review)for(int i=0;i<3;i++){
+                Vec pos=arena().node(posts[i].cell);
+                char name[]={char('A'+i),0};
+                label(973+pos.x*6/extent(),355+(14-pos.z)*6/extent(),1,white,name);
+            }
+            label(895,67,1,white,polar()?"N   RADAR":trenches()?(english?"N   RIDGE":"N   CRÊTE"):english?"N   NORTH HALL":"N   HALLE NORD");
+            label(731,334,1,white,mapIndex()?(english?"W":"O"):english?"TANKS":"CUVES");
+            label(1156,334,1,white,mapIndex()?"E":english?"RAIL":"FRET");
+            label(879,638,1,white,polar()?"S   BASE":trenches()?(english?"S   SOUTH LINE":"S   LIGNE SUD"):english?"S   POWER STATION":"S   POSTE ÉLECTRIQUE");
+            label(86,241+45,1,amber,polar()?(english?"96 x 132 M   /   GOLD MARKER = YOU":"96 x 132 M   /   REPÈRE DORÉ = VOUS"):english?"64 x 88 M   /   GOLD MARKER = YOU":"64 x 88 M   /   REPÈRE DORÉ = VOUS");
             if(royale()&&!review)label(85,365,1,0xff75ffbd,english?"+  ARMOR    +40 HP":"+  PROTECTION    +40 PV");
             label(84,321,2,white,review?"20 M x 20 M":w.name);
             text(90,406,2,row?white:ink,english?"RESUME":"REPRENDRE");
@@ -550,6 +596,21 @@ void Game::draw(Text text) const {
         return;
     }
     if(match()){
+        if(control()){
+            for(int i=0;i<3;i++){
+                auto& p=posts[i];
+                unsigned color=p.owner==1?0xff61dfff:p.owner==-1?0xffff7453:amber;
+                Vec d=arena().node(p.cell)-feet;
+                float distance=sqrtf(d.x*d.x+d.z*d.z);
+                snprintf(line,sizeof line,"%c %02uM",'A'+i,unsigned(distance));
+                label(501+105*i,98,1,color,line);
+                if(distance<=3.5f&&!revive&&arena().clear(feet+Vec{0,1.48f,0},arena().node(p.cell)+Vec{0,1.48f,0})){
+                    snprintf(line,sizeof line,"%c   %s   %u %%",'A'+i,p.contested?(english?"CONTESTED":"CONTESTÉ"):
+                        p.owner==1?(english?"HELD":"CONTRÔLÉ"):("CAPTURE"),unsigned(abs(p.progress))*100/180);
+                    label(456,483,2,color,line);
+                }
+            }
+        }
         if(royale()){
             bool danger=exposed(feet);
             snprintf(line,sizeof line,english?"RING %u M":"ZONE %u M",unsigned(radius()+.5f));

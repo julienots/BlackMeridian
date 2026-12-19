@@ -52,12 +52,12 @@ namespace {
 float angle(float a){return atan2f(sinf(a),cosf(a));}
 constexpr Vec shoulder{0,1.48f,0};
 }
-bool Arena::load(FILE* f){
+bool Arena::load(FILE* f,bool large){
     static_assert(sizeof(Weapon)==44&&sizeof(Point)==24);
     if(fread(&total,4,1,f)!=1||total<2200||total>maxCells||
        fread(cells,sizeof(Point),total,f)!=total)return false;
     for(unsigned i=0;i<total;i++){
-        if(!(fabsf(cells[i].x)<=31 && fabsf(cells[i].z-14)<=43))return false;
+        if(!(fabsf(cells[i].x)<=(large?47:31) && fabsf(cells[i].z-14)<=(large?65:43)))return false;
         for(auto n:cells[i].links)if(n>=total)return false;
     }
     for(auto& path:routes)path.destination=maxCells;
@@ -83,6 +83,7 @@ unsigned Game::sideScore(int team) const {
     return points;
 }
 unsigned Game::teamScore(bool ours) const {
+    if(control())return points[ours?0:1];
     unsigned points=ours?kills:0;
     for(int i=0;i<botCount();++i)if(ally(i)==ours)points+=bots[i].kills;
     return points;
@@ -95,6 +96,7 @@ unsigned Game::survivors() const {
 bool Game::finished() const {
     if(last())return hp<=0 || survivors()<=1;
     if(triad())return sideScore(0)>=20||sideScore(1)>=20||sideScore(2)>=20;
+    if(control())return points[0]>=60||points[1]>=60;
     if(teams())return teamScore(true)>=30 || teamScore(false)>=30;
     return maxKills()>=15;
 }
@@ -102,18 +104,23 @@ void Game::startMatch(){
     constexpr Vec spawns[]={{-3,0,10},{3,0,15},{-21,0,17},{24,0,22},{0,0,38},{9,0,-13}};
     constexpr Vec scattered[]={{-23,0,9},{22,0,8},{-16,0,32},{18,0,37},{-2,0,49},{14,0,-19}};
     constexpr Vec pairs[]={{5,0,-6},{-24,0,31},{-18,0,36},{23,0,36},{27,0,31}};
+    auto scale=[&](Vec p){return Vec{p.x*extent(),0,14+(p.z-14)*extent()};};
+    if(control()){
+        constexpr Vec positions[]={{-23,0,9},{0,0,14},{23,0,19}};
+        for(int i=0;i<3;i++)posts[i].cell=arena().nearest(scale(positions[i]));
+    }
     if(royale()){
-        feet=arena().node(arena().nearest({-2,0,-21}));
+        feet=arena().node(arena().nearest(scale({-2,0,-21})));
         eye.pos=feet+Vec{0,1.7f,0};
         centerCell=arena().nearest({0,0,14});
         center=arena().node(centerCell);
         constexpr Vec drops[]={{-2,0,-13},{-19,0,9},{19,0,24},{-6,0,39},{9,0,6}};
-        for(int i=0;i<5;i++)supplies[i]=arena().node(arena().nearest(drops[i]));
+        for(int i=0;i<5;i++)supplies[i]=arena().node(arena().nearest(scale(drops[i])));
     }
     constexpr Vec squads[]={{-8,0,-3},{9,0,-4},{-16,0,33},{0,0,29},{16,0,31}};
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
-        b.cell=b.next=arena().nearest(triad()?pairs[i]:teams()?squads[i]:last()?scattered[i]:spawns[i]);b.goal=random()%arena().total;
+        b.cell=b.next=arena().nearest(scale(triad()?pairs[i]:teams()?squads[i]:last()?scattered[i]:spawns[i]));b.goal=random()%arena().total;
         b.pos=arena().node(b.cell);
         b.yaw=atan2f(-b.pos.x,14-b.pos.z);
         b.cooldown=60+random()%54;
@@ -175,7 +182,35 @@ bool Game::storm(){
     }
     return finished();
 }
+void Game::capturePosts(){
+    for(auto& post:posts){
+        Vec target=arena().node(post.cell);
+        auto inside=[&](Vec p){
+            return squared(p-target)<=3.5f*3.5f&&arena().clear(p+shoulder,target+shoulder);
+        };
+        bool blue=!revive&&inside(feet),red=false;
+        for(int i=0;i<botCount();i++){
+            if(bots[i].respawn||!inside(bots[i].pos))continue;
+            if(ally(i))blue=true;else red=true;
+        }
+        post.contested=blue&&red;
+        if(blue!=red){
+            post.progress+=blue?1:-1;
+            if(post.progress>=180){post.owner=1;post.progress=180;}
+            if(post.progress<=-180){post.owner=-1;post.progress=-180;}
+            if(!post.progress)post.owner=0;
+        }
+        if(step%120==0&&post.owner&&!post.contested){
+            unsigned& score=points[post.owner<0];
+            if(score<60)++score;
+        }
+    }
+}
 void Game::ai(){
+    if(control()){
+        capturePosts();
+        if(finished()){screen=Screen::Score;return;}
+    }
     if(royale()){
         if(protectionNotice)--protectionNotice;
         if(storm()){screen=Screen::Score;return;}
@@ -286,6 +321,21 @@ void Game::ai(){
                         }
                     }
                     if(b.goal==b.cell)b.goal=centerCell;
+                }
+            }
+            if(control()){
+                // Split up for the opening, rotate to an unsecured flag when held.
+                int target=ally(i)?i*2:i-2;
+                int camp=ally(i)?1:-1;
+                for(int j=0;j<2&&posts[target].owner==camp&&!posts[target].contested;j++)
+                    target=(target+1)%3;
+                auto cell=posts[target].cell;
+                b.goal=cell;
+                if(b.cell==cell){
+                    for(int j=0;j<8;j++){
+                        unsigned n=arena().cells[cell].links[(i+j+step/30)%8];
+                        if(n!=cell){b.goal=n;break;}
+                    }
                 }
             }
             b.next=routes[i].toward(arena(),b.cell,b.goal);
