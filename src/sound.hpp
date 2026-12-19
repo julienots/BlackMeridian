@@ -12,7 +12,7 @@ enum Sound {
     Brass,BrassSoft,Hull,HitStone,HitMetal,HitDirt,HitWood,Ricochet,
     Body,Helmet,Hurt,Fall,Air0,Air1,Air2,Rumble,Creak,Gust,
     Dash,Slam,Warp,Thermal,Shield,Thrust,Ready,
-    Shot6,Shot7,Shot8,Shot9,Shot10,Shot11,Boom,Ring,Pin,SoundCount
+    Shot6,Shot7,Shot8,Shot9,Shot10,Shot11,Boom,Ring,Pin,Music0,Music1,SoundCount
 };
 struct Tone {
     float gain=1;
@@ -27,6 +27,8 @@ bool loadAudio(FILE*);
 void play(Sound s,Tone tone={});
 // Background bed and occasional far events. -1 fades to silence.
 void ambience(int place);
+// Music loop: 0 lobby theme, 1 match bed, -1 silence. Crossfades over two seconds.
+void music(int track);
 void mix(float* out,unsigned frames,bool planar);
 unsigned takes(Sound s);
 // Last take chosen for an event, for tests.

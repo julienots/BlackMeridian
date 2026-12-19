@@ -21,6 +21,8 @@ Les lunettes du Méridien et de la Vigie se regardent vraiment par le tube en vi
 
 ![Les nouvelles armes en main, visée et explosion de roquette](docs/qa/arsenal/armes.jpg)
 
+**Musique** • un thème au salon, aux réglages et aux résultats (ré mineur, 70 bpm : nappes, cordes, piano clairsemé, toms graves), et une nappe de tension plus discrète pendant les parties (mi mineur, 100 bpm, ostinato étouffé et percussions). Les deux boucles se fondent l'une dans l'autre en deux secondes et s'effacent devant les détonations proches. Exploration, stand et inspection restent sans musique pour garder l'ambiance du lieu.
+
 **Grenades** • croix haut pour une grenade à fragmentation, croix bas pour une grenade aveuglante (G et H sur PC). Deux de chaque par vie. Tant qu'on garde le bouton, la grenade à fragmentation est dégoupillée et le compte à rebours tourne : 3,5 secondes au total, au-delà elle explose dans la main. Elle rebondit sur les murs et roule au sol. La grenade aveuglante éblouit tout ce qui la voit dans un rayon de 15 m, surtout de face, avec un sifflement d'oreilles. Les bots ennemis lancent eux aussi une grenade par vie quand vous restez à couvert ; un repère rouge et l'alerte GRENADE indiquent celles qui tombent près de vous.
 
 ## Salon, Pouvoirs et mouvement • 0.4.0

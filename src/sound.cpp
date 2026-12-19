@@ -19,7 +19,7 @@ constexpr float level[SoundCount]={
     .38f,.46f,.46f,.44f,.44f,.50f,.44f,.36f,
     .54f,.62f,.80f,.60f,.15f,.14f,.24f,.17f,.085f,.15f,
     .62f,.92f,.70f,.48f,.52f,.50f,.34f,
-    .86f,.78f,.80f,.66f,.84f,.90f,.96f,.42f,.55f};
+    .86f,.78f,.80f,.66f,.84f,.90f,.96f,.42f,.55f,.30f,.17f};
 
 struct Voice {
     const Clip* clip;
@@ -58,7 +58,7 @@ bool loadAudio(FILE* f){
         for(unsigned i=0;i<bank.count;i++){
             unsigned spec[2];
             // Two spare samples guard the interpolation at the end of a take.
-            if(fread(spec,sizeof spec,1,f)!=1||spec[0]<64||spec[0]>1000000||used+spec[0]+2>header[1]||
+            if(fread(spec,sizeof spec,1,f)!=1||spec[0]<64||spec[0]>1600000||used+spec[0]+2>header[1]||
                (spec[1]!=48000&&spec[1]!=24000)||fread(pool+used,2,spec[0],f)!=spec[0])return false;
             bank.takes[i]={pool+used,spec[0],spec[1]==24000?.5f:1.f};
             pool[used+spec[0]]=pool[used];
@@ -70,6 +70,7 @@ bool loadAudio(FILE* f){
 }
 
 void play(Sound s,Tone t){
+    if(s>=Music0)return; // music only through music()
     const unsigned count=banks[s].count;
     unsigned next=(writer+1)%queueSize;
     if(!count||next==__atomic_load_n(&reader,__ATOMIC_ACQUIRE))return;
@@ -94,6 +95,8 @@ void play(Sound s,Tone t){
     __atomic_store_n(&writer,next,__ATOMIC_RELEASE);
 }
 void ambience(int place){__atomic_store_n(&wanted,place,__ATOMIC_RELEASE);}
+int musicWanted=-1;
+void music(int track){__atomic_store_n(&musicWanted,track,__ATOMIC_RELEASE);}
 
 namespace {
 Voice& allocate(){
@@ -120,10 +123,21 @@ void start(unsigned sound,unsigned take,float gain,float pan,float rate,float fi
 }
 int place=-1;
 unsigned distant=96000;
+int playing=-1;
 void background(unsigned frames){
+    int track=__atomic_load_n(&musicWanted,__ATOMIC_ACQUIRE);
+    if(track!=playing){
+        // Two-second crossfade between themes; the new loop starts from its top.
+        for(auto& v:voices)if(v.clip&&v.loop&&v.sound>=Music0)v.fadeStep=-1.f/96000;
+        playing=track;
+        if(track>=0&&track<2){
+            unsigned sound=Music0+unsigned(track);
+            start(sound,0,level[sound],0,1,1,0,true);
+        }
+    }
     int target=__atomic_load_n(&wanted,__ATOMIC_ACQUIRE);
     if(target!=place){
-        for(auto& v:voices)if(v.clip&&v.loop)v.fadeStep=-1.f/48000;
+        for(auto& v:voices)if(v.clip&&v.loop&&v.sound<Music0)v.fadeStep=-1.f/48000;
         place=target;
         if(place>=0){
             // One bed read twice, at two speeds and offsets. The pair repeats
@@ -174,7 +188,7 @@ void mix(float* out,unsigned count,bool planar){
             const int16_t* data=v.clip->samples;
             const unsigned size=v.clip->size;
             const bool soft=v.sound>Whiz&&v.sound<HitStone;
-            const bool bed=v.sound>=Air0;
+            const bool bed=(v.sound>=Air0&&v.sound<=Gust)||v.sound>=Music0;
             const float gain=v.gain*(bed||soft?duck:1.f);
             // Constant-power panning, normalised to 1 in the middle.
             const float l=v.pan>0?1-v.pan*(.55f+.45f*v.pan):1+.12f*-v.pan;

@@ -180,12 +180,23 @@ static void sound(){
                 peak=fmaxf(peak,fabsf(samples[k]));
             }
         }
-        if(!(peak>.005f&&peak<=1))printf("event %d peak %.4f\n",s,peak);
-        if(s!=Air0&&s!=Air1&&s!=Air2)CHECK(peak>.005f&&peak<=1);
+        if(s<Music0&&!(peak>.005f&&peak<=1))printf("event %d peak %.4f\n",s,peak);
+        if(s!=Air0&&s!=Air1&&s!=Air2&&s<Music0)CHECK(peak>.005f&&peak<=1);
         for(int i=0;i<2000&&(s>=Air0&&s<=Air2);i++)mix(samples,256,true);
     }
+    // Music: the lobby theme fades in and loops, silence fades it out.
+    music(0);
+    float loud=0;
+    for(int i=0;i<900;i++){mix(samples,256,true);if(i>500)for(unsigned k=0;k<256;k++)loud=fmaxf(loud,fabsf(samples[k]));}
+    CHECK(loud>.02f&&loud<=1);
+    music(-1);
+    for(int i=0;i<900;i++)mix(samples,256,true);
+    float quiet=0;
+    for(int i=0;i<50;i++){mix(samples,256,true);for(unsigned k=0;k<256;k++)quiet=fmaxf(quiet,fabsf(samples[k]));}
+    printf("Music: theme peak %.3f, after fade %.4f\n",loud,quiet);
+    CHECK(quiet<loud*.05f);
     // No take may return within three plays when the event has enough of them.
-    for(int s=0;s<SoundCount;s++)if(takes(Sound(s))>3){
+    for(int s=0;s<Music0;s++)if(takes(Sound(s))>3){
         unsigned a=99,b=99,c=99;
         for(int i=0;i<200;i++){
             play(Sound(s),{.01f});

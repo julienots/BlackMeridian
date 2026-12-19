@@ -231,6 +231,8 @@ void Game::tick(Input in,float delta){
     previous=p.buttons;
     if(edge&Back){quit=true;return;}
     ambience(screen==Screen::Playing||screen==Screen::Pause?int(mapIndex()):-1);
+    music(screen==Screen::Lobby||screen==Screen::Title||screen==Screen::Score?0:
+          (screen==Screen::Playing||screen==Screen::Pause)&&match()&&!review?1:-1);
     if(screen==Screen::Score&&!awarded&&!review){
         // Session progress: eliminations, hits and a bonus for the match result.
         awarded=true;
