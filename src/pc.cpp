@@ -293,7 +293,8 @@ void polarFrame(bm::Game& game,int n){
     game.fps=0;
 }
 void arsenalFrame(bm::Game& game,int n){
-    game=bm::Game{};
+    const bm::Game initial;
+    game=initial;
     game.mode=bm::Mode::Explore;
     game.gun=3+n%3;
     game.map=n%2;
@@ -357,7 +358,8 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
         for(unsigned i=0;i<game.duration();i++)game.tick(control,1.f/60);
         if(game.screen!=bm::Screen::Score||(!combat&&!game.score)||!screenShot(3))return false;
         printf("UI: menu, pause, score=%u, audio device=%s\n",game.score,device?"open":"unavailable");
-        game=bm::Game{};game.mode=combat?bm::Mode::Free:bm::Mode::Range;
+        const bm::Game initial;
+        game=initial;game.mode=combat?bm::Mode::Free:bm::Mode::Range;
     }
     while(!game.quit){
         bm::Input input{};
