@@ -118,7 +118,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.1.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.1.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 
