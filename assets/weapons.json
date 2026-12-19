@@ -4,5 +4,11 @@
   {"name":"ISOBAR 12","capacity":12,"interval":19,"reload":118,"power":74,"kick":1.59,"spread":0.001,"zoom":0.62,"pellets":1,"burst":1,"climb":0.0125,"pull":0.003,"handling":0.072,"range":70,"chamber":1,"empty":34},
   {"name":"RESSAC 8","capacity":8,"interval":44,"reload":33,"power":21,"kick":2.24,"spread":0.043,"zoom":0.19,"pellets":9,"burst":1,"climb":0.018,"pull":0.004,"handling":0.11,"range":9,"chamber":0,"empty":0},
   {"name":"BASTION 75","capacity":75,"interval":7,"reload":187,"power":39,"kick":1.11,"spread":0.006,"zoom":0.27,"pellets":1,"burst":1,"climb":0.0052,"pull":0.0034,"handling":0.058,"range":42,"chamber":0,"empty":28},
-  {"name":"DELTA 3","capacity":27,"interval":5,"reload":86,"power":33,"kick":0.79,"spread":0.003,"zoom":0.36,"pellets":1,"burst":3,"climb":0.0058,"pull":0.0019,"handling":0.098,"range":32,"chamber":1,"empty":28}
+  {"name":"DELTA 3","capacity":27,"interval":5,"reload":86,"power":33,"kick":0.79,"spread":0.003,"zoom":0.36,"pellets":1,"burst":3,"climb":0.0058,"pull":0.0019,"handling":0.098,"range":32,"chamber":1,"empty":28},
+  {"name":"MERIDIEN 50","capacity":5,"interval":72,"reload":170,"power":150,"kick":2.9,"spread":0.0006,"zoom":0.72,"pellets":1,"burst":1,"climb":0.03,"pull":0.004,"handling":0.052,"range":150,"chamber":1,"empty":40},
+  {"name":"VIGIE 7","capacity":10,"interval":11,"reload":110,"power":62,"kick":1.35,"spread":0.0012,"zoom":0.52,"pellets":1,"burst":1,"climb":0.0095,"pull":0.0028,"handling":0.082,"range":62,"chamber":1,"empty":32},
+  {"name":"GRANIT 20","capacity":20,"interval":7,"reload":104,"power":46,"kick":1.28,"spread":0.0035,"zoom":0.34,"pellets":1,"burst":1,"climb":0.0078,"pull":0.0041,"handling":0.086,"range":46,"chamber":1,"empty":30},
+  {"name":"AIGUILLE 15","capacity":15,"interval":8,"reload":66,"power":28,"kick":0.88,"spread":0.005,"zoom":0.14,"pellets":1,"burst":1,"climb":0.0052,"pull":0.0024,"handling":0.2,"range":14,"chamber":1,"empty":16},
+  {"name":"TAUREAU 6","capacity":6,"interval":22,"reload":138,"power":70,"kick":2.05,"spread":0.0028,"zoom":0.16,"pellets":1,"burst":1,"climb":0.016,"pull":0.003,"handling":0.16,"range":22,"chamber":0,"empty":0},
+  {"name":"TONNERRE","capacity":1,"interval":30,"reload":150,"power":150,"kick":3.1,"spread":0.002,"zoom":0.3,"pellets":1,"burst":1,"climb":0.02,"pull":0.003,"handling":0.06,"range":90,"chamber":0,"empty":0}
 ]

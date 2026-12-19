@@ -11,7 +11,8 @@ enum Sound {
     Gear,Cloth,MagOut,MagIn,Bolt,PumpRack,Shell,Dry,Lid,Belt,Swap,Select,
     Brass,BrassSoft,Hull,HitStone,HitMetal,HitDirt,HitWood,Ricochet,
     Body,Helmet,Hurt,Fall,Air0,Air1,Air2,Rumble,Creak,Gust,
-    Dash,Slam,Warp,Thermal,Shield,Thrust,Ready,SoundCount
+    Dash,Slam,Warp,Thermal,Shield,Thrust,Ready,
+    Shot6,Shot7,Shot8,Shot9,Shot10,Shot11,Boom,SoundCount
 };
 struct Tone {
     float gain=1;

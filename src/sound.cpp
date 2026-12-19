@@ -18,7 +18,8 @@ constexpr float level[SoundCount]={
     .58f,.55f,.60f,.62f,.64f,.64f,.58f,.46f,.62f,.62f,.60f,.50f,
     .38f,.46f,.46f,.44f,.44f,.50f,.44f,.36f,
     .54f,.62f,.80f,.60f,.15f,.14f,.24f,.17f,.085f,.15f,
-    .62f,.92f,.70f,.48f,.52f,.50f,.34f};
+    .62f,.92f,.70f,.48f,.52f,.50f,.34f,
+    .86f,.78f,.80f,.66f,.84f,.90f,.96f};
 
 struct Voice {
     const Clip* clip;
@@ -40,7 +41,7 @@ float chance(){
 }
 uint8_t history[SoundCount][3];
 float between(float a,float b){return a+(b-a)*chance();}
-bool shotLike(unsigned s){return s<=Shot5;}
+bool shotLike(unsigned s){return s<=Shot5||(s>=Shot6&&s<=Shot11);}
 }
 
 unsigned takes(Sound s){return banks[s].count;}

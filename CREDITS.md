@@ -68,3 +68,7 @@ Banque assets/sound/bank produite par scripts/audio/foley.py, création du proje
 ## 0.4.0 • Salon et Pouvoirs
 
 Les sons dash, slam, warp, thermal, shield, thrust et ready de assets/sound/bank sont des synthèses originales du projet produites par scripts/audio/powers.py (bruit filtré, oscillateurs, réverbération calculée). Aucun enregistrement ni modèle tiers.
+
+## 0.4.1 • Arsenal
+
+Les six armes ajoutées, leurs pièces mobiles, les grenades, la roquette, la boule de feu et la fumée sont des créations originales du projet (scripts/art/arsenal.py). Les sons shot6 à shot11 et boom sont produits par scripts/audio/arsenal.py en superposant et rééchantillonnant les détonations du projet avec une synthèse originale. Aucune ressource tierce nouvelle.

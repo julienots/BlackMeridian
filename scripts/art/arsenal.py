@@ -1,0 +1,375 @@
+"""Six original weapons added in 0.4.1, each with a separate moving part.
+
+Same datum as armory.py: bore along +Z, sight line at y=.099 for aiming down sights,
+pistol grip near z=.31. Bodies use models 25-29 and 38, moving parts 46-49, 58, 59.
+"""
+from geometry import box, tube, face, sin, cos, pi
+import geometry as g
+from armory import block, rod, sleeve, oxide, steel, rubber, rim, brass
+
+BODIES = (25, 26, 27, 28, 29, 38)
+PARTS = (46, 47, 48, 49, 58, 59)
+olive = (.33, .36, .27)
+sand = (.62, .55, .41)
+walnut = (.42, .25, .13)
+graphite = (.16, .17, .18)
+blued = (.2, .22, .26)
+glass = (.25, .36, .42)
+
+
+def lens(z, r, y=.099, n=20):
+    """Sky-tinted glass disc. Kept in its own model, hidden when aiming through it."""
+    for i in range(n):
+        a, b = 2 * i * pi / n, 2 * (i + 1) * pi / n
+        k = .78 if i % 2 else .9
+        face([(0, y, z), (r * cos(a), y + r * sin(a), z), (r * cos(b), y + r * sin(b), z), (0, y, z)],
+             tuple(c * k for c in glass), g.SKY, .2, (0, 0, -1))
+
+
+def scope(z0, z1, r, bell, y=.099, turrets=True, glass_model=None):
+    """Tube, objective and ocular bells, turrets; the glass goes to glass_model."""
+    sleeve(0, y, z0 + .05, z1 - .06, r, .004, oxide)
+    sleeve(0, y, z1 - .06, z1, bell, .005, oxide)
+    sleeve(0, y, z0, z0 + .05, bell * .92, .005, rubber)
+    for z in (z0 + .052, z1 - .062):
+        sleeve(0, y, z - .004, z + .004, r + .004, .003, steel)
+    if glass_model:
+        body = g.model
+        g.model = glass_model
+        lens(z0 + .002, bell * .8, y)
+        lens(z1 - .004, bell * .8, y)
+        g.model = body
+    if turrets:
+        mid = (z0 + z1) / 2
+        rod((0, y + r, mid), (0, y + r + .026, mid), .014, steel, 20)
+        rod((0, y + r + .026, mid), (0, y + r + .03, mid), .012, rubber, 20)
+        rod((r, y, mid), (r + .026, y, mid), .014, steel, 20)
+        rod((r + .026, y, mid), (r + .03, y, mid), .012, rubber, 20)
+        for i in range(16):
+            a = i * pi / 8
+            rod((.0145 * cos(a), y + r + .006, mid + .0145 * sin(a)),
+                (.0145 * cos(a), y + r + .024, mid + .0145 * sin(a)), .0012, rim, 4)
+        rod((-r, y, mid), (-r - .018, y, mid), .012, oxide, 16)
+
+
+def rings(zs, r, y=.099):
+    for z in zs:
+        block(0, y - r - .012, z, .03, .022, .02, oxide)
+        sleeve(0, y, z - .01, z + .01, r + .006, .006, steel)
+        for s in (-1, 1):
+            rod((s * (r + .004), y - .004, z), (s * (r + .012), y - .004, z), .004, rim, 8)
+
+
+def rail(z0, z1, y, w=.03):
+    block(0, y, (z0 + z1) / 2, w, .008, z1 - z0, rubber)
+    n = int((z1 - z0) / .01)
+    for i in range(n):
+        block(0, y + .0055, z0 + .005 + .01 * i, w * .92, .004, .005, steel, .0005)
+
+
+def grip(z, y=-.06, c=rubber, tilt=.012):
+    for i in range(7):
+        block(0, y - .013 * i, z - tilt * i * .7, .036, .016, .05, c, .008)
+    for i in range(6):
+        block(0, y - .006 - .013 * i, z + .026 - tilt * i * .7, .034, .004, .006, steel, .001)
+
+
+def guard(z, y=-.045):
+    rod((0, y, z - .03), (0, y - .03, z - .022), .003, steel, 8)
+    rod((0, y - .03, z - .022), (0, y - .032, z + .035), .003, steel, 8)
+    rod((0, y - .032, z + .035), (0, y, z + .045), .003, steel, 8)
+    rod((0, y + .004, z), (0, y - .018, z + .006), .0035, rim, 8)
+
+
+def meridian():
+    """Méridien 50: anti-materiel bolt rifle with skeleton stock and heavy brake."""
+    g.model = BODIES[0]
+    # Skeleton stock, cheek riser and recoil pad.
+    block(0, -.03, .012, .05, .17, .024, rubber, .008)
+    block(0, -.03, .03, .056, .16, .012, graphite, .004)
+    rod((0, .04, .03), (0, .03, .23), .011, graphite, 12)
+    rod((0, -.098, .03), (0, -.05, .21), .011, graphite, 12)
+    rod((0, -.02, .03), (0, .0, .2), .006, steel, 8)
+    block(0, .062, .12, .036, .022, .13, rubber, .008)
+    for i in range(4):rod((-.02, .06, .08 + .03 * i), (.02, .06, .08 + .03 * i), .003, steel, 6)
+    block(0, -.105, .09, .03, .03, .05, rubber, .008)
+    # Receiver, bolt shroud, ejection port.
+    block(0, .005, .37, .074, .092, .3, blued, .01)
+    block(0, .057, .37, .064, .012, .3, oxide)
+    rail(.24, .54, .068, .036)
+    rod((0, .004, .215), (0, .004, .24), .03, blued, 20)
+    block(.038, .02, .4, .004, .03, .09, graphite)
+    rod((.03, .02, .3), (.072, .002, .3), .006, steel, 10)
+    for k, r in enumerate((.016, .014, .012)):
+        rod((.072 + k * .008, .002 - k * .004, .3), (.08 + k * .008, -.002 - k * .004, .3), r, graphite if k != 1 else rubber, 16)
+    for s in (-1, 1):
+        for z in (.27, .33, .42, .48):
+            rod((s * .037, -.02, z), (s * .041, -.02, z), .005, steel, 10)
+            rod((s * .041, -.02, z), (s * .042, -.02, z), .0025, rim, 6)
+    grip(.31, -.055, rubber, .018)
+    guard(.35)
+    # Square handguard with cooling slots and a folded bipod.
+    block(0, .0, .7, .07, .07, .32, graphite, .008)
+    for i in range(11):
+        z = .57 + i * .026
+        for s in (-1, 1):block(s * .0352, .005, z, .002, .034, .014, rubber)
+        block(0, -.0352, z, .04, .002, .014, rubber)
+    rail(.55, .85, .04, .03)
+    for s in (-1, 1):
+        rod((s * .02, -.04, .84), (s * .03, -.05, .6), .007, steel, 8)
+        rod((s * .03, -.05, .6), (s * .03, -.052, .575), .011, rubber, 10)
+    block(0, -.042, .845, .05, .014, .03, steel)
+    # Fluted barrel and three-port brake.
+    rod((0, .004, .85), (0, .004, 1.22), .019, blued, 20)
+    for i in range(8):
+        a = i * pi / 4
+        rod((.019 * cos(a), .004 + .019 * sin(a), .88), (.019 * cos(a), .004 + .019 * sin(a), 1.17), .0035, oxide, 6)
+    block(0, .004, 1.27, .056, .044, .1, blued, .008)
+    for k in range(3):
+        z = 1.235 + k * .03
+        for s in (-1, 1):block(s * .0285, .004, z, .002, .028, .016, rubber)
+    rod((0, .004, 1.318), (0, .004, 1.322), .012, rubber, 16)
+    scope(.19, .56, .028, .045, glass_model=87)
+    rings((.27, .47), .028)
+    g.model = PARTS[0]
+    block(0, -.095, .43, .052, .11, .1, graphite, .008)
+    block(0, -.152, .43, .058, .012, .106, rubber)
+    for i in range(5):block(.027, -.07 - .018 * i, .43, .002, .01, .08, steel)
+    rod((0, -.038, .4), (0, -.038, .46), .011, brass, 10)
+
+
+def vigie():
+    """Vigie 7: semi-automatic marksman rifle, adjustable stock, 10-round box."""
+    g.model = BODIES[1]
+    block(0, -.01, .07, .05, .13, .05, sand, .009)
+    block(0, -.07, .03, .046, .05, .024, rubber, .006)
+    block(0, .05, .1, .036, .024, .12, rubber, .007)
+    for i in range(6):block(0, .065, .05 + .02 * i, .03, .003, .006, steel)
+    rod((0, -.005, .1), (0, -.005, .24), .016, oxide, 16)
+    block(0, -.045, .17, .03, .04, .06, sand, .006)
+    block(0, .004, .35, .064, .07, .23, sand, .009)
+    block(0, .045, .35, .06, .014, .23, oxide)
+    rail(.24, .62, .055, .03)
+    grip(.32, -.05, rubber)
+    guard(.355)
+    block(.034, .015, .37, .003, .022, .07, graphite)
+    rod((.034, .03, .32), (.052, .03, .31), .0045, steel, 8)
+    rod((0, .006, .47), (0, .006, .78), .03, oxide, 14)
+    for i in range(13):
+        z = .49 + i * .022
+        for s in (-1, 1):block(s * .03, .006, z, .003, .022, .01, rubber)
+    rod((0, .006, .78), (0, .006, .94), .011, steel, 20)
+    sleeve(0, .006, .93, .985, .016, .006, oxide)
+    for z in (.94, .955, .97):
+        for s in (-1, 1):block(s * .016, .006, z, .002, .01, .006, rubber)
+    scope(.25, .5, .022, .032, glass_model=88)
+    rings((.3, .44), .022)
+    g.model = PARTS[1]
+    block(0, -.09, .42, .036, .1, .06, oxide, .006)
+    block(0, -.142, .42, .04, .01, .064, rubber)
+    for i in range(4):block(.019, -.065 - .02 * i, .42, .002, .008, .04, steel)
+
+
+def granit():
+    """Granit 20: full-power battle rifle, polymer furniture, reflex sight."""
+    g.model = BODIES[2]
+    block(0, -.015, .09, .052, .13, .12, olive, .012)
+    block(0, -.04, .015, .056, .15, .02, rubber, .008)
+    block(0, .03, .11, .04, .02, .12, olive, .007)
+    block(0, .006, .36, .07, .078, .25, oxide, .009)
+    block(0, -.02, .36, .072, .03, .25, olive, .008)
+    rail(.24, .52, .052, .03)
+    grip(.31, -.055, olive)
+    guard(.35)
+    rod((.035, .028, .3), (.06, .036, .44), .006, steel, 10)
+    rod((.06, .036, .44), (.064, .036, .455), .008, rubber, 10)
+    for s in (-1, 1):
+        for z in (.28, .42):
+            rod((s * .035, -.02, z), (s * .04, -.02, z), .005, steel, 10)
+    block(0, .0, .6, .068, .066, .22, olive, .012)
+    for i in range(9):
+        z = .51 + i * .022
+        for s in (-1, 1):block(s * .0342, .004, z, .002, .02, .011, rubber)
+    rod((0, .004, .7), (0, .004, .86), .013, steel, 18)
+    rod((0, .035, .62), (0, .035, .72), .007, steel, 10)
+    block(0, .035, .74, .02, .03, .016, oxide)
+    sleeve(0, .004, .86, .92, .019, .007, oxide)
+    for i in range(6):
+        a = i * pi / 3
+        rod((.019 * cos(a), .004 + .019 * sin(a), .875), (.019 * cos(a), .004 + .019 * sin(a), .905), .003, rubber, 4)
+    # Reflex sight: hood, glass, adjustment knob.
+    block(0, .066, .33, .04, .018, .07, oxide, .004)
+    for s in (-1, 1):block(s * .02, .099, .34, .006, .05, .05, oxide, .002)
+    block(0, .126, .34, .046, .006, .05, oxide)
+    g.model = 89
+    face([(-.017, .074, .35), (.017, .074, .35), (.017, .122, .35), (-.017, .122, .35)], glass, g.SKY, .2, (0, 0, -1))
+    g.model = BODIES[2]
+    rod((.023, .09, .33), (.034, .09, .33), .008, steel, 14)
+    g.model = PARTS[2]
+    block(0, -.095, .44, .048, .12, .08, oxide, .007)
+    block(0, -.158, .445, .052, .012, .086, rubber)
+    for i in range(6):block(0, -.06 - .016 * i, .401, .044, .008, .002, steel)
+    rod((0, -.035, .42), (0, -.035, .46), .006, brass, 8)
+
+
+def aiguille():
+    """Aiguille 15: polymer-frame service pistol with steel slide."""
+    g.model = BODIES[3]
+    block(0, .055, .37, .03, .044, .23, blued, .004)
+    for i in range(9):
+        z = .27 + i * .007
+        for s in (-1, 1):block(s * .0152, .058, z, .001, .03, .003, rubber)
+    block(.0152, .06, .43, .001, .018, .05, graphite)
+    block(0, .079, .27, .016, .01, .012, oxide)
+    block(0, .09, .27, .014, .012, .006, oxide)
+    block(0, .093, .47, .005, .012, .006, oxide)
+    box(0, .097, .47, .002, .002, .002, (2, 1.9, .8))
+    block(0, .02, .38, .028, .034, .22, graphite, .006)
+    rail(.42, .48, .002, .024)
+    rod((0, .055, .48), (0, .055, .487), .0062, rubber, 12)
+    for i in range(7):
+        block(0, .012 - .016 * i, .305 - .007 * i, .03, .018, .046, graphite, .007)
+        for s in (-1, 1):block(s * .015, .012 - .016 * i, .31 - .007 * i, .001, .01, .03, rubber)
+    rod((0, .0, .335), (0, -.022, .34), .003, steel, 8)
+    rod((0, -.022, .34), (0, -.022, .38), .003, graphite, 8)
+    rod((0, .006, .348), (0, -.012, .352), .0032, rim, 8)
+    rod((-.016, .03, .33), (-.016, .03, .345), .004, steel, 8)
+    g.model = PARTS[3]
+    block(0, -.098, .262, .025, .02, .05, graphite, .005)
+    rod((0, -.012, .3), (0, -.012, .31), .005, brass, 8)
+
+
+def taureau():
+    """Taureau 6: heavy six-shot revolver with walnut grip, swing-out cylinder."""
+    g.model = BODIES[4]
+    block(0, .04, .335, .03, .07, .1, blued, .006)
+    block(0, .075, .35, .026, .012, .14, blued, .004)
+    block(0, .09, .292, .01, .016, .01, oxide)
+    block(0, .092, .53, .006, .016, .02, oxide)
+    box(0, .1, .532, .003, .002, .003, (2.1, .5, .15))
+    rod((0, .055, .38), (0, .055, .545), .012, blued, 16)
+    block(0, .04, .46, .02, .02, .17, blued, .004)
+    rod((0, .033, .39), (0, .033, .53), .006, steel, 10)
+    rod((0, .055, .545), (0, .055, .549), .008, rubber, 12)
+    rod((0, .08, .285), (0, .1, .27), .006, steel, 8)
+    block(0, .1, .266, .016, .01, .012, steel)
+    for i in range(7):
+        block(0, .0 - .016 * i, .29 - .009 * i, .032, .018, .05, walnut, .008)
+        for s in (-1, 1):
+            for k in range(3):block(s * .0162, -.004 - .016 * i, .278 - .009 * i + k * .012, .001, .002, .004, (.3, .17, .08))
+    rod((0, -.002, .315), (0, -.025, .32), .003, steel, 8)
+    rod((0, -.025, .32), (0, -.024, .36), .003, blued, 8)
+    rod((0, .008, .33), (0, -.012, .338), .0035, rim, 8)
+    for s in (-1, 1):rod((s * .016, .03, .3), (s * .018, .03, .3), .005, rim, 10)
+    g.model = PARTS[4]
+    rod((0, .04, .3), (0, .04, .375), .03, blued, 24)
+    for i in range(6):
+        a = i * pi / 3 + pi / 6
+        x, y = .021 * cos(a), .04 + .021 * sin(a)
+        rod((x, y, .299), (x, y, .3), .0065, brass, 10)
+        rod((x, y, .298), (x, y, .2985), .003, rubber, 6)
+        a2 = a + pi / 6
+        rod((.028 * cos(a2), .04 + .028 * sin(a2), .31), (.028 * cos(a2), .04 + .028 * sin(a2), .365), .004, oxide, 6)
+    rod((0, .04, .375), (0, .04, .382), .008, steel, 10)
+
+
+def tonnerre():
+    """Tonnerre: reloadable shoulder launcher with optic, grips and blast cone."""
+    g.model = BODIES[5]
+    rod((0, .02, -.06), (0, .02, .93), .052, olive, 28)
+    sleeve(0, .02, -.14, -.05, .066, .006, oxide)
+    for i in range(16):
+        a = i * pi / 8
+        rod((.06 * cos(a), .02 + .06 * sin(a), -.13), (.06 * cos(a), .02 + .06 * sin(a), -.07), .003, steel, 4)
+    sleeve(0, .02, .92, .97, .058, .006, oxide)
+    for z in (.12, .5, .8):
+        sleeve(0, .02, z - .012, z + .012, .056, .004, steel)
+    block(0, -.045, .22, .08, .03, .16, oxide, .008)
+    for s in (-1, 1):
+        block(s * .056, .02, .4, .006, .03, .5, graphite)
+        for i in range(6):rod((s * .058, .03, .2 + .1 * i), (s * .061, .03, .2 + .1 * i), .005, steel, 8)
+    grip(.3, -.06, graphite)
+    guard(.335, -.05)
+    grip(.52, -.06, graphite, .004)
+    rod((0, .072, .2), (0, .074, .6), .009, steel, 8)
+    # Offset optic on its mount, ring sight and range bars.
+    block(0, .073, .34, .03, .01, .1, oxide)
+    block(0, .099, .34, .036, .04, .09, oxide, .004)
+    g.model = 92
+    face([(-.014, .082, .385), (.014, .082, .385), (.014, .116, .385), (-.014, .116, .385)], glass, g.SKY, .2, (0, 0, 1))
+    face([(-.014, .082, .295), (.014, .082, .295), (.014, .116, .295), (-.014, .116, .295)], glass, g.SKY, .2, (0, 0, -1))
+    g.model = BODIES[5]
+    for i in range(4):block(.019, .086 + .008 * i, .34, .002, .002, .05, (1.6, 1.3, .4))
+    rod((-.03, .1, .33), (-.042, .1, .33), .009, steel, 12)
+    for i in range(5):box(-.028 + .014 * i, .072, .9, .004, .002, .012, (1.7, 1.55, .3))
+    g.model = PARTS[5]
+    rod((0, .02, .97), (0, .02, 1.02), .042, (.33, .34, .26), 20)
+    rod((0, .02, 1.02), (0, .02, 1.13), .042, (.31, .33, .25), 20, .012)
+    rod((0, .02, 1.13), (0, .02, 1.14), .012, (1.3, .4, .1), 10, .002)
+    for i in range(4):
+        a = i * pi / 2
+        block(.035 * cos(a), .02 + .035 * sin(a), .985, .006 if i % 2 == 0 else .03, .03 if i % 2 == 0 else .006, .03, steel)
+
+
+def explosives():
+    """Thrown and launched ordnance: frag grenade, flash grenade and rocket, world space."""
+    g.model = 67
+    tube((0, -.045, 0), (0, .045, 0), .032, (.3, .34, .22), segments=14, r2=.032)
+    for i in range(5):
+        y = -.036 + i * .018
+        tube((0, y, 0), (0, y + .006, 0), .0345, (.24, .27, .18), segments=14)
+    tube((0, .045, 0), (0, .068, 0), .012, steel, segments=10)
+    tube((0, .062, .01), (0, .04, .05), .004, steel, segments=6)
+    tube((.012, .068, 0), (.03, .072, 0), .006, rim, segments=8)
+    g.model = 68
+    tube((0, -.055, 0), (0, .05, 0), .026, (.2, .22, .26), segments=14)
+    for y in (-.03, .0, .03):
+        tube((0, y, 0), (0, y + .008, 0), .0275, (1.1, 1.0, .2), segments=14)
+    tube((0, .05, 0), (0, .07, 0), .011, steel, segments=10)
+    tube((0, .064, .01), (0, .04, .045), .004, steel, segments=6)
+    g.model = 69
+    tube((0, 0, -.35), (0, 0, .2), .04, (.32, .33, .26), segments=14)
+    tube((0, 0, .2), (0, 0, .35), .04, (.31, .32, .25), segments=14, r2=.01)
+    for i in range(4):
+        a = i * pi / 2
+        face([(0, 0, -.33), (.11 * cos(a), .11 * sin(a), -.4), (.11 * cos(a), .11 * sin(a), -.3), (0, 0, -.22)], steel)
+    tube((0, 0, -.36), (0, 0, -.5), .03, (3, 1.7, .5), segments=10, r2=.002)
+
+
+def sphere(c, r, color, lat=8, lon=12, squash=1.0):
+    def at(i, j):
+        t, f = pi * i / lat, 2 * pi * j / lon
+        return (c[0] + r * sin(t) * cos(f), c[1] + r * squash * cos(t), c[2] + r * sin(t) * sin(f))
+    for i in range(lat):
+        for j in range(lon):
+            k = 1 - .25 * (i / lat)
+            face([at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)], tuple(x * k for x in color))
+
+
+def blasts():
+    """Fireball and smoke billows, unit size, scaled and faded by the engine."""
+    from random import Random
+    rnd = Random(4410)
+    g.model = 93
+    for k in range(9):
+        r = rnd.uniform(.32, .58)
+        c = (rnd.uniform(-.45, .45), rnd.uniform(-.25, .5), rnd.uniform(-.45, .45))
+        hot = 1 - (abs(c[0]) + abs(c[2])) / 1.1
+        sphere(c, r, (2.2 + 1.2 * hot, 1.0 + 1.3 * hot, .25 + .7 * hot), 10, 16)
+    g.model = 94
+    for k in range(11):
+        r = rnd.uniform(.4, .75)
+        c = (rnd.uniform(-.8, .8), rnd.uniform(-.3, .7), rnd.uniform(-.8, .8))
+        v = rnd.uniform(.22, .34)
+        sphere(c, r, (v, v * .97, v * .93), 10, 16, .85)
+
+
+def build():
+    blasts()
+    meridian()
+    vigie()
+    granit()
+    aiguille()
+    taureau()
+    tonnerre()
+    explosives()

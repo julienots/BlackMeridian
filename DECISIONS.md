@@ -124,3 +124,11 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - Les toits qui ne sont pas des obstacles (halle du quai, abris de Ligne de Cendre) sont décrits par `Game::ceilingAt`. Toute modification de leur géométrie dans yard.py ou front.py doit être reportée là.
 - Sept sons originaux (14 prises) sont générés par scripts/audio/powers.py. Format de données inchangé (0x424d3309), 68 événements.
 - Budget : l'image la plus chargée des relectures reste à 149 349 triangles soumis pour 150 000. Aucune géométrie de carte n'a été ajoutée dans cette version. Une passe de réalisme des cartes demande d'abord d'alléger le décor lointain.
+
+## 0.4.1 • Arsenal
+
+- weaponCount passe à 12. Le fichier garde le format de Weapon (76 octets, même en-tête 0x424d3309) avec douze entrées. Tout ce qui dépendait du numéro d'arme (modèles, bouche, cadrage de l'armurerie, bras, mouvement de la pièce mobile, sons, verre de visée) est dans la table `looks` de play.cpp, avec un type d'action : chargeur, pompe, bande, verrou, revolver, lance-roquettes.
+- Modèles 25 à 29 et 38 pour les corps, 46 à 49, 58 et 59 pour les pièces mobiles, 87, 88, 89 et 92 pour le verre des optiques (masqué en visée), 67 à 69 pour grenades et roquette, 93 et 94 pour la boule de feu et la fumée. Générés par scripts/art/arsenal.py. Les modèles 2, 3, 4 et 30 à 35 restent intacts pour ne pas invalider assets/review.ao.
+- Les roquettes sont des projectiles (8 emplacements, sans allocation) : vol à 62 m/s, légère chute, impact sur obstacle, sol ou bot. L'explosion utilise la ligne de vue pour la couverture, ne blesse pas les alliés en équipes, blesse le tireur. Un bot projeté ne garde sa nouvelle position que s'il reste à 0,32 m de tout obstacle, comme la navigation l'exige.
+- Les sept nouveaux sons (six détonations à quatre prises, une explosion à trois prises) sont produits par scripts/audio/arsenal.py à partir des détonations du projet. 75 événements.
+- Budget : la vue la plus chargée reste à 149 349 triangles. Les nouvelles armes vont de 4 700 à 11 700 triangles, sous le Fracture 06 (17 000).

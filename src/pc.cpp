@@ -116,7 +116,7 @@ bool capture(const bm::Theme& theme) {
     return true;
 }
 
-bool lobbyRun=false;
+bool lobbyRun=false,weaponRun=false;
 bool snapshot(int index,bool combat=false,bool review=false,bool modes=false,bool tour=false,bool front=false,bool polar=false,bool arsenal=false,bool patrol=false){
     static uint32_t pixels[bm::height][bm::width];
     glReadPixels(0,0,bm::width,bm::height,GL_BGRA,GL_UNSIGNED_BYTE,pixels);
@@ -125,6 +125,7 @@ bool snapshot(int index,bool combat=false,bool review=false,bool modes=false,boo
         memcpy(static_cast<char*>(screen->pixels)+screen->pitch*y,pixels[bm::height-y-1],bm::width*4);
     char path[40];
     if(index>=0&&lobbyRun)snprintf(path,sizeof path,"salon-%02d.bmp",index+1);
+    else if(index>=0&&weaponRun)snprintf(path,sizeof path,"armes-%02d.bmp",index+1);
     else if(index>=0)snprintf(path,sizeof path,patrol?"patrol-%02d.bmp":arsenal?"arsenal-%02d.bmp":polar?"polar-%02d.bmp":front?"front-%02d.bmp":tour?"tour-%02d.bmp":modes?"modes-%02d.bmp":review?"temoin-%02d.bmp":combat?"match-%02d.bmp":"quai-%02d.bmp",index+1);
     else snprintf(path,sizeof path,combat?"battle-menu-%d.bmp":"menu-%d.bmp",-index);
     return SDL_SaveBMP(screen,path)==0;
@@ -376,6 +377,31 @@ void lobbyFrame(bm::Game& game,int n){
            game.stance,game.vault,int(game.grounded),game.feet.y,game.rush,game.waveAge,game.kills,game.hp);
     game.fps=0;
 }
+// Twelve weapons in the hands, six new ones in the armory, a rocket and its blast.
+void weaponFrame(bm::Game& game,int n){
+    const bm::Game initial;
+    auto settle=[&](int ticks){for(int i=0;i<ticks;i++)game.tick({},1.f/60);};
+    if(n<12){
+        game=initial;game.mode=bm::Mode::Explore;game.gun=n;
+        bm::Input start{};start.pad.buttons=bm::A;game.tick(start,1.f/60);
+        game.feet={6,0,-6};game.eye.yaw=.35f;game.eye.pitch=-.03f;
+        settle(30);
+        if(n==6||n==7){bm::Input aim{};aim.pad.lt=255;for(int i=0;i<40;i++)game.tick(aim,1.f/60);}
+    }else if(n<18){
+        game=initial;game.gun=n-6;game.row=1;
+    }else if(n==18){
+        game=initial;game.mode=bm::Mode::Explore;game.gun=11;
+        bm::Input start{};start.pad.buttons=bm::A;game.tick(start,1.f/60);
+        game.feet={6,0,-12};game.eye.yaw=.35f;game.eye.pitch=-.17f;
+        settle(30);
+        bm::Input fire{};fire.pad.rt=255;game.tick(fire,1.f/60);
+        for(int i=0;i<40&&game.blasts[0].age>3;i++){game.tick({},1.f/60);game.eye.pitch=.02f;}
+    }else{
+        settle(8);
+    }
+    printf("Armes %d: gun=%u ammo=%u blasts=%u/%u\n",n+1,game.gun,game.ammo,game.blasts[0].age,game.blasts[1].age);
+    game.fps=0;
+}
 void arsenalFrame(bm::Game& game,int n){
     const bm::Game initial;
     game=initial;
@@ -493,7 +519,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
         float dt=float(now-previous)/float(SDL_GetPerformanceFrequency());
         previous=now;
         if(replay){
-            if(lobbyRun)lobbyFrame(game,index);else if(patrol)patrolFrame(game,index);else if(arsenal)arsenalFrame(game,index);else if(polar)polarFrame(game,index);else if(front)frontFrame(game,index);else if(tour)tourFrame(game,index);else if(modes)modeFrame(game,index);else if(review)reviewFrame(game,index);else if(combat)combatFrame(game,index);else replayFrame(game,index);
+            if(weaponRun)weaponFrame(game,index);else if(lobbyRun)lobbyFrame(game,index);else if(patrol)patrolFrame(game,index);else if(arsenal)arsenalFrame(game,index);else if(polar)polarFrame(game,index);else if(front)frontFrame(game,index);else if(tour)tourFrame(game,index);else if(modes)modeFrame(game,index);else if(review)reviewFrame(game,index);else if(combat)combatFrame(game,index);else replayFrame(game,index);
             if(polar&&(!game.polar()||(index>=6&&!game.control())||
                (index==9&&game.screen!=bm::Screen::Pause)||(index==10&&game.screen!=bm::Screen::Score))){
                 fprintf(stderr,"Unexpected Polar state at frame %d\n",index+1);
@@ -517,7 +543,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
             printf("Frame: %u draws %u triangles, texture bytes=%u, mesh bytes=%u\n",
                    bm::scene.draws,bm::scene.submitted,bm::scene.imageBytes,bm::scene.triangles*96);
             ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review,modes,tour,front,polar,arsenal,patrol);
-            if(!ok||index==(lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
+            if(!ok||index==(weaponRun?20:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
         }
         SDL_GL_SwapWindow(window);
     }
@@ -542,7 +568,8 @@ int main(int argc,char** argv){
     }
     screen=SDL_CreateRGBSurfaceWithFormat(0,bm::width,bm::height,32,SDL_PIXELFORMAT_ARGB8888);
     lobbyRun=argc==2&&!strcmp(argv[1],"--lobby");
-    const bool patrol=lobbyRun||(argc==2&&!strcmp(argv[1],"--patrol"));
+    weaponRun=argc==2&&!strcmp(argv[1],"--weapons");
+    const bool patrol=lobbyRun||weaponRun||(argc==2&&!strcmp(argv[1],"--patrol"));
     const bool arsenal=argc==2&&!strcmp(argv[1],"--arsenal");
     const bool polar=argc==2&&!strcmp(argv[1],"--polar");
     const bool front=argc==2&&!strcmp(argv[1],"--front");

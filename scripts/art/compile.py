@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 from geometry import parts
 from yard import yard,obstacles
-import polar, front, armory, wave, navigation, operator_mesh, review
+import polar, front, armory, arsenal, wave, navigation, operator_mesh, review
 
 root=Path('assets/materials')
 target=Path(sys.argv[1])
@@ -67,7 +67,8 @@ yard()
 for kind in range(3):armory.carbine(kind)
 operator_mesh.generate()
 armory.support()
-for ids in ((2,3,4),(20,3,4),(21,3,4),(70,73,4),(71,74,4),(72,75,4),range(30,36)):
+arsenal.build()
+for ids in ((2,3,4),(20,3,4),(21,3,4),(70,73,4),(71,74,4),(72,75,4),(25,46,4),(26,47,4),(27,48,4),(28,49,4),(29,58,4),(38,59,4),range(30,36)):
     print('model',ids[0],sum(len(v)//3 for (m,t),v in parts.items() if m in ids),'triangles')
 armory.targets()
 armory.interface()
@@ -128,7 +129,8 @@ with target.open('wb') as f:
     sounds+=['gear','cloth','mag_out','mag_in','bolt','pump','shell','dry','cover','belt','swap','select',
              'brass','brass_soft','hull','hit_stone','hit_metal','hit_dirt','hit_wood','ricochet',
              'body','helmet','hurt','fall','air0','air1','air2','rumble','creak','gust',
-             'dash','slam','warp','thermal','shield','thrust','ready']
+             'dash','slam','warp','thermal','shield','thrust','ready',
+             'shot6','shot7','shot8','shot9','shot10','shot11','boom']
     banks=[]
     for name in sounds:
         takes=[]

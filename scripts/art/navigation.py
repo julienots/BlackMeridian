@@ -43,7 +43,7 @@ def bake(f,order,walls,extent):
 
 def loadout(f,order):
     weapons=json.load(open('assets/weapons.json'))
-    assert len(weapons)==6
+    assert len(weapons)==12
     for w in weapons:
         f.write(struct.pack(order+'16s4I3f2I4f2I',w['name'].encode('ascii'),w['capacity'],w['interval'],
                             w['reload'],w['power'],w['kick'],w['spread'],w['zoom'],w['pellets'],w['burst'],

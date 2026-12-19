@@ -21,7 +21,7 @@ Matrix lens(float fov);
 struct Vertex { Vec position, color; float u,v; };
 struct Primitive { unsigned model, texture, count; };
 struct Cover {float x,z,w,d,height;};
-constexpr unsigned maxWalls=300,maxBatches=1800,weaponCount=6;
+constexpr unsigned maxWalls=300,maxBatches=1800,weaponCount=12;
 constexpr int botLimit=11,playerId=botLimit;
 struct Bounds { Vec center,half; bool visible(const Matrix&) const; };
 constexpr unsigned maxCells=22400;
@@ -80,6 +80,22 @@ struct Weapon {
     unsigned chamber,empty;   // keeps a round chambered; extra ticks to work the bolt
 };
 extern Weapon weapons[weaponCount];
+// How each weapon works and sits in the hands. Not part of the data file.
+enum class Action : unsigned {Magazine,Pump,Belt,Bolt,Revolver,Launcher};
+struct Look {
+    unsigned body,part;   // models: receiver and the part that moves on reload
+    Vec muzzle;           // flash origin relative to the flash mesh at z=.853
+    float distance,back;  // armory preview framing
+    Vec arms,swing;       // offset of the support arm, path of the moving part
+    Action action;
+    float heavy,tail,brass;
+    unsigned shot;        // Sound of the report
+    int scope;            // reflection model for the sight glass, -1 if none
+};
+extern const Look looks[weaponCount];
+// Rockets and grenades in flight, and the blasts they leave.
+struct Missile { Vec pos{},vel{}; unsigned kind=0,fuse=0; bool live=false; int owner=-1; };
+struct Blast { Vec at{}; unsigned age=99,kind=0; };
 struct Rival {
     Vec pos{},memory{},last{};
     float yaw=0,phase=0,speed=0,legs=0;
@@ -135,7 +151,7 @@ struct Game {
     unsigned teamScore(bool ours) const;
     unsigned survivors() const;
     bool finished() const;
-    unsigned difficulty=1,gun=0,stock[weaponCount]{30,40,12,8,75,27},seed=47;
+    unsigned difficulty=1,gun=0,stock[weaponCount]{30,40,12,8,75,27,5,10,20,15,6,1},seed=47;
     unsigned kills=0,deaths=0,revive=0,damage=0,rest=0,frag=0,swap=0;
     float bearing=0;
     int hp=100;
@@ -147,6 +163,12 @@ struct Game {
     void ai();
     void shotAtRivals(Vec dir,float distance,unsigned pellet);
     void showRivals(const Matrix& vp,Vec light,bool heat=false) const;
+    Missile missiles[8]{};
+    Blast blasts[4]{};
+    void launch(unsigned kind,Vec from,Vec velocity,unsigned fuse);
+    void flyMissiles();
+    void explode(Vec at,unsigned kind);
+    bool roomAt(Vec p) const;
     Camera eye;
     bool quit=false,english=false;
     unsigned fps=0,frames=0;

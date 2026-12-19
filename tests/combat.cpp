@@ -473,6 +473,19 @@ static void lobbyAndPowers(){
            power.feet.z-start,shielded,steps,fast,crawl);
     CHECK(crawl<fast*.6f+.05f);
     puts("Salon, loadout, stances, vault, climb, roof, rush, shockwave, shield and stasis checked");
+    // Twelve weapons load; the launcher's rocket flies, hits and blasts a group.
+    for(unsigned i=0;i<weaponCount;i++)CHECK(weapons[i].capacity>0&&looks[i].body<96&&looks[i].part<96);
+    Game rocket;
+    press(rocket,A);
+    rocket.gun=11;rocket.ammo=1;
+    rocket.feet={-40,0,70};rocket.eye.pos=rocket.feet+Vec{0,1.7f,0};rocket.eye.yaw=0;rocket.eye.pitch=0;
+    for(int i=0;i<botLimit;i++){rocket.bots[i].pos={60,0,-60};}
+    rocket.bots[2].pos={-40,0,80};rocket.bots[3].pos={-38.5f,0,80.5f};
+    rocket.shoot();
+    CHECK(!rocket.ammo&&rocket.missiles[0].live);
+    for(int i=0;i<30&&rocket.missiles[0].live;i++)rocket.flyMissiles();
+    CHECK(!rocket.missiles[0].live&&rocket.blasts[0].age<5&&rocket.kills==2&&rocket.hp==100);
+    puts("Arsenal 0.4.1: twelve weapons, rocket flight, blast radius and kill credit checked");
 }
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));

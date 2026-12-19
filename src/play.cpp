@@ -3,6 +3,19 @@
 #include <cstdio>
 namespace bm {
 constexpr float dt=1.f/60;
+const Look looks[weaponCount]={
+    {2,3,{0,.005f,0},1.98f,-.43f,{},{0,-.234f,0},Action::Magazine,1,1,1,Shot0,22},
+    {20,3,{0,.005f,-.158f},1.67f,-.36f,{0,0,-.047f},{0,-.234f,0},Action::Magazine,1.10f,1.08f,1.14f,Shot1,-1},
+    {21,3,{0,.005f,.137f},2.23f,-.54f,{},{0,-.234f,0},Action::Magazine,.90f,.93f,.88f,Shot2,23},
+    {70,73,{0,.005f,.089f},2.36f,-.52f,{},{},Action::Pump,1,.93f,1,Shot3,-1},
+    {71,74,{0,.005f,.157f},2.36f,-.52f,{},{0,-.234f,0},Action::Belt,.84f,1,.88f,Shot4,-1},
+    {72,75,{0,.005f,0},2.36f,-.52f,{},{0,-.234f,0},Action::Magazine,1.04f,1,1,Shot5,-1},
+    {25,46,{0,.004f,.467f},2.6f,-.66f,{},{0,-.234f,0},Action::Bolt,.82f,.86f,.8f,Shot6,87},
+    {26,47,{0,.006f,.132f},2.45f,-.56f,{},{0,-.234f,0},Action::Magazine,.95f,.93f,.92f,Shot7,88},
+    {27,48,{0,.004f,.067f},2.2f,-.5f,{},{0,-.234f,0},Action::Magazine,.9f,.97f,.9f,Shot8,89},
+    {28,49,{0,.055f,-.366f},1.05f,-.34f,{.01f,-.035f,-.24f},{0,-.26f,0},Action::Magazine,1.15f,1.1f,1.2f,Shot9,-1},
+    {29,58,{0,.055f,-.304f},1.15f,-.38f,{.01f,-.03f,-.2f},{-.065f,-.03f,0},Action::Revolver,1,.95f,1,Shot10,-1},
+    {38,59,{0,.02f,.117f},2.65f,-.45f,{},{0,-.32f,-.12f},Action::Launcher,.75f,.8f,1,Shot11,92}};
 
 static float axis(int v){
     float a=limit((fabsf(float(v))-5400)/27367,0,1);
@@ -81,13 +94,29 @@ void Game::reloadSounds() const {
     unsigned gone=reloadTotal-reload;
     auto at=[&](float part){return gone==unsigned(w.reload*part);};
     // Heavier magazines and receivers ring lower.
-    float heavy=gun==1?1.10f:gun==2?.90f:gun==4?.84f:gun==5?1.04f:1;
-    if(gun==3){
+    const Look& look=looks[gun];
+    float heavy=look.heavy;
+    if(look.action==Action::Pump){
         if(at(.45f))play(Shell);
         return;
     }
     if(at(.03f))play(Cloth);
-    if(gun==4){
+    if(look.action==Action::Revolver){
+        // Cylinder out, six cases tipped out, a speedloader, cylinder home.
+        if(at(.12f))play(Lid,{1,0,1.2f});
+        if(at(.24f))play(Brass,{.9f,.3f,1.1f});
+        if(at(.27f))play(BrassSoft,{.8f,.35f,1.2f});
+        if(at(.55f))play(Shell,{1,0,1.25f});
+        if(at(.82f))play(Lid,{1,0,1.35f});
+        return;
+    }
+    if(look.action==Action::Launcher){
+        if(at(.2f))play(Gear,{1.1f,0,.8f});
+        if(at(.58f))play(MagIn,{1.2f,0,.62f});
+        if(at(.8f))play(Lid,{1,0,.7f});
+        return;
+    }
+    if(look.action==Action::Belt){
         if(at(.13f))play(Lid,{1,0,1.08f});
         if(at(.26f))play(MagOut,{1,0,heavy});
         if(at(.50f))play(MagIn,{1,0,heavy});
@@ -133,10 +162,19 @@ float trace(Vec from,Vec direction,const Cover& wall){
 void Game::shoot(){
     const auto& w=weapons[gun];
     --ammo; ++shots; delay=w.interval; flash=3; spring+=w.kick;
-    play(Sound(Shot0+gun));
+    const Look& look=looks[gun];
+    play(Sound(look.shot));
     // The first round wakes the whole place, a long burst covers its own echo.
-    play(Sound(Tail0+mapIndex()),{heat<1?1.f:.72f,0,gun==1?1.08f:gun==2||gun==3?.93f:1,1,.008f});
-    if(gun!=3)casing=18;
+    play(Sound(Tail0+mapIndex()),{heat<1?1.f:.72f,0,look.tail,1,.008f});
+    if(look.action==Action::Magazine||look.action==Action::Belt)casing=18;
+    if(look.action==Action::Launcher){
+        // The rocket leaves from the tube on the right shoulder and flies on its motor.
+        Vec dir=eye.forward();
+        Vec side{cosf(eye.yaw),0,-sinf(eye.yaw)};
+        launch(0,eye.pos+dir*.9f+side*.12f-Vec{0,.08f,0},dir*62,180);
+        heat=fminf(heat+1,14);quiet=0;climbLeft+=w.climb;
+        return;
+    }
     Camera c=eye;
     float error=spread();
     c.yaw+=error*sinf(shots*37.f);
@@ -274,6 +312,106 @@ void Game::tick(Input in,float delta){
         carry-=dt;
     }
 }
+// A knocked-back bot must keep the clearance that navigation gives it.
+bool Game::roomAt(Vec p) const {
+    if(fabsf(p.x)>32*extent()-.6f||fabsf(p.z-14)>44*extent()-.6f)return false;
+    for(unsigned i=0;i<arena().wallCount;i++){
+        const auto& w=arena().walls[i];
+        if(fabsf(p.x-w.x)<w.w*.5f+.32f&&fabsf(p.z-w.z)<w.d*.5f+.32f)return false;
+    }
+    return true;
+}
+void Game::launch(unsigned kind,Vec from,Vec velocity,unsigned fuse){
+    for(auto& m:missiles)if(!m.live){m={from,velocity,kind,fuse,true,playerId};return;}
+}
+// Rockets fly straight on their motor; grenades fall, bounce off walls and ground,
+// then roll to a stop.
+void Game::flyMissiles(){
+    for(auto& b:blasts)if(b.age<99)++b.age;
+    for(auto& m:missiles){
+        if(!m.live)continue;
+        bool rocket=m.kind==0;
+        m.vel.y-=dt*(rocket?1.2f:9.8f);
+        Vec step=m.vel*dt;
+        float len=step.length();
+        if(len<1e-5f){if(!rocket&&m.fuse&&!--m.fuse){m.live=false;explode(m.pos,m.kind);}continue;}
+        Vec dir=step*(1/len);
+        float hit=len+1;
+        Vec normal{};
+        for(unsigned i=0;i<arena().wallCount;i++){
+            const auto& w=arena().walls[i];
+            float t=trace(m.pos,dir,w);
+            if(t>=hit)continue;
+            hit=t;
+            // Face struck: the axis on which the impact sits furthest out.
+            Vec at=m.pos+dir*t;
+            float ex=fabsf(at.x-w.x)/(w.w*.5f),ez=fabsf(at.z-w.z)/(w.d*.5f),ey=at.y/fmaxf(w.height,.01f);
+            normal=ey>ex&&ey>ez?Vec{0,1,0}:ex>ez?Vec{copysignf(1,at.x-w.x),0,0}:Vec{0,0,copysignf(1,at.z-w.z)};
+        }
+        if(dir.y<0){
+            float t=(m.pos.y-.04f)/-dir.y;
+            if(t<hit){hit=fmaxf(t,0);normal={0,1,0};}
+        }
+        if(rocket&&match())for(int i=0;i<botCount();i++){
+            const auto& b=bots[i];
+            if(b.respawn)continue;
+            Vec c=b.pos+Vec{0,1,0}-m.pos;
+            float along=limit(c.dot(dir),0,len);
+            Vec off=c-dir*along;
+            if(off.dot(off)<.36f&&along<hit){hit=along;normal=dir*-1;}
+        }
+        if(hit<=len){
+            Vec at=m.pos+dir*hit;
+            if(rocket){m.live=false;explode(at-dir*.15f,0);continue;}
+            // Bounce: reflect, lose most of the energy, the clink depends on speed.
+            float into=m.vel.dot(normal);
+            m.vel=(m.vel-normal*(2*into))*.42f;
+            if(normal.y>.5f){m.vel.x*=.7f;m.vel.z*=.7f;}
+            m.pos=at+normal*.05f;
+            if(-into>1.2f)hear(normal.y>.5f?HitDirt:HitMetal,m.pos,limit(-into*.12f,.1f,.6f),25,1.7f);
+        }else m.pos=m.pos+step;
+        if(fabsf(m.pos.x)>34*extent()||fabsf(m.pos.z-14)>46*extent()||m.pos.y>80){m.live=false;continue;}
+        if(m.fuse&&!--m.fuse){
+            m.live=false;
+            if(!rocket)explode(m.pos,m.kind);
+        }
+    }
+}
+// Fragmentation: damage falls with distance and stops at cover. No friendly fire in teams.
+void Game::explode(Vec at,unsigned kind){
+    unsigned slot=0;
+    for(unsigned k=1;k<4;k++)if(blasts[k].age>blasts[slot].age)slot=k;
+    blasts[slot]={at,0,kind};
+    Vec d=at-eye.pos;
+    float away=d.length();
+    hear(Boom,at,1.5f,400,kind==2?1.5f:1.f);
+    shake=unsigned(fmaxf(float(shake),36*limit(1-away/40,0,1)));
+    if(away<12)dip+=.03f*(1-away/12);
+    float radius=kind==0?7.f:7.5f,power=kind==0?165.f:150.f;
+    if(!match())return;
+    for(int i=0;i<botCount();i++){
+        auto& b=bots[i];
+        if(b.respawn||(teams()&&ally(i))||(triad()&&ally(i)))continue;
+        Vec r=b.pos+Vec{0,1,0}-at;
+        float dist=r.length();
+        if(dist>radius||!arena().clear(at+Vec{0,.3f,0},b.pos+Vec{0,1,0}))continue;
+        float hurt=power*powf(1-dist/radius,1.2f)+10;
+        b.hp-=int(hurt);b.stagger=22;b.heard=150;b.memory=feet;
+        Vec push=dist>.1f?Vec{r.x/dist,0,r.z/dist}*(1.6f*(1-dist/radius)):Vec{};
+        if(roomAt(b.pos+push)&&arena().clear(b.pos+Vec{0,.5f,0},b.pos+push+Vec{0,.5f,0}))b.pos=b.pos+push;
+        ++hits;marker=14;
+        if(b.hp<=0){b.respawn=114;++kills;score+=150;frag=64;hear(Fall,b.pos,.9f,30);}
+        else score+=10;
+    }
+    // The thrower is not spared.
+    float self=(eye.pos-Vec{0,.7f,0}-at).length();
+    if(!revive&&self<radius&&arena().clear(at+Vec{0,.3f,0},eye.pos)){
+        hp-=int(power*powf(1-self/radius,1.2f)+10);
+        damage=24;rest=152;bearing=atan2f(at.x-feet.x,at.z-feet.z);play(Hurt);
+        if(hp<=0){++deaths;revive=94;flash=marker=0;}
+    }
+    if(finished())screen=Screen::Score;
+}
 // Ticks of recharge and of effect, in the order of enum Power.
 unsigned Game::cooldown(unsigned power){
     constexpr unsigned ticks[powerCount]={240,540,900,780,720};
@@ -370,7 +508,7 @@ void Game::blast(){
         if(away>7||!arena().clear(feet+Vec{0,.9f,0},b.pos+Vec{0,.9f,0}))continue;
         float strength=1-away/7;
         Vec push=away>.1f?Vec{d.x/away,0,d.z/away}*(1.8f*strength+.4f):Vec{};
-        if(arena().clear(b.pos+Vec{0,.5f,0},b.pos+push+Vec{0,.5f,0}))b.pos=b.pos+push;
+        if(roomAt(b.pos+push)&&arena().clear(b.pos+Vec{0,.5f,0},b.pos+push+Vec{0,.5f,0}))b.pos=b.pos+push;
         b.stagger=20;b.heard=120;b.memory=feet;
         b.hp-=int(25+65*strength);
         ++hits;marker=14;
@@ -408,35 +546,44 @@ void Game::update(Pad p,unsigned edge){
         }
         if(revive||screen!=Screen::Playing)return;
     }
+    flyMissiles();
+    if(screen!=Screen::Playing)return;
     if(swap)--swap;
     if((edge&(Y|Left|Right))&&!swap&&!review){
         stock[gun]=ammo;gun=(gun+((edge&Left)?weaponCount-1:1))%weaponCount;ammo=stock[gun];
-        play(Cloth,{1.3f});play(Swap,{1,0,gun==1?1.1f:gun==4?.86f:1,1,.07f});
+        play(Cloth,{1.3f});play(Swap,{1,0,looks[gun].heavy,1,.07f});
         swap=17;reload=flash=burstLeft=casing=delay=0;heat=0;
     }
     const auto& w=weapons[gun];
+    const Look& look=looks[gun];
+    bool pumped=look.action==Action::Pump;
     for(auto& t:down)if(t)--t;
     if(flash)--flash;
     if(marker)--marker;
     if(delay)--delay;
     if(casing)--casing;
-    if(gun==3){
+    if(pumped){
         if(delay==39)play(PumpRack);
         if(delay==29)casing=18;
+    }else if(look.action==Action::Bolt&&delay){
+        // Lift, pull back, the case flies, push, lock.
+        if(delay==w.interval-18)play(Bolt,{1.1f,.15f,.82f});
+        if(delay==w.interval-26)casing=18;
+        if(delay==w.interval-36)play(Bolt,{.9f,.15f,.95f});
     }
     if(casing==17){
         // Brass reaches the ground about half a second after ejection.
         bool hard=surface(feet)==Surface::Concrete||surface(feet)==Surface::Wood;
         float late=.36f-.12f*crouch;
-        if(gun==3)play(Hull,{hard?1.f:.45f,.35f,1,hard?1.f:.4f,late});
-        else play(hard?Brass:BrassSoft,{1,.35f,gun==1?1.14f:gun==2||gun==4?.88f:1,1,late});
+        if(pumped)play(Hull,{hard?1.f:.45f,.35f,1,hard?1.f:.4f,late});
+        else play(hard?Brass:BrassSoft,{1,.35f,look.brass,1,late});
     }
-    if(gun==3&&reload&&ammo&&p.rt>45)reload=0;
+    if(pumped&&reload&&ammo&&p.rt>45)reload=0;
     if(reload&&!--reload){
-        if(gun!=3)ammo=w.capacity+(w.chamber&&ammo?1:0);
+        if(!pumped)ammo=w.capacity+(w.chamber&&ammo?1:0);
         else if(++ammo<w.capacity&&p.rt<=45)reload=reloadTotal=w.reload;
     }
-    if(!swap&&!reload&&ammo<w.capacity&&(gun!=3||!delay)&&((edge&X)||(!ammo&&!delay))){
+    if(!swap&&!reload&&ammo<w.capacity&&(!pumped||!delay)&&((edge&X)||(!ammo&&!delay))){
         burstLeft=0;reload=reloadTotal=w.reload+(ammo?0:w.empty);
     }
     if(reload)reloadSounds();
@@ -646,7 +793,6 @@ void Game::update(Pad p,unsigned edge){
     }
 }
 void Game::draw(Text text) const {
-    constexpr unsigned models[weaponCount]={2,20,21,70,71,72};
     scene.draws=scene.submitted=0;
     // Orthographic overlay at Z=0, issued before SDK glyphs switch the pipeline.
     constexpr Vec paper{.955f,.958f,.908f},gold{1,.656f,.214f},base{.057f,.079f,.092f};
@@ -709,6 +855,10 @@ void Game::draw(Text text) const {
     // Thermal sight darkens and cools the scenery, Temps mort drains its warmth.
     if(active&&on(Power::Heat))light={.30f,.40f,.56f};
     else if(active&&on(Power::Stasis))light={.70f,.84f,1.08f};
+    for(const auto& b:blasts)if(active&&b.age<6){
+        float near=limit(1-(b.at-eye.pos).length()/45,0,1)*(1-b.age/6.f);
+        light=light+Vec{.55f,.35f,.12f}*near;
+    }
     if(polar()){
         scene.show(61,camera.view(fov,true),light,0);
         scene.show(60,vp,light,.006f,true);
@@ -749,12 +899,13 @@ void Game::draw(Text text) const {
     }
     if(title){
         if(row==1){
-            float distance=gun==1?1.67f:gun==2?2.23f:gun>=3?2.36f:1.98f;
+            const Look& look=looks[gun];
+            float distance=look.distance;
             auto preview=lens(.78f)*move({.376f*distance,.092f,distance})*turn(-1.58f,-.08f,-.09f)*
-                         move({0,0,gun==1?-.36f:gun==2?-.54f:gun>=3?-.52f:-.43f});
-            scene.show(models[gun],preview,{1.34f,1.31f,1.28f},0);
-            scene.show(24,preview,{1.14f,1.16f,1.18f},0);
-            scene.show(gun>=3?70+gun:3,preview,{1.23f,1.20f,1.18f},0);
+                         move({0,0,look.back});
+            scene.show(look.body,preview,{1.34f,1.31f,1.28f},0);
+            if(gun<6)scene.show(24,preview,{1.14f,1.16f,1.18f},0);
+            scene.show(look.part,preview,{1.23f,1.20f,1.18f},0);
         }else if(!mapIndex())scene.show(40,vp,{1.27f,1.25f,1.21f});
     }else if(review){
         scene.show(45,vp,light);
@@ -773,6 +924,33 @@ void Game::draw(Text text) const {
         scene.show(7,base*move({0,.86f,0})*turn(0,tilt)*move({0,-.86f,0}),light);
     }
     if(active&&flash)scene.show(8,vp*move(spark),{2,1.5f,1},0);
+    for(const auto& m:missiles)if(m.live){
+        float speed=m.vel.length();
+        if(m.kind==0){
+            Matrix r=vp*move(m.pos)*turn(atan2f(m.vel.x,m.vel.z),asinf(limit(m.vel.y/fmaxf(speed,.01f),-1,1)));
+            scene.show(69,r,light,0);
+            scene.show(8,scaled(r*move({0,0,-.5f}),1.6f),Vec{2.6f,1.6f,.6f},0);
+        }else scene.show(66+m.kind,vp*move(m.pos)*turn(m.fuse*.31f,m.fuse*.17f),light,0);
+    }
+    for(const auto& b:blasts)if(active&&b.age<60){
+        // Fireball, pressure ring, smoke and grit.
+        float t=b.age/60.f;
+        if(b.age<16){
+            float f=b.age/16.f;
+            scene.show(93,scaled(vp*move(b.at+Vec{0,.5f+.9f*f,0})*turn(b.age*.13f),(b.kind==2?.6f:1.1f)+1.9f*sqrtf(f)),
+                       Vec{1.25f,1.1f,1}*(1-f*f)*(b.kind==2?1.6f:1.f),0);
+        }
+        if(b.kind!=2)scene.show(94,scaled(vp*move(b.at+Vec{0,.6f+2.6f*t,0})*turn(t*.5f),.9f+2.4f*sqrtf(t)),
+                                Vec{1.9f,1.82f,1.72f}*(1.1f-.55f*t),.006f);
+        float u=limit(t*1.6f,0,1);
+        if(u<1){
+            Matrix ring=vp*move(b.at+Vec{0,.04f,0});
+            float r=.5f+7.5f*sqrtf(u);
+            for(int i=0;i<4;i++){ring.m[i]*=r/3.5f;ring.m[8+i]*=r/3.5f;ring.m[4+i]*=2.f;}
+            scene.show(65,ring,Vec{1.3f,1.1f,.9f}*(1-u)*(1-u),0);
+        }
+        scene.show(53,scaled(vp*move(b.at+Vec{0,(2.4f*t-2.6f*t*t)-.3f,0})*turn(2+t),.12f+.28f*sqrtf(t)),Vec{1.f,.9f,.75f}*(1-t),0);
+    }
     if(active&&waveAge<48){
         // Onde de choc: a pressure ring then a dust ring racing over the ground, grit thrown up.
         float t=waveAge/48.f;
@@ -793,7 +971,9 @@ void Game::draw(Text text) const {
         Matrix p=lens(1.02f-.14f*ads);
         for(unsigned i=2;i<16;i+=4)p.m[i]*=.35f;
         float hip=1-ads;
+        const Look& look=looks[gun];
         float reloadMotion=sinf(reload*(3.14159265f/reloadTotal));
+        float cycle=look.action==Action::Bolt&&delay?sinf(3.14159265f*limit((float(w.interval-delay)-12)/30,0,1)):0;
         float tuck=vault?sinf(3.14159265f*float(vault)/vaultTotal):rush?.45f:0;
         float bob=sinf(walk)*(.005f+.013f*sprint)*hip,rush=sprint*sprint*(3-2*sprint);
         float lift=!grounded?limit(velocity.y*.004f,-.016f,.014f):0;
@@ -803,19 +983,22 @@ void Game::draw(Text text) const {
                    .012f-kick*1.1f-.03f*rush};
         origin.x+=.035f*rush-lagX*(.42f-.26f*ads);
         Matrix weapon=p*move(origin)*turn(-.132f*hip-.36f*reloadMotion-.40f*rush-lagX*(1-.75f*ads),.036f*hip+kick*2+.23f*reloadMotion-.10f*rush-lagY*(1-.75f*ads),
-                                        -.055f*hip+.94f*reloadMotion+.30f*rush-lagX*1.3f*hip);
+                                        -.055f*hip+.94f*reloadMotion+.30f*rush-lagX*1.3f*hip+.30f*cycle);
         if(active&&flash){
             light={1.43f,1.19f,1.03f};
             // Roll the flame around the bore so that no two flashes match.
-            scene.show(5,weapon*move({0,.005f,gun==1?-.158f:gun==2?.137f:gun==3?.089f:gun==4?.157f:0})*
-                turn(0,0,shots*2.39996f)*move({0,-.005f,0}),Vec{2.4f,1.38f,.84f}*(.34f*flash),0);
+            scene.show(5,weapon*move(look.muzzle)*
+                turn(0,0,shots*2.39996f)*move({0,-.005f,0}),Vec{2.4f,1.38f,.84f}*(.34f*flash)*(look.action==Action::Launcher?2.f:1.f),0);
         }
-        scene.show(review?42:models[gun],weapon,light,0);
-        if(ads<.38f&&gun!=1&&gun<3)scene.show((gun==0?22:23)+(polar()?40:trenches()?32:0),weapon,{1,1,1},0);
-        float pump=gun==3?-.114f*sinf(3.14159f*limit((39.f-delay)/28,0,1)):0;
-        Vec motion=gun==3?Vec{0,0,pump}:Vec{0,-reloadMotion*.234f,0};
-        scene.show(review?43:gun>=3?70+gun:3,weapon*move(motion),light,0);
-        if(reload&&gun==3){
+        scene.show(review?42:look.body,weapon,light,0);
+        if(ads<.38f&&look.scope>=0)scene.show(unsigned(look.scope)+(look.scope>30?0:polar()?40:trenches()?32:0),weapon,{1,1,1},0);
+        bool pumped=look.action==Action::Pump;
+        float pump=pumped?-.114f*sinf(3.14159f*limit((39.f-delay)/28,0,1)):0;
+        Vec motion=pumped?Vec{0,0,pump}:look.swing*reloadMotion;
+        // A launcher shows its rocket only when one is loaded or on its way in.
+        bool loaded=look.action!=Action::Launcher||ammo||(reload&&reload<reloadTotal/2);
+        if(loaded)scene.show(review?43:look.part,weapon*move(motion),light,0);
+        if(reload&&pumped){
             float phase=float(reload)/w.reload;
             Vec round{-.06f*phase,-.045f-.17f*phase,.38f-.12f*phase};
             scene.show(77,weapon*move(round)*turn(.2f*phase,.61f*phase),light,0);
@@ -823,9 +1006,9 @@ void Game::draw(Text text) const {
         if(casing){
             float t=(18-casing)/60.f;
             Vec shell{origin.x+.051f+t*1.25f,origin.y+.02f+t*(1.3f-4.9f*t),.366f+t*.19f};
-            scene.show(gun==3?77:76,p*move(shell)*turn(t*21,t*18),light,0);
+            scene.show(pumped?77:76,p*move(shell)*turn(t*21,t*18),light,0);
         }
-        scene.show(review?44:4,weapon*move({-.09f*reloadMotion,-.2f*reloadMotion,pump-.14f*reloadMotion-(gun==1?.047f:0)}),light,0);
+        scene.show(review?44:4,weapon*move(look.arms+Vec{-.09f*reloadMotion,-.2f*reloadMotion,pump-.14f*reloadMotion}),light,0);
     }
     auto powerHud=[&](bool rects){
         if(!powers()||review||!active||revive)return;

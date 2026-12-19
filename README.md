@@ -4,6 +4,23 @@ FPS solo sur Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTA
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
 
+## Arsenal • 0.4.1
+
+Six nouvelles armes rejoignent les six d'origine, soit douze au choix sur la ligne Arme et en partie (gauche / droite ou Y).
+
+| Arme | Catégorie | Cartouches | Particularité |
+|---|---|---:|---|
+| Méridien 50 | Fusil anti-matériel à verrou | 5 | Une balle au corps suffit, culasse à manœuvrer après chaque tir |
+| Vigie 7 | Fusil de tireur d'élite semi-automatique | 10 | Lunette moyenne, 62 dégâts |
+| Granit 20 | Fusil de combat 7,62 automatique | 20 | Viseur reflex, recul marqué |
+| Aiguille 15 | Pistolet | 15 | Le plus maniable, visée rapide |
+| Taureau 6 | Revolver | 6 | Tête à un coup de près, barillet rechargé au chargeur rapide |
+| Tonnerre | Lance-roquettes | 1 | Roquette visible en vol, explosion de 7 m qui traverse mal les couverts et blesse aussi le tireur |
+
+Les lunettes du Méridien et de la Vigie se regardent vraiment par le tube en visée : le verre n'est dessiné qu'à la hanche. Chaque arme a sa détonation et ses bruits de rechargement.
+
+![Les nouvelles armes en main, visée et explosion de roquette](docs/qa/arsenal/armes.jpg)
+
 ## Salon, Pouvoirs et mouvement • 0.4.0
 
 Le jeu s'ouvre sur un **salon** : votre opérateur et son escouade sur le quai, au crépuscule. Haut / bas puis A : Jouer (écran des réglages habituel), Mode Pouvoirs, Équipement, Stand de tir, Inspection, Quitter. L'XP de session monte à chaque partie (100 par élimination, 10 par touche, 500 pour une victoire) et le niveau suit. Depuis l'écran des réglages, B revient au salon.
@@ -88,7 +105,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.0.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.1.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 
