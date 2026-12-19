@@ -150,7 +150,7 @@ void Game::startMatch(){
 }
 bool Game::shotAtRivals(Vec dir,float distance,unsigned pellet,bool final){
     int target=-1;
-    bool head=false;
+    bool head=false,legs=false;
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
         if(b.respawn||ally(i))continue;
@@ -161,7 +161,7 @@ bool Game::shotAtRivals(Vec dir,float distance,unsigned pellet,bool final){
             Vec offset=delta-dir*along;
             float radius=j==0?.158f:j==1?.278f:.205f;
             if(squared(offset)>radius*radius||fabsf(offset.y)>(j==0?.17f:j==1?.295f:.40f))continue;
-            distance=along;head=j==0;target=i;
+            distance=along;head=j==0;target=i;legs=j==2;
             break;
         }
     }
@@ -173,8 +173,17 @@ bool Game::shotAtRivals(Vec dir,float distance,unsigned pellet,bool final){
     b.stagger=6;
     const auto& w=weapons[gun];
     float loss=limit((distance-w.range)/w.range*.35f,0,w.pellets>1?.75f:.45f);
-    b.hp-=int(weapons[gun].power*(head?3.f:1.f)*(1-loss)*through);
+    b.hp-=int(weapons[gun].power*(head?3.f:legs?.75f:1.f)*(1-loss)*through);
     b.heard=132;b.memory=feet;
+    // Badly hurt, a bot breaks off and falls back ten metres away from the shooter, once.
+    if(b.hp>0&&b.hp<45&&!b.retreated){
+        Vec away=b.pos-feet;
+        float n=sqrtf(away.x*away.x+away.z*away.z);
+        if(n>.1f){
+            b.goal=arena().nearest(b.pos+Vec{away.x/n,0,away.z/n}*10);
+            b.retreated=true;
+        }
+    }
     // Enemies of the Pouvoirs mode answer a hit with a burst of speed.
     if(mode==Mode::Powers&&b.hp>0&&!b.evade&&random()%100<45){b.dodge=21;b.evade=180;}
     if(b.hp<=0){b.respawn=114;++kills;score+=head?150:100;frag=64;hear(Fall,b.pos,.9f,30);drop(b.pos,random());}
@@ -304,6 +313,10 @@ void Game::ai(){
         if(b.radar)--b.radar;
         if(b.dodge)--b.dodge;
         if(b.blind){--b.blind;b.enemy=-1;b.focus=0;}
+        if(!b.mag&&b.cooldown==40){
+            constexpr unsigned kitBox[botLimit]={30,40,27,30,75,30,40,27,75,30,40};
+            b.mag=kitBox[i];hear(MagIn,b.pos,.8f,22);
+        }
         if(b.evade)--b.evade;
         auto alive=[&](int j){return j==playerId?!revive:!bots[j].respawn;};
         auto centre=[&](int j){return j==playerId?eye.pos-Vec{0,.17f,0}:bots[j].pos+shoulder;};
@@ -416,8 +429,19 @@ void Game::ai(){
         Vec point=centre(b.enemy);
         if(!arena().clear(origin,point))continue;
         b.cooldown=11+random()%7;b.muzzle=6;b.radar=35;
+        if(b.mag)--b.mag;
+        if(!b.mag){
+            // Empty: two and a half seconds to change magazines, and it can be heard.
+            b.cooldown=150;
+            hear(MagOut,b.pos,.8f,22);
+        }
         float distance=(point-origin).length();
         Vec offset=b.pos-eye.pos;
+        if(b.focus%2==0){
+            // Every other round glows; a miss passes close by.
+            Vec end=point+(random()%1000>=500?Vec{(float(random()%100)-50)*.012f,.2f,0}:Vec{});
+            tracer(origin+Vec{0,.05f,0},end);
+        }
         {
             // Near: the weapon itself. Far: pressure and echo, late by the speed of sound.
             constexpr unsigned kit[botLimit]={0,1,5,0,4,0,1,5,4,0,1};

@@ -644,6 +644,32 @@ static void lobbyAndPowers(){
     printf("Scope sway %.4f loose, %.4f holding breath\n",loose,held);
     CHECK(loose>.002f&&held<loose*.3f);
     puts("Realism: wall penetration, bullet holes, concrete stops rounds, fall damage, breath control checked");
+    // Sprint runs out after six seconds and comes back; bots change magazines; rounds glow.
+    Game run;
+    run.mode=Mode::Explore;press(run,A);
+    Input sprint{};sprint.pad.ly=32767;sprint.pad.buttons=LS;
+    for(int i=0;i<370;i++)run.tick(sprint,dt);
+    CHECK(run.spent&&run.sprint<.5f);
+    for(int i=0;i<120;i++)run.tick({},dt);
+    CHECK(!run.spent&&run.stamina>=150);
+    Game reload;
+    press(reload,A);
+    unsigned emptied=0,refilled=0,glows=0;
+    for(int i=0;i<3600&&reload.screen==Screen::Playing;i++){
+        reload.tick({},dt);
+        for(int k=0;k<reload.botCount();k++){
+            const auto& b=reload.bots[k];
+            if(!b.mag&&b.cooldown>100)++emptied;
+            if(b.mag==40||b.mag==75)++refilled;
+        }
+        for(const auto& t:reload.tracers)glows+=t.age==1;
+    }
+    printf("Bots: %u ticks spent reloading, %u tracers\n",emptied,glows);
+    CHECK(emptied>0&&glows>20&&refilled>0);
+    Game wet;
+    wet.map=3;wet.mode=Mode::Explore;press(wet,A);
+    CHECK(wet.raining()&&!run.raining());
+    puts("Stamina, bot reloads, tracers and rain checked");
 }
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));

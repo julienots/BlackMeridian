@@ -4,6 +4,17 @@ FPS solo sur Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTA
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
 
+## Réalisme, deuxième passe • 0.4.5
+
+- **Pluie sur le Vieux Port** : rideaux de pluie autour du joueur, ciel gris, rues assombries, bruit de pluie et de gouttières, tonnerre au loin. À l'abri d'un toit, la pluie s'arrête.
+- **Balles traçantes** : une balle sur deux des bots et une sur trois des vôtres laisse une traînée lumineuse ; un tir manqué passe tout près.
+- **Les bots rechargent** : chargeur vide, deux secondes et demie sans tirer, et on entend le chargeur tomber et entrer. C'est le moment d'avancer.
+- **Les bots se replient** : sous 45 PV, un bot rompt le contact et recule de dix mètres, une fois par vie.
+- **Dégâts par zone** : tête ×3, torse ×1, jambes ×0,75.
+- **Endurance** : six secondes de sprint, puis le souffle court et un simple trot jusqu'à récupérer.
+
+![Pluie sur l'avenue et combat dans les rues du Vieux Port](docs/qa/cartes/pluie.jpg)
+
 ## Réalisme • 0.4.4
 
 - **Impacts qui restent** : chaque balle laisse un trou dans le mur, le meuble ou le sol, avec éclats et fissures. Les 40 derniers restent visibles.
@@ -145,7 +156,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.4.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.5.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 

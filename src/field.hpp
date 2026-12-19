@@ -105,7 +105,8 @@ struct Rival {
     Vec pos{},memory{},last{};
     float yaw=0,phase=0,speed=0,legs=0;
     int hp=100,enemy=-1;
-    unsigned cell=0,next=0,goal=0,cooldown=0,respawn=0,focus=0,heard=0,kills=0,muzzle=0,stagger=0,radar=0,dodge=0,evade=0,blind=0,grenade=1;
+    unsigned cell=0,next=0,goal=0,cooldown=0,respawn=0,focus=0,heard=0,kills=0,muzzle=0,stagger=0,radar=0,dodge=0,evade=0,blind=0,grenade=1,mag=30;
+    bool retreated=false;
 };
 enum class Surface : unsigned {Concrete,Gravel,Mud,Wood,Snow};
 float trace(Vec from,Vec direction,const Cover& wall);
@@ -219,6 +220,12 @@ struct Game {
     void mark(Vec at,const Cover* wall,Vec dir);
     Vec sway() const;
     float through=1;   // damage left after a wall the round went through
+    // Visible rounds, sprint stamina, weather.
+    struct Tracer { Vec from{},to{}; unsigned age=99; };
+    Tracer tracers[10]{};
+    unsigned tracerNext=0,stamina=360,spent=0;
+    void tracer(Vec from,Vec to);
+    bool raining() const {return town();}
     void reloadSounds() const;
     void shoot();
     void ray(Camera c,unsigned pellet=0);

@@ -158,3 +158,10 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - Impacts : anneau de 40 positions et faces (±x, ±z, sol) écrit par `strike` et par la balle qui traverse, décollé de 3,2 cm pour passer devant la peau peinte des intérieurs. Modèle 95. Dessinés jusqu'à 30 m, 40 appels au plus.
 - Traversée : si le premier obstacle touché fait 32 cm d'épaisseur au plus et plus de 1,2 m de haut, et que l'arme tire une seule balle d'au moins 26 de puissance, `shotAtRivals` est rejouée jusqu'à l'obstacle suivant avec `through` à 0,5 (0,7 à partir de 60). Un bot devant le mur prend toujours les dégâts pleins (`shotAtRivals` renvoie maintenant si elle a touché).
 - Respiration : `sway()` décale la visée et la caméra pour les zooms d'au moins 0,45, maintien de LS jusqu'à 240 ticks puis 150 ticks d'essoufflement. Dégâts de chute au-delà de 9 m/s à la réception, en partie seulement. À-coup de visée quand un bot touche le joueur. Détonation sous plafond : réflexion courte et queue filtrée.
+
+## 0.4.5 • Réalisme, deuxième passe
+
+- Pluie : modèle 104 (260 traînées dans une case de 16 m), dessiné en deux couches sur les neuf cases autour de la caméra, coupé sous un plafond. Fond sonore `Rain` (boucle de 20 s, scripts/audio/weather.py) joué comme lieu 3 de `ambience`, tonnerre avec les grondements existants. `play()` ignore Rain comme la musique, et les tests de son l'excluent. Environ 18 000 triangles et 36 appels de plus en ville.
+- Traçantes : anneau de 10, modèle 103 étiré sur 4 m qui avance de 15 m par tick. Une balle sur deux des bots (selon `focus`, déterministe), une sur trois du joueur.
+- Bots : chargeur par arme de bot (30, 40, 27 ou 75), 150 ticks de rechargement entendus (MagOut puis MagIn). Repli unique sous 45 PV vers le nœud situé dix mètres à l'opposé du tireur. Jambes à 0,75.
+- Endurance : 360 ticks de sprint, récupération 1,5 par tick, sprint rendu à 150. Son `Breath` à l'épuisement.

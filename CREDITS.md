@@ -78,3 +78,5 @@ Musique : music0 (thème du salon) et music1 (nappe de combat) sont des composit
 ## 0.4.3 • Vieux Port
 
 La ville, ses bâtiments, véhicules, arbres et mobilier sont générés par scripts/art/town.py, créations originales qui réutilisent les textures déjà listées.
+
+Pluie et souffle (rain, breath) : synthèses originales de scripts/audio/weather.py.

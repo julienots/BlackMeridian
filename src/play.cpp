@@ -55,6 +55,10 @@ void Game::footstep(float effort){
     play(Sound(Toe0+ground),{.45f+.40f*effort,foot,1,.55f+.45f*effort,.145f-.085f*effort});
     if(effort>.45f)play(Gear,{effort*effort,-foot*1.5f,1,1,.03f});
 }
+void Game::tracer(Vec from,Vec to){
+    tracers[tracerNext]={from,to,0};
+    tracerNext=(tracerNext+1)%10;
+}
 // A hole where the round struck: on the face it entered, or on the ground.
 void Game::mark(Vec at,const Cover* wall,Vec dir){
     unsigned char side=4;
@@ -224,6 +228,10 @@ void Game::shoot(){
         pellet.pitch+=r*sinf(a);
         ray(pellet,j);
     }
+    if(shots%3==0){
+        Vec side{cosf(eye.yaw),0,-sinf(eye.yaw)};
+        tracer(eye.pos+eye.forward()*.7f+side*.13f-Vec{0,.1f,0},spark);
+    }
     // Range accuracy counts cartridges that connected, not pellet impacts.
     if(!match()&&hits>before)hits=before+1;
 }
@@ -282,7 +290,7 @@ void Game::tick(Input in,float delta){
     unsigned edge=p.buttons&~previous;
     previous=p.buttons;
     if(edge&Back){quit=true;return;}
-    ambience(screen==Screen::Playing||screen==Screen::Pause?int(town()?0:mapIndex()):-1);
+    ambience(screen==Screen::Playing||screen==Screen::Pause?int(town()?3:mapIndex()):-1);
     music(screen==Screen::Lobby||screen==Screen::Title||screen==Screen::Score?0:
           (screen==Screen::Playing||screen==Screen::Pause)&&match()&&!review?1:-1);
     if(screen==Screen::Score&&!awarded&&!review){
@@ -682,6 +690,7 @@ void Game::update(Pad p,unsigned edge){
         if(revive||screen!=Screen::Playing)return;
     }
     flyMissiles();
+    for(auto& t:tracers)if(t.age<99)++t.age;
     if(screen!=Screen::Playing)return;
     if(limited())gather();
     if(notice)--notice;
@@ -745,7 +754,11 @@ void Game::update(Pad p,unsigned edge){
     float s=sinf(eye.yaw),c=cosf(eye.yaw);
     Vec path{axis(p.lx),0,axis(p.ly)};
     // Shooting or aiming brings the weapon back up and ends the sprint.
-    bool run=path.z>.5f&&(p.buttons&LS)&&ads<.1f&&!pull&&!burstLeft&&!vault;
+    // Six seconds of sprint, then a jog until the lungs give some back.
+    bool run=path.z>.5f&&(p.buttons&LS)&&ads<.1f&&!pull&&!burstLeft&&!vault&&!spent;
+    if(run){if(stamina&&!--stamina){spent=1;play(Breath,{.9f});}}
+    else if(stamina<360)stamina+=stamina%2?1:2;
+    if(spent&&stamina>=150)spent=0;
     if(run&&stance){stance=0;standPending=false;}
     sprint=approach(sprint,run&&!reload?1:0,run?.09f:.15f);
     // B: a tap toggles crouch and it stays, holding goes prone, at a sprint it slides.
@@ -1048,9 +1061,9 @@ void Game::draw(Text text) const {
             }
         }
     }else if(town()){
-        // Morning over the old harbour: a cooler sky, a little more haze.
-        scene.show(0,camera.view(fov,true),Vec{light.x*.92f,light.y*.98f,light.z*1.08f},0);
-        scene.show(100,vp,Vec{light.x*.98f,light.y,light.z*1.03f},.008f,true);
+        // A rainy morning over the old harbour: grey sky, wet and darker streets, haze.
+        scene.show(0,camera.view(fov,true),Vec{light.x*.62f,light.y*.68f,light.z*.78f},0);
+        scene.show(100,vp,Vec{light.x*.82f,light.y*.86f,light.z*.94f},.013f,true);
     }else{
         scene.show(0,camera.view(fov,true),light,0);
         scene.show(1,vp,light,.010f,true);
@@ -1115,6 +1128,32 @@ void Game::draw(Text text) const {
         unsigned f=holeFace[k];
         Matrix m=vp*move(h)*(f==4?turn(k*.7f,1.5707963f):turn(yaws[f],0,k*.9f));
         scene.show(95,m,light,0);
+    }
+    for(const auto& t:tracers)if(active&&t.age<8){
+        // A four-metre streak running down the path at about 900 m/s.
+        Vec d=t.to-t.from;
+        float len=d.length();
+        if(len<1)continue;
+        float at=t.age*15.f;
+        if(at>len)continue;
+        Vec dir=d*(1/len);
+        Matrix m=vp*move(t.from+dir*at)*turn(atan2f(dir.x,dir.z),asinf(limit(dir.y,-1,1)));
+        float l=fminf(4,len-at);
+        for(int i=0;i<4;i++)m.m[8+i]*=l;
+        scene.show(103,m,{1,1,1},0);
+    }
+    if(active&&raining()&&ceilingAt(eye.pos)>100){
+        // Rain around the camera: two layers falling at different speeds.
+        for(int k=0;k<2;k++){
+            float fall=fmodf(step*(k?.31f:.24f),12.f);
+            Vec base{floorf(eye.pos.x/16)*16+8*k,-fall+(k?0:12)-12,floorf(eye.pos.z/16)*16};
+            for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){
+                Vec c=base+Vec{dx*16.f,0,dz*16.f};
+                if(fabsf(c.x-eye.pos.x)>24||fabsf(c.z-eye.pos.z)>24)continue;
+                scene.show(104,vp*move(c),light*(k?.9f:1.f),0);
+                scene.show(104,vp*move(c+Vec{0,12,0}),light*(k?.9f:1.f),0);
+            }
+        }
     }
     for(const auto& m:missiles)if(m.live){
         float speed=m.vel.length();

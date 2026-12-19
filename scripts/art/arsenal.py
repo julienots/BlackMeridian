@@ -411,7 +411,23 @@ def decal():
               (.028 * cos(a + .12), .028 * sin(a + .12), 0)], (.22, .21, .2), g.WHITE, 3, (0, 0, 1))
 
 
+def streaks():
+    """Tracer: a unit-long glowing round along +Z. Rain: thin streaks in a 16 m cell."""
+    from random import Random
+    g.model = 103
+    box(0, 0, .5, .014, .014, 1, (3.2, 2.4, 1.1))
+    box(0, 0, .5, .03, .03, .7, (1.6, 1.0, .4))
+    g.model = 104
+    rnd = Random(77)
+    for _ in range(260):
+        x, z, y = rnd.uniform(-8, 8), rnd.uniform(-8, 8), rnd.uniform(0, 12)
+        l = rnd.uniform(.5, .9)
+        face([(x - .004, y, z), (x + .004, y, z), (x + .004 + .03, y + l, z + .01), (x - .004 + .03, y + l, z + .01)], (.75, .8, .86), g.WHITE, 3, (0, 0, -1))
+        face([(x, y, z - .004), (x, y, z + .004), (x + .03, y + l, z + .014), (x + .03, y + l, z + .006)], (.75, .8, .86), g.WHITE, 3, (-1, 0, 0))
+
+
 def build():
+    streaks()
     decal()
     blasts()
     pickups()

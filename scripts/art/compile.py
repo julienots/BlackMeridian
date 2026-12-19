@@ -136,7 +136,7 @@ with target.open('wb') as f:
              'brass','brass_soft','hull','hit_stone','hit_metal','hit_dirt','hit_wood','ricochet',
              'body','helmet','hurt','fall','air0','air1','air2','rumble','creak','gust',
              'dash','slam','warp','thermal','shield','thrust','ready',
-             'shot6','shot7','shot8','shot9','shot10','shot11','boom','ring','pin','music0','music1']
+             'shot6','shot7','shot8','shot9','shot10','shot11','boom','ring','pin','music0','music1','rain','breath']
     banks=[]
     for name in sounds:
         takes=[]
