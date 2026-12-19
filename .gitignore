@@ -1,5 +1,6 @@
 /build/
 /.deps/
+/.deps
 /dist/
 __pycache__/
 *.log
