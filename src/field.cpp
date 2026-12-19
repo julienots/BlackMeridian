@@ -32,7 +32,7 @@ Matrix Camera::view(float fov,bool sky) const {
 
 static bool loadData(FILE* f,Scene& s,void* scratch){
     unsigned header[3];
-    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3309 || !header[1] ||
+    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d330a || !header[1] ||
        header[1]>20 || !header[2] || header[2]>maxBatches) return false;
     for(unsigned i=0;i<header[1];i++){
         unsigned spec[3];
@@ -76,8 +76,11 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
     }
     static_assert(sizeof(Cover)==20);
     for(auto& arena:s.maps){
-        if(fread(&arena.wallCount,4,1,f)!=1||arena.wallCount>maxWalls||
-           fread(arena.walls,20,arena.wallCount,f)!=arena.wallCount||!arena.load(f,&arena==&s.maps[2]))return false;
+        if(fread(&arena.size,4,1,f)!=1||arena.size<32||arena.size>128||
+           fread(&arena.wallCount,4,1,f)!=1||arena.wallCount>maxWalls||
+           fread(arena.walls,20,arena.wallCount,f)!=arena.wallCount||
+           fread(&arena.roofCount,4,1,f)!=1||arena.roofCount>maxRoofs||
+           fread(arena.roofs,20,arena.roofCount,f)!=arena.roofCount||!arena.load(f))return false;
     }
     if(!loadWeapons(f)||!loadAudio(f))return false;
     return fgetc(f)==EOF && !ferror(f);

@@ -552,6 +552,37 @@ static void lobbyAndPowers(){
     }
     CHECK(dropped==92);
     puts("Supplies: limited reserve, empty reload, ammunition can, bandage, cache return and drops checked");
+    // Harbour office: roofs come from the data, its door lets you in, a window lets you out,
+    // and the walk graph reaches both rooms.
+    const Arena& quay=scene.maps[0];
+    CHECK(quay.size==64&&quay.roofCount==2&&scene.maps[1].roofCount==3&&scene.maps[2].size==48);
+    CHECK(fabsf(quay.roof({-45,0,-37})-3.06f)<.01f&&quay.roof({0,0,46})==5.4f&&quay.roof({-30,0,-37})>1000);
+    Game office;
+    office.mode=Mode::Explore;
+    press(office,A);
+    office.feet={-45,0,-42.5f};office.eye.yaw=0;office.velocity={};
+    Input in{};in.pad.ly=32767;
+    for(int i=0;i<90;i++)office.tick(in,dt);
+    CHECK(office.feet.z>-38&&fabsf(office.feet.x+45)<.3f&&office.ceilingAt(office.feet)<3.1f);
+    office.feet={-45,0,-33.1f};office.velocity={};
+    in.pad.buttons=A;office.tick(in,dt);in.pad.buttons=0;
+    CHECK(office.vault);
+    for(int i=0;i<40;i++)office.tick(in,dt);
+    CHECK(office.feet.z>-31.6f&&office.grounded);
+    unsigned west=quay.nearest({-51,0,-37}),east=quay.nearest({-44,0,-35}),yardCell=quay.nearest({-30,0,-36});
+    CHECK(fabsf(quay.node(west).x+51)<1&&fabsf(quay.node(east).x+44)<1);
+    static int hops[maxCells];
+    for(unsigned i=0;i<quay.total;i++)hops[i]=-1;
+    static unsigned queue[maxCells];
+    unsigned head=0,tail=0;
+    hops[yardCell]=0;queue[tail++]=yardCell;
+    while(head<tail){
+        unsigned c=queue[head++];
+        for(auto n:quay.cells[c].links)if(n!=c&&hops[n]<0){hops[n]=hops[c]+1;queue[tail++]=n;}
+    }
+    CHECK(hops[west]>0&&hops[east]>0);
+    unsigned cellsWalked=unsigned(hops[west]);
+    printf("Office: walked in, vaulted out of a window, bots reach the far room in %u cells\n",cellsWalked);
 }
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));

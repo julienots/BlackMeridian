@@ -7,7 +7,7 @@ Ce guide s'adresse à ChatGPT, Codex, Claude ou toute autre IA à qui le propri�
 FPS solo homebrew pour **Xbox 360 RGH/JTAG sous Aurora**, avec une version PC Linux du même code. Tout est original ou CC0 : modèles, textures, sons, musique sont générés par des scripts Python du dépôt.
 
 - Dépôt : `https://github.com/julienots/BlackMeridian`
-- Branche de travail actuelle : `salon-pouvoirs-0.4` (version 0.4.1). Créer sa propre branche à partir d'elle.
+- Branche de travail actuelle : `salon-pouvoirs-0.4` (version 0.4.2). Créer sa propre branche à partir d'elle.
 - Contenu : salon d'escouade, 9 modes (Mêlée, Équipes, Élimination, 3 Duos, Mini Royale, Pouvoirs, Domination, Stand, Exploration), 3 cartes, 12 armes, grenades, roquettes, 5 pouvoirs, ravitaillement, bots avec navigation, musique.
 
 ## 2. Carte du code
@@ -74,18 +74,19 @@ qui résume les changements et les limites restantes.
 
 Demande de Julien : de nouvelles cartes, plus grandes, plus remplies, avec des bâtiments dans lesquels on peut entrer. Voici ce que le moteur impose et l'ordre conseillé.
 
-### Ce qui bloque aujourd'hui
+### Où on en est
 
-- **Taille** : les cartes font au plus 128 × 176 m. La navigation est une grille d'un mètre limitée à 22 400 cellules (`maxCells`), et `Arena::load` refuse les cellules au-delà de ±63 × ±87 m. Il faut agrandir ces limites ensemble (C++ et `navigation.py`), ou passer à une grille de 2 m pour les zones ouvertes.
-- **Obstacles** : 300 au plus par carte (`maxWalls`). Un bâtiment ouvert demande beaucoup de murs fins : passer à 1 200 et indexer les obstacles par cases de 16 m, sinon les tests de collision et de ligne de vue deviennent trop lents sur Xbox.
-- **Intérieurs** : un obstacle est une boîte pleine du sol jusqu'à sa hauteur. Pour entrer, il faut construire chaque bâtiment avec des murs fins et des ouvertures de porte, et décrire son toit comme un plafond. Aujourd'hui les plafonds sont écrits à la main dans `Game::ceilingAt` : les déplacer dans `field.bin` (liste de rectangles x, z, largeur, profondeur, hauteur du plafond).
-- **Étages** : le sol du joueur vient de `floorAt` (le sommet des obstacles). Un escalier peut être une suite de marches de 0,3 m, déjà franchissables. Les bots, eux, restent au sol : il faudrait une navigation par étage, reliée aux escaliers.
-- **Budget** : plus de détail impose d'abord de simplifier le décor lointain par lots de 16 m (`compile.py` le fait déjà pour le terrain, à étendre aux bâtiments) et de ne pas dessiner les intérieurs vus de loin (test de distance ou de portes).
+- **Fait en 0.4.2** : 600 obstacles par carte, cartes jusqu'à 256 × 352 m (demi-largeur 128 écrite dans les données), 65 000 cellules de navigation, plafonds décrits par carte (`roofs` dans yard.py, front.py, polar.py, lus par `Arena::roof`). Premier bâtiment ouvert : la capitainerie du Quai 07 (`office` dans yard.py), à prendre comme modèle (murs fins, portes de 1,4 m centrées sur un mètre entier, appuis de fenêtre franchissables, plafond dans `roofs`).
+- **Reste à faire** :
+  - Index spatial des obstacles par cases de 16 m avant de dépasser 300 obstacles environ, sinon collisions et lignes de vue deviennent coûteuses sur Xbox.
+  - Linteaux : les tirs passent au-dessus des appuis de fenêtre jusqu'au toit. Ajouter si besoin des obstacles « suspendus » (avec une hauteur de bas) au format.
+  - Étages : le joueur peut déjà monter des marches de 0,3 m ; les bots ont besoin d'une grille par étage reliée aux escaliers.
+  - Budget : simplifier le décor lointain par lots de 16 m avant d'ajouter beaucoup de bâtiments, ne pas dessiner les intérieurs vus de loin.
 
 ### Ordre conseillé
 
-1. Format : plafonds et obstacles en plus grand nombre dans `field.bin`, index spatial, nouvelles limites. Tests de chargement.
-2. Un bâtiment type à deux pièces et une porte sur le Quai 07 : murs fins, toit, lumière intérieure baked dans les couleurs de sommets, navigation qui entre dedans. Captures intérieures.
+1. Fait : format, limites, plafonds en données.
+2. Fait : la capitainerie à deux pièces sur le Quai 07.
 3. Simplification du lointain pour regagner au moins 30 000 triangles par image.
 4. Une nouvelle carte de 256 × 256 m : village ou zone industrielle avec une dizaine de bâtiments ouverts, rues, cours et toits accessibles par échelle (escalade jusqu'à 2,7 m déjà en place).
 5. Étages et escaliers pour le joueur, puis pour les bots.

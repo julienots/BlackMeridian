@@ -21,19 +21,21 @@ Matrix lens(float fov);
 struct Vertex { Vec position, color; float u,v; };
 struct Primitive { unsigned model, texture, count; };
 struct Cover {float x,z,w,d,height;};
-constexpr unsigned maxWalls=300,maxBatches=1800,weaponCount=12;
+constexpr unsigned maxWalls=600,maxBatches=1800,weaponCount=12,maxRoofs=16;
 constexpr int botLimit=11,playerId=botLimit;
 struct Bounds { Vec center,half; bool visible(const Matrix&) const; };
-constexpr unsigned maxCells=22400;
+constexpr unsigned maxCells=65000;
 struct Point {float x,z; uint16_t links[8];};
 struct Arena {
     Cover walls[maxWalls]{};
-    unsigned wallCount{},total{};
+    Cover roofs[maxRoofs]{};   // undersides of roofs that are not obstacles; height = underside
+    unsigned wallCount{},total{},roofCount{},size=64;   // size: half width in metres
+    float roof(Vec p) const;
     Point cells[maxCells]{};
     Vec node(unsigned i) const {return {cells[i].x,0,cells[i].z};}
     unsigned nearest(Vec p) const;
     bool clear(Vec a,Vec b) const;
-    bool load(FILE* f,bool large);
+    bool load(FILE* f);
 };
 struct Scene {
     Arena maps[3];
@@ -114,7 +116,7 @@ struct Game {
     unsigned mapIndex() const {return review||mode==Mode::Range?0:map;}
     bool trenches() const {return mapIndex()==1;}
     bool polar() const {return mapIndex()==2;}
-    float extent() const {return polar()?1.5f:2.f;}
+    float extent() const {return arena().size/32.f;}
     const Arena& arena() const {return scene.maps[mapIndex()];}
     bool review=false,holster=false;
     unsigned row=0;

@@ -13,6 +13,8 @@ wall=(1.3,1.26,1.18)
 red=(.62,.225,.13)
 blue=(.22,.385,.43)
 obstacles=[]
+# Roof undersides that are not obstacles: (x, z, width, depth, height).
+roofs=[(0,46,30.6,18,5.4)]
 
 def atmosphere():
     g.model=0
@@ -287,8 +289,113 @@ def outer():
         for y in (3,3.42,3.9,4.2):tube((-64,y,z),(64,y,z),.028,black,segments=4)
 
 
+def office(cx,cz):
+    """Harbour master's office, 12 x 8 m, two rooms, doors and windows open.
+
+    Thin walls with real gaps, window sills low enough to vault, a flat roof whose
+    underside is listed in roofs, interior lit by its own fluorescent tubes.
+    """
+    W,D,H,t=12.,8.,3.3,.25
+    x0,x1,z0,z1=cx-W/2,cx+W/2,cz-D/2,cz+D/2
+    plaster=(1.05,1.0,.9)
+    inside=(.42,.47,.44)
+    floor=(.36,.35,.33)
+    trim=(.2,.21,.22)
+    def run(axis,fixed,a0,a1,gaps):
+        """One facade along x (axis 0) or z (axis 1); gaps: (centre, width, sill, head)."""
+        cuts=sorted(gaps)
+        edges=[a0]+[v for c,w,_,_ in cuts for v in (c-w/2,c+w/2)]+[a1]
+        for i in range(0,len(edges),2):
+            lo,hi=edges[i],edges[i+1]
+            if hi-lo<.02:continue
+            mid,span=(lo+hi)/2,hi-lo
+            if axis==0:
+                obstacles.append((mid,fixed,span,t,H))
+                box(mid,H/2,fixed,span,H,t,plaster,CAST,3,.02)
+            else:
+                obstacles.append((fixed,mid,t,span,H))
+                box(fixed,H/2,mid,t,H,span,plaster,CAST,3,.02)
+        for c,w,sill,head in cuts:
+            # Lintel, sill block, frame.
+            if axis==0:
+                box(c,(head+H)/2,fixed,w,H-head,t,plaster,CAST,3)
+                box(c,head+.03,fixed,w+.08,.06,t+.06,trim)
+                for sgn in (-1,1):box(c+sgn*w/2,head/2,fixed,.06,head,t+.06,trim)
+                if sill>0:
+                    obstacles.append((c,fixed,w,t,sill))
+                    box(c,sill/2,fixed,w,sill,t,plaster,CAST,3)
+                    box(c,sill+.02,fixed,w+.1,.05,t+.12,(.55,.55,.52))
+                    for k in (1,2):box(c-w/2+w*k/3,(sill+head)/2,fixed,.04,head-sill,.04,trim)
+            else:
+                box(fixed,(head+H)/2,c,t,H-head,w,plaster,CAST,3)
+                box(fixed,head+.03,c,t+.06,.06,w+.08,trim)
+                for sgn in (-1,1):box(fixed,head/2,c+sgn*w/2,t+.06,head,.06,trim)
+                if sill>0:
+                    obstacles.append((fixed,c,t,w,sill))
+                    box(fixed,sill/2,c,t,sill,w,plaster,CAST,3)
+                    box(fixed,sill+.02,c,t+.12,.05,w+.1,(.55,.55,.52))
+                    for k in (1,2):box(fixed,(sill+head)/2,c-w/2+w*k/3,.04,head-sill,.04,trim)
+    door,window=(1.4,0,2.2),(1.4,1.0,2.15)
+    run(0,z0+t/2,x0,x1,[(cx+3,)+door,(cx-3,)+window,(cx,)+window])
+    run(0,z1-t/2,x0,x1,[(cx-3,)+window,(cx+3,)+window])
+    run(1,x0+t/2,z0+t,z1-t,[(cz,)+window])
+    run(1,x1-t/2,z0+t,z1-t,[(cz+1,)+door])
+    # Partition with a doorway.
+    run(1,cx-.5,z0+t,z1-t,[(cz-1,1.2,0,2.1)])
+    # Floor, ceiling, roof slab and parapet.
+    box(cx,.015,cz,W-2*t,.03,D-2*t,floor,ROAD,2)
+    box(cx,H-.12,cz,W-2*t,.24,D-2*t,(.6,.6,.58),CAST,4)
+    box(cx,H+.1,cz,W+.3,.2,D+.3,(.55,.56,.55),CAST,4,.03)
+    for sgn in (-1,1):
+        box(cx,H+.38,cz+sgn*(D/2+.1),W+.3,.36,.12,plaster,CAST,3)
+        box(cx+sgn*(W/2+.1),H+.38,cz,.12,.36,D+.1,plaster,CAST,3)
+    # Inner skin: a painted dado and shaded plaster above it, so rooms read as indoors.
+    upper=(.62,.6,.55)
+    def skin(axis,fixed,sgn,a0,a1,gaps):
+        cuts=sorted(gaps)
+        edges=[a0]+[v for c,w,_,_ in cuts for v in (c-w/2,c+w/2)]+[a1]
+        spans=[(edges[i],edges[i+1],0,H-.24) for i in range(0,len(edges),2)]
+        spans+=[(c-w/2,c+w/2,head,H-.24) for c,w,_,head in cuts]
+        spans+=[(c-w/2,c+w/2,0,sill) for c,w,sill,_ in cuts if sill>0]
+        for lo,hi,y0,y1 in spans:
+            if hi-lo<.02 or y1-y0<.02:continue
+            mid,span=(lo+hi)/2,hi-lo
+            for ya,yb,c in ((y0,min(y1,1.1),inside),(max(y0,1.1),y1,upper)):
+                if yb-ya<.01:continue
+                if axis==0:box(mid,(ya+yb)/2,fixed+sgn*.135,span,yb-ya,.02,c)
+                else:box(fixed+sgn*.135,(ya+yb)/2,mid,.02,yb-ya,span,c)
+    skin(0,z0+t/2,1,x0+t,x1-t,[(cx+3,)+door,(cx-3,)+window,(cx,)+window])
+    skin(0,z1-t/2,-1,x0+t,x1-t,[(cx-3,)+window,(cx+3,)+window])
+    skin(1,x0+t/2,1,z0+t,z1-t,[(cz,)+window])
+    skin(1,x1-t/2,-1,z0+t,z1-t,[(cz+1,)+door])
+    for sgn in (-1,1):skin(1,cx-.5,sgn,z0+t,z1-t,[(cz-1,1.2,0,2.1)])
+    for z,sgn in ((z0+t,1),(z1-t,-1)):box(cx,.06,z+sgn*.03,W-2*t,.12,.03,trim)
+    # Fluorescent tubes, one per room, and their housings.
+    for rx in (cx-3.2,cx+2.8):
+        box(rx,H-.27,cz,1.3,.05,.22,(.5,.5,.5))
+        box(rx,H-.3,cz,1.22,.02,.12,(2.4,2.35,2.1))
+    # Furniture that counts: desk, lockers, filing cabinet, a table by the window.
+    def solid(x,z,w,d,h,c,mat=WHITE):
+        obstacles.append((x,z,w,d,h))
+        box(x,h/2,z,w,h,d,c,mat,2,.02)
+    solid(cx-4.2,cz+2.6,1.6,.8,.76,(.45,.36,.25))
+    box(cx-4.2,.92,cz+2.75,.5,.32,.06,(.08,.09,.1))
+    box(cx-4.2,.78,cz+2.4,.45,.03,.18,(.12,.12,.13))
+    for k in range(3):solid(cx-5.45,cz-2.6+.62*k,.5,.6,1.9,(.34,.42,.4),SHUTTER)
+    solid(cx+5.4,cz-2.9,.6,.7,1.3,(.42,.43,.4),SHUTTER)
+    solid(cx+.9,cz-2.6,1.8,.9,.74,(.5,.42,.3))
+    for sgn in (-1,1):box(cx+.9+sgn*.5,.45,cz-1.8,.42,.9,.42,(.16,.17,.18))
+    # Sign over the main door and a light above it.
+    box(cx+3,2.55,z0-.04,2.2,.38,.05,(.12,.2,.26))
+    for k in range(9):box(cx+2.1+k*.225,2.55,z0-.07,.12,.18,.01,(1.4,1.35,1.2))
+    box(cx+3,2.35,z0-.2,.3,.06,.3,(.3,.3,.3))
+    box(cx+3,2.32,z0-.2,.22,.02,.22,warm)
+    roofs.append((cx,cz,W-2*t,D-2*t,H-.24))
+
+
 def yard():
     atmosphere()
+    office(-48,-36)
     hangar(0,64,32,12,8)
     hangar(-39,12,10,21,6.2)
     hangar(39,19,10,23,7.3)

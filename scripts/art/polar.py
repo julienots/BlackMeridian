@@ -7,6 +7,7 @@ from geometry import box, tube, quad, face, cable, mul, add, sub, norm, cross, C
 
 SNOW, ALPS = 13,14
 walls=[]
+roofs=[]
 rng=Random(601)
 u=rng.uniform
 ice=(1.03,1.08,1.13)

@@ -53,12 +53,20 @@ float angle(float a){return atan2f(sinf(a),cosf(a));}
 Sound hitSound(unsigned map){return map?HitDirt:HitStone;}
 constexpr Vec shoulder{0,1.48f,0};
 }
-bool Arena::load(FILE* f,bool large){
+float Arena::roof(Vec p) const {
+    float low=1e6f;
+    for(unsigned i=0;i<roofCount;i++){
+        const auto& r=roofs[i];
+        if(fabsf(p.x-r.x)<r.w*.5f&&fabsf(p.z-r.z)<r.d*.5f&&r.height<low)low=r.height;
+    }
+    return low;
+}
+bool Arena::load(FILE* f){
     static_assert(sizeof(Weapon)==76&&sizeof(Point)==24);
     if(fread(&total,4,1,f)!=1||total<2200||total>maxCells||
        fread(cells,sizeof(Point),total,f)!=total)return false;
     for(unsigned i=0;i<total;i++){
-        if(!(fabsf(cells[i].x)<=(large?47:63) && fabsf(cells[i].z-14)<=(large?65:87)))return false;
+        if(!(fabsf(cells[i].x)<=float(size)-1 && fabsf(cells[i].z-14)<=float(size*11/8)-1))return false;
         for(auto n:cells[i].links)if(n>=total)return false;
     }
     for(auto& path:routes)path.destination=maxCells;

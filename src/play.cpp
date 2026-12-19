@@ -513,16 +513,10 @@ float Game::floorAt(Vec p,float top) const {
     }
     return y;
 }
-// Underside of the roofs that are not obstacles: the sorting hall of the quay and the
-// three dugouts of Ligne de Cendre. Built by scripts/art/yard.py and front.py.
+// Underside of the roof above p, from the map data (sorting hall, dugouts, buildings).
 float Game::ceilingAt(Vec p) const {
     if(review||mode==Mode::Range)return 1e6f;
-    if(!mapIndex())return fabsf(p.x)<15.3f&&p.z>37&&p.z<55?5.4f:1e6f;
-    if(trenches()){
-        constexpr float dugouts[][2]={{.5f,3},{-1,16},{2,29}};
-        for(auto& d:dugouts)if(fabsf(p.x-d[0])<2.3f&&fabsf(p.z-d[1])<1.95f)return 2.56f;
-    }
-    return 1e6f;
+    return arena().roof(p);
 }
 // Vault over a low, thin obstacle or climb onto a wider one, facing it.
 bool Game::climb(Vec facing){
@@ -884,7 +878,9 @@ void Game::update(Pad p,unsigned edge){
     heading=eye.yaw;tilt=eye.pitch;
     lagX=limit(lagX*.80f+limit(turned,-.08f,.08f)*.22f,-.045f,.045f);
     lagY=limit(lagY*.80f+limit(tipped-(kick-prev)-up,-.08f,.08f)*.20f,-.035f,.035f);
-    eye.pos=feet+Vec{0,1.7f-.61f*crouch-.67f*lying-dip+.018f*sinf(walk*2)*(1-ads)*(1-lying),0};
+    // Body folded low while vaulting, so the head clears window heads and rails.
+    float duck=vault?.95f*sinf(3.14159265f*(1-float(vault)/vaultTotal)):0;
+    eye.pos=feet+Vec{0,1.7f-.61f*crouch-.67f*lying-dip-duck+.018f*sinf(walk*2)*(1-ads)*(1-lying),0};
     if((pull||burstLeft)&&!holster&&!swap&&!delay&&!reload&&ammo&&sprint<.3f&&!vault&&!rush&&!cook&&!throwing){
         if(!burstLeft)burstLeft=w.burst;
         --burstLeft;

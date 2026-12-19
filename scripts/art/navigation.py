@@ -36,7 +36,7 @@ def bake(f,order,walls,extent):
     n=len(cells)
     if n!=len(seen):print("unreachable",[v for i,v in enumerate(cells) if i not in seen][:12])
     print('nav cells',n,'orphan cells',n-len(seen),'portals',sum(map(len,edges)))
-    assert n==len(seen) and 2200<n<=22400
+    assert n==len(seen) and 2200<n<=65000
     f.write(struct.pack(order+'I',n))
     for i,(x,z) in enumerate(cells):
         f.write(struct.pack(order+'ff8H',x,z,*edges[i],*([i]*(8-len(edges[i])))))

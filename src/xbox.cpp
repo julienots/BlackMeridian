@@ -265,7 +265,7 @@ int run(Video& video,const bm::Theme& theme) {
 }
 
 int main() {
-    xsdk_log_write("BLACK MERIDIAN J3 0.4.1.0");
+    xsdk_log_write("BLACK MERIDIAN J3 0.4.2.0");
     if (!check("xsdk_gpu_open", xsdk_gpu_open())) return 1;
     Video video{};
     bm::Theme theme{};

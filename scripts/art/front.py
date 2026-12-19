@@ -9,6 +9,8 @@ from geometry import box, face, quad, tube, mul, add, cable, SAND, CAST, RUST, W
 rng=Random(6103)
 u=rng.uniform
 walls=[]
+# Dugout roofs: (x, z, width, depth, underside height).
+roofs=[(.5,3,4.6,3.9,2.56),(-1,16,4.6,3.9,2.56),(2,29,4.6,3.9,2.56)]
 wood=(.54,.395,.25)
 iron=(.21,.19,.175)
 ash=(.66,.61,.535)

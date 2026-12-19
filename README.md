@@ -4,6 +4,14 @@ FPS solo sur Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTA
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
 
+## Premier bâtiment où l'on entre • 0.4.2
+
+La capitainerie du Quai 07, au sud-ouest près du Terminal Sud, est le premier bâtiment ouvert : 12 × 8 m, deux pièces reliées par une porte intérieure, une porte côté quai et une porte côté est, cinq fenêtres dont on peut sauter (stick en avant et A, le corps se replie pour passer). Bureau, casiers, armoire et table servent de couverts, deux tubes fluorescents éclairent l'intérieur. Les bots y entrent aussi : la grille de navigation passe par les portes.
+
+Pour la suite, le moteur accepte maintenant 600 obstacles par carte (300 avant), des cartes jusqu'à 256 × 352 m (128 × 176 avant) avec 65 000 cellules de navigation, et les plafonds sont décrits dans les données de chaque carte.
+
+![La capitainerie : dehors, porte, les deux pièces, sortie par la fenêtre](docs/qa/cartes/capitainerie.jpg)
+
 ## Arsenal • 0.4.1
 
 Six nouvelles armes rejoignent les six d'origine, soit douze au choix sur la ligne Arme et en partie (gauche / droite ou Y).
@@ -118,7 +126,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.1.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.2.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 
@@ -179,7 +187,7 @@ Voir les dix contrôles matériels dans QA-J3.md. Seul le propriétaire peut val
 
 ## Version PC Linux x86-64
 
-Extraire BlackMeridian-J3-Temoin-PC-Linux.zip. Sur un bureau Linux avec SDL2, OpenGL et un pilote graphique, entrer dans BlackMeridian puis lancer `sh jouer.sh`. Si le support ne permet pas l'exécution, recopier le dossier sur le disque Linux et utiliser `chmod +x meridian`. Le jeu utilise une fenêtre de 1280 × 720. Pour reproduire les captures sur Mesa dans un dossier accessible en écriture, lancer `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 sh jouer.sh --match`. Cette option écrit six fichiers match-*.bmp et trois fichiers battle-menu-*.bmp. Utiliser --replay pour le stand, --review pour la scène témoin, --modes pour les menus ou --tour pour six points de vue du quai et le plan. --front produit treize images des tranchées et des modes. --polar produit onze captures de la station et de Domination. --arsenal produit six vues en exploration et trois aperçus d’armurerie. --lobby produit quatorze vues du salon, de l'équipement, des pouvoirs et du mouvement.
+Extraire BlackMeridian-J3-Temoin-PC-Linux.zip. Sur un bureau Linux avec SDL2, OpenGL et un pilote graphique, entrer dans BlackMeridian puis lancer `sh jouer.sh`. Si le support ne permet pas l'exécution, recopier le dossier sur le disque Linux et utiliser `chmod +x meridian`. Le jeu utilise une fenêtre de 1280 × 720. Pour reproduire les captures sur Mesa dans un dossier accessible en écriture, lancer `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 sh jouer.sh --match`. Cette option écrit six fichiers match-*.bmp et trois fichiers battle-menu-*.bmp. Utiliser --replay pour le stand, --review pour la scène témoin, --modes pour les menus ou --tour pour six points de vue du quai et le plan. --front produit treize images des tranchées et des modes. --polar produit onze captures de la station et de Domination. --arsenal produit six vues en exploration et trois aperçus d’armurerie. --lobby produit quatorze vues du salon, de l'équipement, des pouvoirs et du mouvement. --weapons produit vingt-cinq vues des armes, grenades et du ravitaillement, --building six vues de la capitainerie.
 
 ## Recompiler depuis les sources
 

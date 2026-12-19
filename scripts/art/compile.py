@@ -5,7 +5,7 @@ import sys
 import numpy as np
 from PIL import Image
 from geometry import parts
-from yard import yard,obstacles
+from yard import yard,obstacles,roofs as yard_roofs
 import polar, front, armory, arsenal, wave, navigation, operator_mesh, review
 
 root=Path('assets/materials')
@@ -109,19 +109,23 @@ for (model,mat),vertices in parts.items():
             if len(coarse):
                 batches.append((90 if model==1 else 91,mat,coarse))
         batches.extend((model,mat,v[i:i+60000]) for i in range(0,len(v),60000))
-assert len(batches)<=1800 and max(len(polar.walls),len(front.walls),len(obstacles))<=300
+assert len(batches)<=1800 and max(len(polar.walls),len(front.walls),len(obstacles))<=600
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:
-    f.write(struct.pack(order+'3I',0x424d3309,len(names),len(batches)))
+    f.write(struct.pack(order+'3I',0x424d330a,len(names),len(batches)))
     for name in names:write_texture(f,material(name))
     for model,mat,vertices in batches:
         assert len(vertices)%3==0
         f.write(struct.pack(order+'3I',model,mat,len(vertices)))
         f.write(np.asarray(vertices,dtype=order+'f4').tobytes())
-    for cover in (obstacles,front.walls,polar.walls):
-        f.write(struct.pack(order+'I',len(cover)))
+    # Per arena: half width in metres, obstacles, roof undersides, then the walk graph.
+    for cover,roofs,extent in ((obstacles,yard_roofs,64),(front.walls,front.roofs,64),(polar.walls,polar.roofs,48)):
+        assert len(roofs)<=16
+        f.write(struct.pack(order+'2I',extent,len(cover)))
         for bounds in cover:f.write(struct.pack(order+'5f',*bounds))
-        navigation.bake(f,order,cover,48 if cover is polar.walls else 64)
+        f.write(struct.pack(order+'I',len(roofs)))
+        for bounds in roofs:f.write(struct.pack(order+'5f',*bounds))
+        navigation.bake(f,order,cover,extent)
     navigation.loadout(f,order)
     # Alternate takes for each sound event. Same order as enum Sound in src/sound.hpp.
     sounds=[f'shot{i}' for i in range(6)]+['tail0','tail1','tail2','far','whiz']
