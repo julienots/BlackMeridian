@@ -152,3 +152,9 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - Le radar d'une carte de plus de 300 obstacles ne dessine que les murs de bâtiments (hauteur 3 m et plus, 2 m de long au moins) : un rectangle par obstacle faisait dépasser 800 appels.
 - Son : la queue de détonation et le fond sonore du Quai servent en ville, les impacts sont ceux de la pierre.
 - Mémoire : field.bin passe à 215 Mo (textures 87 Mo, sommets 105 Mo). Vue la plus chargée des relectures : 135 264 triangles et 629 appels. À vérifier sur console : temps de chargement et mémoire libre.
+
+## 0.4.4 • Réalisme
+
+- Impacts : anneau de 40 positions et faces (±x, ±z, sol) écrit par `strike` et par la balle qui traverse, décollé de 3,2 cm pour passer devant la peau peinte des intérieurs. Modèle 95. Dessinés jusqu'à 30 m, 40 appels au plus.
+- Traversée : si le premier obstacle touché fait 32 cm d'épaisseur au plus et plus de 1,2 m de haut, et que l'arme tire une seule balle d'au moins 26 de puissance, `shotAtRivals` est rejouée jusqu'à l'obstacle suivant avec `through` à 0,5 (0,7 à partir de 60). Un bot devant le mur prend toujours les dégâts pleins (`shotAtRivals` renvoie maintenant si elle a touché).
+- Respiration : `sway()` décale la visée et la caméra pour les zooms d'au moins 0,45, maintien de LS jusqu'à 240 ticks puis 150 ticks d'essoufflement. Dégâts de chute au-delà de 9 m/s à la réception, en partie seulement. À-coup de visée quand un bot touche le joueur. Détonation sous plafond : réflexion courte et queue filtrée.

@@ -386,7 +386,7 @@ void buildingFrame(bm::Game& game,int n){
         bm::Input start{};start.pad.buttons=bm::A;game.tick(start,1.f/60);
     }
     constexpr float views[][4]={{-35.5f,-47.5f,-.86f,-.02f},{-45,-43.2f,0,-.04f},{-43.2f,-37.6f,-1.75f,-.06f},
-                                {-50.4f,-37,-1.2f,-.08f},{-45,-34,3.14159f,-.1f},{-48,-30.5f,3.14159f,-.05f}};
+                                {-50.4f,-37,-1.2f,-.08f},{-45,-34,3.14159f,-.1f},{-48,-30.5f,3.14159f,-.05f},{-46,-35.5f,0,0}};
     game.feet={views[n][0],0,views[n][1]};game.velocity={};
     game.eye.yaw=views[n][2];game.eye.pitch=views[n][3];
     for(int i=0;i<25;i++)game.tick({},1.f/60);
@@ -396,6 +396,14 @@ void buildingFrame(bm::Game& game,int n){
         bm::Input go{};go.pad.ly=32767;go.pad.buttons=bm::A;
         game.tick(go,1.f/60);go.pad.buttons=0;
         for(int i=0;i<12;i++)game.tick(go,1.f/60);
+    }
+    if(n==6){
+        // A burst into the partition: the holes stay in the plaster.
+        game.feet={-46,0,-35.5f};game.eye.yaw=-1.5707963f;game.eye.pitch=-.05f;game.velocity={};
+        for(int i=0;i<20;i++)game.tick({},1.f/60);
+        bm::Input fire{};fire.pad.rt=255;
+        for(int i=0;i<40;i++){game.tick(fire,1.f/60);game.eye.yaw=-1.5707963f+.03f*sinf(i*.7f);game.eye.pitch=-.05f+.02f*cosf(i*.5f);}
+        for(int i=0;i<30;i++)game.tick({},1.f/60);
     }
     printf("Batiment %d: feet %.2f %.2f %.2f vault %u roof %.2f\n",n+1,game.feet.x,game.feet.y,game.feet.z,game.vault,game.ceilingAt(game.feet));
     game.fps=0;
@@ -620,7 +628,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
             printf("Frame: %u draws %u triangles, texture bytes=%u, mesh bytes=%u\n",
                    bm::scene.draws,bm::scene.submitted,bm::scene.imageBytes,bm::scene.triangles*96);
             ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review,modes,tour,front,polar,arsenal,patrol);
-            if(!ok||index==(townRun?7:buildingRun?6:weaponRun?25:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
+            if(!ok||index==(townRun?7:buildingRun?7:weaponRun?25:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
         }
         SDL_GL_SwapWindow(window);
     }

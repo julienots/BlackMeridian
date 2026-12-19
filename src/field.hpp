@@ -167,7 +167,7 @@ struct Game {
     unsigned duration() const {return !match()?3600:teams()||triad()?7200:royale()?6300:5400;}
     void startMatch();
     void ai();
-    void shotAtRivals(Vec dir,float distance,unsigned pellet);
+    bool shotAtRivals(Vec dir,float distance,unsigned pellet,bool final=true);
     void showRivals(const Matrix& vp,Vec light,bool heat=false) const;
     Missile missiles[8]{};
     Blast blasts[4]{};
@@ -212,6 +212,13 @@ struct Game {
     void footstep(float effort);
     void hear(unsigned sound,Vec from,float gain,float reach,float rate=1) const;
     void strike(Vec direction,float distance,unsigned pellet);
+    // Realism: bullet holes that stay, rounds through thin walls, breath when scoped.
+    Vec holes[40]{};
+    unsigned char holeFace[40]{};
+    unsigned holeNext=0,breath=0,winded=0;
+    void mark(Vec at,const Cover* wall,Vec dir);
+    Vec sway() const;
+    float through=1;   // damage left after a wall the round went through
     void reloadSounds() const;
     void shoot();
     void ray(Camera c,unsigned pellet=0);

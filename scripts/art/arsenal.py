@@ -395,7 +395,24 @@ def pickups():
     box(-.06, .024, .06, .05, .003, .05, (1.6, .12, .08))
 
 
+def decal():
+    """Bullet hole facing +Z at the origin: dark core, chipped light rim, a few cracks."""
+    g.model = 95
+    n = 10
+    for i in range(n):
+        a, b = 2 * pi * i / n, 2 * pi * (i + 1) / n
+        r0, r1 = .016, .03 + .008 * ((i * 7) % 3)
+        face([(0, 0, 0), (r0 * cos(a), r0 * sin(a), 0), (r0 * cos(b), r0 * sin(b), 0), (0, 0, 0)], (.05, .05, .05), g.WHITE, 3, (0, 0, 1))
+        face([(r0 * cos(a), r0 * sin(a), 0), (r1 * cos(a), r1 * sin(a), 0), (r1 * cos(b), r1 * sin(b), 0), (r0 * cos(b), r0 * sin(b), 0)],
+             (.32, .31, .29), g.WHITE, 3, (0, 0, 1))
+    for i in range(4):
+        a = i * 1.7 + .3
+        face([(.028 * cos(a), .028 * sin(a), 0), (.07 * cos(a), .07 * sin(a), 0), (.07 * cos(a + .05), .07 * sin(a + .05), 0),
+              (.028 * cos(a + .12), .028 * sin(a + .12), 0)], (.22, .21, .2), g.WHITE, 3, (0, 0, 1))
+
+
 def build():
+    decal()
     blasts()
     pickups()
     meridian()

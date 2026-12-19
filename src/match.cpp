@@ -148,7 +148,7 @@ void Game::startMatch(){
         b.cooldown=60+random()%54;
     }
 }
-void Game::shotAtRivals(Vec dir,float distance,unsigned pellet){
+bool Game::shotAtRivals(Vec dir,float distance,unsigned pellet,bool final){
     int target=-1;
     bool head=false;
     for(int i=0;i<botCount();i++){
@@ -166,19 +166,20 @@ void Game::shotAtRivals(Vec dir,float distance,unsigned pellet){
         }
     }
     spark=eye.pos+dir*distance;
-    if(target<0){strike(dir,distance,pellet);return;}
+    if(target<0){if(final)strike(dir,distance,pellet);return false;}
     auto& b=bots[target];
     ++hits;heads+=head;marker=12;
     if(pellet<2)play(head?Helmet:Body,{1/(1+.05f*distance),0,1,1,distance*.004f});
     b.stagger=6;
     const auto& w=weapons[gun];
     float loss=limit((distance-w.range)/w.range*.35f,0,w.pellets>1?.75f:.45f);
-    b.hp-=int(weapons[gun].power*(head?3.f:1.f)*(1-loss));
+    b.hp-=int(weapons[gun].power*(head?3.f:1.f)*(1-loss)*through);
     b.heard=132;b.memory=feet;
     // Enemies of the Pouvoirs mode answer a hit with a burst of speed.
     if(mode==Mode::Powers&&b.hp>0&&!b.evade&&random()%100<45){b.dodge=21;b.evade=180;}
     if(b.hp<=0){b.respawn=114;++kills;score+=head?150:100;frag=64;hear(Fall,b.pos,.9f,30);drop(b.pos,random());}
     else score+=10;
+    return true;
 }
 void Game::collect(Vec pos,int& health,bool player){
     if(health<=0||health>100)return;
@@ -436,7 +437,11 @@ void Game::ai(){
         }
         int& health=b.enemy==playerId?hp:bots[b.enemy].hp;
         health-=b.enemy==playerId&&on(Power::Guard)?7:22;
-        if(b.enemy==playerId){damage=20;rest=152;bearing=atan2f(offset.x,offset.z);play(Hurt);dip+=.020f;}
+        if(b.enemy==playerId){
+            damage=20;rest=152;bearing=atan2f(offset.x,offset.z);play(Hurt);dip+=.020f;
+            // Flinch: a hit knocks the aim a little.
+            eye.pitch+=.009f;eye.yaw+=(step%2?.007f:-.007f);
+        }
         else bots[b.enemy].stagger=5;
         if(health<=0){
             ++b.kills;

@@ -611,6 +611,39 @@ static void lobbyAndPowers(){
     CHECK(hops[west]>0&&hops[east]>0);
     unsigned cellsWalked=unsigned(hops[west]);
     printf("Office: walked in, vaulted out of a window, bots reach the far room in %u cells\n",cellsWalked);
+    // Realism: a round through the office partition, holes that stay, fall damage, breath.
+    Game wall;
+    press(wall,A);
+    for(auto& b:wall.bots)b.pos={60,0,-60};
+    wall.gun=7;wall.ammo=10;   // Vigie 7, 62 per round
+    wall.feet={-50.5f,0,-35};wall.eye.pos=wall.feet+Vec{0,1.7f,0};wall.eye.yaw=1.5707963f;wall.eye.pitch=-.12f;
+    wall.bots[6].pos={-46.5f,0,-35};wall.bots[6].hp=100;wall.bots[6].respawn=0;
+    unsigned holesBefore=wall.holeNext;
+    wall.shoot();
+    printf("Through the partition: bot hp %d, holes %u\n",wall.bots[6].hp,wall.holeNext-holesBefore);
+    CHECK(wall.bots[6].hp<100&&wall.bots[6].hp>40&&wall.holeNext!=holesBefore);
+    wall.ammo=10;wall.bots[6].pos={-55.5f,0,-38};wall.eye.yaw=-1.5707963f;wall.feet={-51.5f,0,-38};wall.eye.pos=wall.feet+Vec{0,1.7f,0};
+    wall.bots[6].hp=100;
+    wall.shoot();
+    CHECK(wall.bots[6].hp==100);
+    Game fall;
+    press(fall,A);
+    for(auto& b:fall.bots)b.pos={60,0,-60};
+    fall.feet={-40,7,70};fall.grounded=false;fall.velocity={};
+    for(int i=0;i<90;i++)fall.tick({},dt);
+    CHECK(fall.hp<100&&fall.hp>60&&fall.grounded);
+    Game scope;
+    scope.mode=Mode::Explore;press(scope,A);
+    scope.gun=6;scope.ads=1;
+    for(int i=0;i<40;i++)scope.tick({},dt);
+    float loose=0,held=0;
+    Input steady{};steady.pad.lt=255;
+    for(int i=0;i<60;i++){scope.tick(steady,dt);Vec d=scope.sway();loose=fmaxf(loose,fabsf(d.x)+fabsf(d.y));}
+    steady.pad.buttons=LS;
+    for(int i=0;i<60;i++){scope.tick(steady,dt);Vec d=scope.sway();held=fmaxf(held,fabsf(d.x)+fabsf(d.y));}
+    printf("Scope sway %.4f loose, %.4f holding breath\n",loose,held);
+    CHECK(loose>.002f&&held<loose*.3f);
+    puts("Realism: wall penetration, bullet holes, concrete stops rounds, fall damage, breath control checked");
 }
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));

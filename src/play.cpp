@@ -55,6 +55,29 @@ void Game::footstep(float effort){
     play(Sound(Toe0+ground),{.45f+.40f*effort,foot,1,.55f+.45f*effort,.145f-.085f*effort});
     if(effort>.45f)play(Gear,{effort*effort,-foot*1.5f,1,1,.03f});
 }
+// A hole where the round struck: on the face it entered, or on the ground.
+void Game::mark(Vec at,const Cover* wall,Vec dir){
+    unsigned char side=4;
+    if(wall){
+        const auto& w=*wall;
+        float ex=fabsf(at.x-w.x)/(w.w*.5f),ez=fabsf(at.z-w.z)/(w.d*.5f);
+        if(at.y>w.height-.02f)side=4;
+        else if(ex>ez)side=at.x>w.x?0:1;
+        else side=at.z>w.z?2:3;
+    }else if(dir.y>-.001f)return;
+    // Stand off the face by the thickness of a painted skin, so the hole sits on top.
+    constexpr Vec out[5]={{1,0,0},{-1,0,0},{0,0,1},{0,0,-1},{0,1,0}};
+    holes[holeNext]=at+out[side]*(side==4?.008f:.032f);holeFace[holeNext]=side;
+    holeNext=(holeNext+1)%40;
+}
+// Scoped at a long zoom, the aim drifts with the breath; LS holds it for four seconds.
+Vec Game::sway() const {
+    const auto& w=weapons[gun];
+    if(ads<.6f||w.zoom<.45f||review)return {};
+    float k=(ads-.6f)/.4f*(breath&&!winded?.12f:winded?1.8f:1.f)*(1-.4f*crouch-.4f*lying);
+    float t=step/60.f;
+    return {.0042f*k*sinf(t*.9f)+.0016f*k*sinf(t*2.3f+1),.0034f*k*sinf(t*1.3f+.4f)+.0012f*k*cosf(t*3.1f),0};
+}
 // Where a missed round ends up: wall material by shape, or the ground itself.
 void Game::strike(Vec dir,float distance,unsigned pellet){
     const Cover* wall=nullptr;
@@ -65,6 +88,7 @@ void Game::strike(Vec dir,float distance,unsigned pellet){
         if(ground<distance){distance=ground;wall=nullptr;}
     }
     spark=eye.pos+dir*distance;
+    if(distance<=120&&pellet<2)mark(spark-dir*.004f,wall,dir);
     if(distance>120||pellet%4)return;
     Sound hit=HitDirt;
     bool hard=false;
@@ -165,7 +189,11 @@ void Game::shoot(){
     const Look& look=looks[gun];
     play(Sound(look.shot));
     // The first round wakes the whole place, a long burst covers its own echo.
-    play(Sound(Tail0+(town()?0:mapIndex())),{heat<1?1.f:.72f,0,look.tail,1,.008f});
+    // Under a roof the room answers first, short and hard, and the outside tail is muffled.
+    if(ceilingAt(feet)<100){
+        play(Sound(look.shot),{.34f,0,1.04f,.7f,.014f});
+        play(Sound(Tail0+(town()?0:mapIndex())),{heat<1?.42f:.3f,0,look.tail*1.3f,.45f,.02f});
+    }else play(Sound(Tail0+(town()?0:mapIndex())),{heat<1?1.f:.72f,0,look.tail,1,.008f});
     if(look.action==Action::Magazine||look.action==Action::Belt)casing=18;
     if(look.action==Action::Launcher){
         // The rocket leaves from the tube on the right shoulder and flies on its motor.
@@ -176,6 +204,8 @@ void Game::shoot(){
         return;
     }
     Camera c=eye;
+    Vec drift=sway();
+    c.yaw+=drift.x;c.pitch+=drift.y;
     float error=spread();
     c.yaw+=error*sinf(shots*37.f);
     c.pitch+=error*cosf(shots*17.f);
@@ -200,9 +230,31 @@ void Game::shoot(){
 void Game::ray(Camera c,unsigned pellet){
     Vec dir=c.forward();
     float closest=300;
-    for(unsigned i=0;i<arena().wallCount;i++)closest=fminf(closest,trace(c.pos,dir,arena().walls[i]));
+    int first=-1;
+    for(unsigned i=0;i<arena().wallCount;i++){
+        float t=trace(c.pos,dir,arena().walls[i]);
+        if(t<closest){closest=t;first=int(i);}
+    }
     if(review||explore()){strike(dir,closest,pellet);return;}
-    if(match()){shotAtRivals(dir,closest,pellet);return;}
+    if(match()){
+        // Plaster partitions, thin walls and furniture let a full-power round through,
+        // weaker on the other side. Thick walls, containers and concrete stop it.
+        through=1;
+        const auto& w=weapons[gun];
+        float next=300;
+        if(first>=0&&w.power>=26&&w.pellets==1){
+            const auto& wall=arena().walls[first];
+            if(fminf(wall.w,wall.d)<=.32f&&wall.height>1.2f)
+                for(unsigned i=0;i<arena().wallCount;i++)if(int(i)!=first)next=fminf(next,trace(c.pos,dir,arena().walls[i]));
+        }
+        bool pierce=next>closest+.05f&&first>=0&&w.power>=26&&w.pellets==1&&fminf(arena().walls[first].w,arena().walls[first].d)<=.32f&&arena().walls[first].height>1.2f;
+        if(shotAtRivals(dir,closest,pellet,!pierce)||!pierce)return;
+        mark(c.pos+dir*(closest-.004f),arena().walls+first,dir);
+        through=w.power>=60?.7f:.5f;
+        shotAtRivals(dir,next,pellet);
+        through=1;
+        return;
+    }
     int winner=-1;
     bool head=false;
     for(int i=0;i<count;i++){
@@ -754,6 +806,9 @@ void Game::update(Pad p,unsigned edge){
     // Grenades: Up for a frag, cooked as long as it is held; Down for a flash.
     if(throwing)--throwing;
     if(flashed)--flashed;
+    // Holding breath on a scope: four seconds, then a winded spell.
+    if(ads>.9f&&weapons[gun].zoom>=.45f&&(p.buttons&LS)&&!winded){if(++breath>=240){winded=150;breath=0;play(Cloth,{.5f,0,.7f});}}
+    else{if(breath)breath=breath>3?breath-3:0;if(winded)--winded;}
     if(cook){
         ++cook;
         if(!(p.buttons&(cookKind?Down:Up))||(cookKind==0&&cook>=210))throwGrenade();
@@ -847,6 +902,11 @@ void Game::update(Pad p,unsigned edge){
                 dip+=limit(fall*.006f,0,slamming?.06f:.03f);stride=.3f;
                 // A long drop bends the knees for longer.
                 if(fall>7.5f&&!slamming){dip+=.02f;play(Body,{.5f,0,.8f});}
+                // Above four metres the legs pay for it.
+                if(fall>9&&!slamming&&match()&&!revive){
+                    hp-=int((fall-9)*12);damage=16;rest=152;play(Hurt,{.8f});
+                    if(hp<=0){++deaths;revive=94;flash=marker=0;}
+                }
                 boosted=false;
                 if(slamming){slamming=0;blast();}
             }
@@ -950,6 +1010,7 @@ void Game::draw(Text text) const {
     else if(title&&town())camera={{4,1.7f,-2},-.35f,.06f};
     else if(title)camera={{1.21f,1.52f,2.43f},-1.10f,-.19f};
     if(title)camera.roll=0;
+    else if(active){Vec drift=sway();camera.yaw+=drift.x;camera.pitch+=drift.y;}
     else if(active&&shake){
         float k=shake*.0012f;
         camera.pitch+=k*sinf(step*1.93f);camera.yaw+=k*.8f*sinf(step*2.71f);
@@ -1044,6 +1105,16 @@ void Game::draw(Text text) const {
         float spin=step*.025f+k.pos.x,bob=.06f+.035f*sinf(step*.06f+k.pos.z);
         Matrix m=vp*move(k.pos+Vec{0,bob,0})*turn(spin);
         scene.show(k.kind==0?78:k.kind==1?86:79,scaled(m,1.7f),light*1.2f,0);
+    }
+    if(!title)for(unsigned k=0;k<40;k++){
+        Vec h=holes[k];
+        if(h.x==0&&h.y==0&&h.z==0)continue;
+        float dx=h.x-eye.pos.x,dz=h.z-eye.pos.z;
+        if(dx*dx+dz*dz>900)continue;
+        constexpr float yaws[]={1.5707963f,-1.5707963f,0,3.14159265f,0};
+        unsigned f=holeFace[k];
+        Matrix m=vp*move(h)*(f==4?turn(k*.7f,1.5707963f):turn(yaws[f],0,k*.9f));
+        scene.show(95,m,light,0);
     }
     for(const auto& m:missiles)if(m.live){
         float speed=m.vel.length();

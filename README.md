@@ -4,6 +4,17 @@ FPS solo sur Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTA
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
 
+## Réalisme • 0.4.4
+
+- **Impacts qui restent** : chaque balle laisse un trou dans le mur, le meuble ou le sol, avec éclats et fissures. Les 40 derniers restent visibles.
+- **Murs fins traversés** : cloisons, murs de maison et meubles fins laissent passer une balle de fusil ou de pistolet, avec 50 % des dégâts (70 % pour les gros calibres). Béton épais, conteneurs, casiers et voitures arrêtent tout. Pas de traversée pour les fusils à pompe.
+- **Respiration en lunette** : avec le Méridien 50, la Vigie 7 ou l'Isobar en visée, le réticule dérive au rythme du souffle. Clic du stick gauche pour retenir sa respiration quatre secondes, ensuite le tireur est essoufflé et ça tremble davantage. Accroupi ou allongé, la dérive diminue.
+- **Chutes** : au-delà d'environ quatre mètres, la réception coûte de la vie.
+- **Recul à l'impact** : une balle reçue fait bouger la visée.
+- **Acoustique** : sous un toit, la détonation claque contre les murs et l'écho extérieur est étouffé.
+
+![Impacts dans une cloison de la capitainerie](docs/qa/cartes/impacts.jpg)
+
 ## Vieux Port, quatrième carte • 0.4.3
 
 Une ville portuaire disputée, 192 × 264 m, trois fois la surface du Quai 07, dans la lumière du matin. Grande avenue, place avec fontaine et monument, rues transversales et deux rues latérales, trottoirs, passages piétons, plaques d'égout et flaques. Onze maisons et boutiques et quatre entrepôts où l'on entre : portes, fenêtres à volets dont on peut sauter, deux pièces, meubles qui servent de couverts, plafonds en données. Des façades de deux et trois étages avec balcons et toits de tuiles ferment l'horizon. Voitures garées ou brûlées sur lesquelles on peut monter, arbres, lampadaires, poteaux électriques avec câbles, murets de jardin, bennes, barricades de sacs de sable et gravats.
@@ -134,7 +145,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.3.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.4.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 
@@ -185,6 +196,7 @@ Avec le Ressac, X recharge cartouche par cartouche. RT interrompt le rechargemen
 | Y | F | Arme suivante en jeu |
 | LB, RB | E, T (ou Page précédente, Page suivante) | Pouvoirs en mode Pouvoirs, difficulté des bots au menu |
 | Clic gauche maintenu en avançant | Maj gauche | Sprinter |
+| Clic stick gauche en lunette | Maj en visée | Retenir sa respiration (4 s) |
 | B | Ctrl gauche | Appui : accroupi (reste). Maintien : allongé. En sprint : glissade. Au menu : retour au salon |
 | A face à un obstacle | Espace en avançant | Franchir ou escalader |
 | Start | P | Pause et reprise |
