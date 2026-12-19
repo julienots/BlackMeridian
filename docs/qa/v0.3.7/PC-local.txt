@@ -1,0 +1,23 @@
+$ bash build/large/run
+4: FFA: 100 matches without drawing, 11 bots each, 4 duplicate seeds, hash=cae94562
+4: Bot kills=5714, limit reached=0, timer=100, ticks=540000, longest <0.3m=37 ticks (limit 180)
+11: Quai 07: 802748 mesh triangles, 1671 batches, 26 captures
+14/14 Test #11: patrol ...........................   Passed    1.82 sec
+
+100% tests passed, 0 tests failed out of 14
+
+Total Test time (real) =  14.78 sec
+$ nice -n 15 bash build/large/sanitize
+set -eu
+source ../.bm-build/pcenv
+export LD_LIBRARY_PATH=/workspace/.bm-build/sys/usr/lib/x86_64-linux-gnu
+g++ -std=c++17 -O1 -g -fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all -fno-omit-frame-pointer -Isrc -I../.bm-build/xsdk/src -isystem ../.bm-build/sys/usr/include/SDL2 tests/combat.cpp src/{gl,play,field,diagnostic,match,sound}.cpp "$LD_LIBRARY_PATH/libSDL2.so" /usr/lib/x86_64-linux-gnu/libGL.so.1 -o build/large/check-bots
+cd build/pc
+ASAN_OPTIONS=detect_leaks=0 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 MESA_SHADER_CACHE_DISABLE=true ../large/check-bots
+Polar walk 3: x=0.0 z=-51.4
+Control arena 0: 12 matches, 1163 points, 62160 ticks
+Control arena 1: 12 matches, 1166 points, 63240 ticks
+Control arena 2: 12 matches, 1162 points, 63000 ticks
+XL bot ticks after 10 s: W=667032 E=665964 N=600303 S=487335
+FFA: 100 matches without drawing, 11 bots each, 4 duplicate seeds, hash=cae94562
+Bot kills=5714, limit reached=0, timer=100, ticks=540000, longest <0.3m=37 ticks (limit 180)

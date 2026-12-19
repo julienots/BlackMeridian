@@ -1,0 +1,31 @@
+$ bash ../.bm-build/test3d xbox
+xenia_scan: plan_values: 820729ec rldic r10,r3,24,8
+xenia_scan: _dtoa_r: 820871a0 rldic r10,r9,32,1
+xenia_scan: 3 instructions Xenia skips; Xenia results through these functions are unreliable
+XEX2 PowerPC BE, title=424D3030, entry=82056580, 85 pages verified
+XEX2 PowerPC BE, title=424D3030, entry=82056580, 85 pages verified
+Rejected truncation and damaged header/payload
+e08ec7a7d292725b372d9e476fd72214612169979460b2f52e37930a9425b2dc  BlackMeridian/default.xex
+edc2aa9f0d08344946f9ab5e90b9c4ba8ac3ad58787cc7c1cafb72b4674f2c57  BlackMeridian-J3-Temoin.zip
+$ bash build/large/quai-test terminal
+log: cache:\default.log
+log: named after \Device\Harddisk0\Partition1\default.xex
+log: no net_log.txt beside the .xex, so not over the network
+BLACK MERIDIAN J3 0.3.7.0
+Output 1280x720 wide=1 interlaced=0
+display: the LUT autofill didn't finish: 0xC00000B5
+FAIL: xsdk_present_open 0xC00000B5
+Xenia test: VdSwap only, no hardware scanout
+Loading game:/assets/
+Meshes: 802748 triangles, 1671 batches
+XamInputGetState port 1: 0x00000000
+J3: first frame queued
+Screen=1 mode=7 review=0 shots=0 quit=0 gun=4 x=0 z=0 map=0
+Screen=2 mode=7 review=0 shots=4 quit=0 gun=4 x=0 z=6 map=0
+Screen=1 mode=7 review=0 shots=4 quit=0 gun=4 x=0 z=6 map=0
+FPS 4 draws 654 tris 108033 flips 0 missed 0
+FPS 2 draws 645 tris 103106 flips 0 missed 0
+Screen=3 mode=7 review=0 shots=4 quit=0 gun=4 x=-30 z=35 map=0
+Screen=3 mode=7 review=0 shots=4 quit=1 gun=4 x=-30 z=35 map=0
+Xenia frames=660
+exit: status 0
