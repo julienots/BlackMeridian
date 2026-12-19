@@ -4,6 +4,20 @@ FPS solo sur Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTA
 
 ![Mêlée au Quai 07, capture PC du moteur](docs/qa/j3/match-04.png)
 
+## Sons et maniement • 0.3.8
+
+Les sons ont été refaits. Chaque événement dispose de deux à neuf prises, choisies sans répéter les trois dernières, avec une légère variation de hauteur et de niveau. Un pas combine un talon et une pointe, selon cinq sols : béton, ballast, boue, caillebotis et neige. Marcher accroupi réduit nettement le bruit. Les pas ennemis s'entendent jusqu'à 18 mètres et se situent à gauche ou à droite.
+
+Les tirs superposent détonation, mécanique et écho propre à la carte. À distance, le claquement laisse place à une détonation sourde qui arrive en retard. S'y ajoutent balles qui frôlent, ricochets, impacts selon la matière, douilles, rechargements en plusieurs temps et fond sonore par carte.
+
+**Maniement des armes**
+
+- Le canon monte et dévie pendant une rafale. Tirer le stick vers le bas pour compenser. S'accroupir aide.
+- Bouger, sauter ou vider le chargeur réduit la précision. Le réticule s'ouvre d'autant.
+- Recharger avant d'être à vide garde une balle en chambre, soit 31 pour le Fracture 06. À vide, l'action de la culasse ajoute environ une demi-seconde. Le Ressac et le Bastion n'ont pas de balle en chambre.
+- L'arme s'abaisse pendant le sprint. Tirer ou viser la relève avant le premier coup.
+- Chaque arme a son temps de visée, son poids et sa portée efficace.
+
 ## Grand front • 0.3.7
 
 Les tranchées et le quai doublent en largeur et en profondeur. Chaque enceinte couvre 22 528 m² avant déduction des obstacles. En exploration, chercher les fermes au sud et la seconde ligne au nord de Ligne de Cendre. Sur les flancs, cinq épaves de blindés servent de couvert. Sur le quai, longer les nouveaux marquages vers les docks nord et le terminal sud. Les véhicules restent immobiles.
@@ -49,7 +63,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.3.7.0.
+Lire le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.3.8.0.
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 

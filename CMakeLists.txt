@@ -21,7 +21,7 @@ add_custom_command(OUTPUT "${asset}"
           "${CMAKE_CURRENT_SOURCE_DIR}/assets/palette.json" "${asset}" ${order}
   DEPENDS assets/palette.json scripts/colors.py VERBATIM)
 set(field "${CMAKE_CURRENT_BINARY_DIR}/assets/field.bin")
-file(GLOB sources CONFIGURE_DEPENDS assets/materials/* assets/sound/* assets/weapons.json assets/review.ao scripts/art/*.py)
+file(GLOB sources CONFIGURE_DEPENDS assets/materials/* assets/sound/bank/*.wav assets/weapons.json assets/review.ao scripts/art/*.py)
 add_custom_command(OUTPUT "${field}"
   COMMAND "${Python3_EXECUTABLE}" scripts/art/compile.py "${field}" ${order}
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -37,7 +37,7 @@ if(XSDK)
   target_include_directories(meridian PRIVATE "${XSDK_ROOT}/src")
   xsdk_add_shaders(meridian shaders/field.vert shaders/field.frag)
   target_compile_options(core PUBLIC -fdisable-rtl-combine)
-  xsdk_add_xex(meridian TITLE_ID 0x424D3030 NAME "BLACK MERIDIAN" VERSION 0.3.7.0)
+  xsdk_add_xex(meridian TITLE_ID 0x424D3030 NAME "BLACK MERIDIAN" VERSION 0.3.8.0)
 else()
   target_sources(meridian PRIVATE src/pc.cpp src/gl.cpp)
   find_library(GL_LIBRARY NAMES GL libGL.so.1 REQUIRED)

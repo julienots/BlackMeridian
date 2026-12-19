@@ -16,7 +16,7 @@ Ces images proviennent de la lecture du framebuffer PC par `--match` et `--revie
 | Soldat et équipement | scripts/art/operator_mesh.py, scripts/art/review.py, scripts/blender/ | Améliorer plis, raccords, silhouette et prise en main. Comparer les six vues du témoin et mesurer les triangles soumis. |
 | Arme à la première personne | scripts/art/armory.py, src/play.cpp | Corriger les contacts visuels et le mouvement du rechargement. Comparer les visées des six armes. |
 | Mouvement et IA | src/match.cpp, scripts/art/navigation.py, tests/combat.cpp | Rejouer les scénarios de couverture et les 100 parties, vérifier les durées d'immobilité et la répétabilité à graine fixe. |
-| Audio | src/sound.cpp, tests/range.cpp | Contrôler le mixage 48 kHz, la spatialisation et les impacts. Identifier les tests sur périphérique factice. |
+| Audio | src/sound.cpp, scripts/audio/foley.py, tests/range.cpp | Écouter sur console, régler le tableau level de src/sound.cpp, remplacer des prises de synthèse par des enregistrements CC0. |
 | QA et compilation | tests/, scripts/build.sh, .github/workflows/build.yml | Conserver les journaux PC et Xbox. Traiter séparément l'endurance en temps réel et le temps simulé. |
 
 Coordonner les retouches de l'arme et du soldat pour régénérer ensemble leur fichier d'occlusion. Les formats communs se trouvent dans scripts/art/compile.py, src/field.hpp et src/field.cpp. La configuration des armes se trouve dans assets/weapons.json.

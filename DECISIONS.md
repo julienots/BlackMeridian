@@ -103,3 +103,11 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - Répartir le terrain en lots de 16 mètres, indexés par modèle au chargement. Au-delà de 17 mètres de profondeur estimée par lot, retirer les petits triangles du terrain en conservant les coordonnées des sommets restants. Partager les limites entre versions d’un même lot pour éviter les trous aux transitions. Alléger les soldats à partir de 20 m. Conserver tous les détails de l’arme et des mains.
 - Les buffers CPU sources de textures et de sommets représentent respectivement 86 682 304 et 77 063 808 octets. Ces tailles de données ne mesurent ni le pic d’allocation ni le débit de la console. L’image FAT32 de vérification passe à 192 Mio.
 - Une patrouille automatisée vers B en Domination a exposé un dépassement à la 20e seconde (150 973 triangles, 626 appels). Réduire les nappes de cendres de trois à deux, puis anticiper la simplification du décor lointain. Il n’y a pas de passe séparée pour les ombres lointaines. Conserver cette séquence de 26 vues en CI sous --patrol. La limite est vérifiée sur les échantillons, elle ne garantit pas chaque image de jeu.
+
+## 0.3.8 • Sons et maniement
+
+- Le format 0x424d3309 remplace les onze sons fixes par 61 événements et 256 prises, 11,4 Mio en PCM alloués une fois au chargement. Les prises graves ou lointaines sont stockées à 24 kHz. Changer ensemble XEX et assets.
+- Le choix de la prise utilise un générateur séparé de Game::random. Le son ne peut donc pas modifier une relecture.
+- Mixeur à 48 voix avec interpolation, filtre à deux pôles, panoramique, file de 128 événements sans verrou et limiteur. Un nouvel écho remplace le précédent en tir automatique. Les bruits faibles s'effacent brièvement après une détonation proche.
+- Le recul se compose d'un ressort, comme avant, et d'une montée que le joueur doit compenser. La part latérale suit un motif propre à l'arme. La dispersion dépend du mouvement, du saut, de la posture et de la rafale. Les valeurs se trouvent dans assets/weapons.json.
+- Les bots gardent leur modèle de tir et leurs dégâts. Seuls leurs sons changent.

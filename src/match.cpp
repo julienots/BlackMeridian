@@ -50,10 +50,11 @@ bool Arena::clear(Vec a,Vec b) const {
 }
 namespace {
 float angle(float a){return atan2f(sinf(a),cosf(a));}
+Sound hitSound(unsigned map){return map?HitDirt:HitStone;}
 constexpr Vec shoulder{0,1.48f,0};
 }
 bool Arena::load(FILE* f,bool large){
-    static_assert(sizeof(Weapon)==52&&sizeof(Point)==24);
+    static_assert(sizeof(Weapon)==76&&sizeof(Point)==24);
     if(fread(&total,4,1,f)!=1||total<2200||total>maxCells||
        fread(cells,sizeof(Point),total,f)!=total)return false;
     for(unsigned i=0;i<total;i++){
@@ -68,7 +69,8 @@ bool Arena::load(FILE* f,bool large){
 bool loadWeapons(FILE* f){
     if(fread(weapons,sizeof weapons,1,f)!=1)return false;
     for(auto& w:weapons)if(w.name[15]||!w.capacity||w.capacity>90||!w.pellets||w.pellets>9||!w.burst||w.burst>3||w.reload<20||w.reload>300||
-        !w.interval||w.interval>90||!w.power||w.power>150||!(w.zoom>0&&w.zoom<.8f))return false;
+        !w.interval||w.interval>90||!w.power||w.power>150||!(w.zoom>0&&w.zoom<.8f)||!(w.climb>=0&&w.climb<.05f)||!(w.pull>=0&&w.pull<.05f)||
+        !(w.handling>.03f&&w.handling<.3f)||!(w.range>=2&&w.range<200)||w.chamber>1||w.empty>120)return false;
     return true;
 }
 unsigned Game::random(){seed=1664525u*seed+1013904223u;return seed>>8;}
@@ -129,7 +131,7 @@ void Game::startMatch(){
         b.cooldown=60+random()%54;
     }
 }
-void Game::shotAtRivals(Vec dir,float distance){
+void Game::shotAtRivals(Vec dir,float distance,unsigned pellet){
     int target=-1;
     bool head=false;
     for(int i=0;i<botCount();i++){
@@ -147,14 +149,16 @@ void Game::shotAtRivals(Vec dir,float distance){
         }
     }
     spark=eye.pos+dir*distance;
-    if(target<0)return;
+    if(target<0){strike(dir,distance,pellet);return;}
     auto& b=bots[target];
-    ++hits;heads+=head;marker=12;trigger(Impact);
+    ++hits;heads+=head;marker=12;
+    if(pellet<2)play(head?Helmet:Body,{1/(1+.05f*distance),0,1,1,distance*.004f});
     b.stagger=6;
-    float loss=limit((distance-12)*.018f,0,.33f);
+    const auto& w=weapons[gun];
+    float loss=limit((distance-w.range)/w.range*.35f,0,w.pellets>1?.75f:.45f);
     b.hp-=int(weapons[gun].power*(head?3.f:1.f)*(1-loss));
     b.heard=132;b.memory=feet;
-    if(b.hp<=0){b.respawn=114;++kills;score+=head?150:100;frag=64;}
+    if(b.hp<=0){b.respawn=114;++kills;score+=head?150:100;frag=64;hear(Fall,b.pos,.9f,30);}
     else score+=10;
 }
 void Game::collect(Vec pos,int& health,bool player){
@@ -164,7 +168,7 @@ void Game::collect(Vec pos,int& health,bool player){
         if(!arena().clear(pos+shoulder,supplies[k]+Vec{0,.4f,0}))continue;
         collected|=1u<<k;
         health+=40;
-        if(player){protectionNotice=96;trigger(Selector);}
+        if(player){protectionNotice=96;play(MagIn,{.6f,0,.8f});play(Cloth);}
         return;
     }
 }
@@ -253,6 +257,7 @@ void Game::ai(){
         feet=arena().node(spawn(playerId)); velocity={};
         eye.pos=feet+Vec{0,1.7f,0};eye.yaw=atan2f(-feet.x,14-feet.z);eye.pitch=0;
         hp=100;damage=rest=0;ads=crouch=kick=spring=0;slide=flash=swap=reload=0;
+        heat=climbLeft=pullLeft=rise=sprint=dip=lagX=lagY=tilt=0;heading=eye.yaw;
         for(unsigned j=0;j<weaponCount;j++)stock[j]=weapons[j].capacity;
         ammo=stock[gun];burstLeft=casing=0;
     }
@@ -357,7 +362,15 @@ void Game::ai(){
         if(reverse)footYaw=angle(footYaw+3.14159265f);
         b.legs+=limit(limit(footYaw,-1.05f,1.05f)-b.legs,-.11f,.11f);
         b.speed=advance;
+        int pace=int(floorf(b.phase/3.14159265f));
         b.phase+=advance*(reverse?-.066f:.066f);
+        if(int(floorf(b.phase/3.14159265f))!=pace){
+            // Opponents can be located by ear. Friendly boots stay discreet.
+            float gain=(tracking?.45f:.95f)*(ally(i)?.5f:1.f);
+            unsigned ground=unsigned(surface(b.pos));
+            hear(Heel0+ground,b.pos,gain,18);
+            hear(Toe0+ground,b.pos,gain*.8f,11);
+        }
         if(!tracking)continue;
         ++b.focus;
         if(b.cooldown||b.focus<36-difficulty*8||fabsf(error)>.15f)continue;
@@ -366,13 +379,26 @@ void Game::ai(){
         b.cooldown=11+random()%7;b.muzzle=6;b.radar=35;
         float distance=(point-origin).length();
         Vec offset=b.pos-eye.pos;
-        float pan=(offset.x*cosf(eye.yaw)-offset.z*sinf(eye.yaw))/fmaxf(1,offset.length());
-        remoteShot(offset.length(),pan,arena().clear(origin,eye.pos));
+        {
+            // Near: the weapon itself. Far: pressure and echo, late by the speed of sound.
+            constexpr unsigned kit[botLimit]={0,1,5,0,4,0,1,5,4,0,1};
+            float away=offset.length(),far=limit((away-9)/26,0,1);
+            hear(Shot0+kit[i],b.pos,(1-.85f*far)*1.15f,90);
+            hear(Far,b.pos,.25f+.95f*far,190,kit[i]==1?1.12f:kit[i]==4?.92f:1);
+        }
         float accuracy=limit(.53f+.105f*difficulty-distance*.018f,.12f,.88f);
-        if(float(random()%1000) >= accuracy*1000)continue;
+        if(float(random()%1000) >= accuracy*1000){
+            if(b.enemy==playerId){
+                // The crack of a near miss outruns the report.
+                float side=(offset.x*cosf(eye.yaw)-offset.z*sinf(eye.yaw))/fmaxf(1,offset.length());
+                play(Whiz,{1,side*.8f,1,1,distance*.0012f});
+                if(b.focus%3==0)hear(hitSound(mapIndex()),feet+Vec{side,0,0},.5f,20);
+            }
+            continue;
+        }
         int& health=b.enemy==playerId?hp:bots[b.enemy].hp;
         health-=22;
-        if(b.enemy==playerId){damage=20;rest=152;bearing=atan2f(offset.x,offset.z);}
+        if(b.enemy==playerId){damage=20;rest=152;bearing=atan2f(offset.x,offset.z);play(Hurt);dip+=.020f;}
         else bots[b.enemy].stagger=5;
         if(health<=0){
             ++b.kills;

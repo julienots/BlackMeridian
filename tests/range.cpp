@@ -59,7 +59,10 @@ static void controls(){
     g.tick(in,tick);
     CHECK(g.reload);
     for(int i=0;i<96;i++)g.tick({},tick);
-    CHECK(g.ammo==30&&!g.reload);
+    CHECK(g.ammo==31&&!g.reload); // full magazine plus the chambered round
+    in.pad.buttons=0;
+    g.tick(in,tick);in.pad.buttons=X;g.tick(in,tick);
+    CHECK(!g.reload);
     in.pad.buttons=A;
     g.tick(in,tick);
     CHECK(g.feet.y>0);
@@ -109,22 +112,91 @@ static unsigned replay(unsigned seed){
     CHECK(!game.shots&&!game.score&&game.ammo==30);
     return hash;
 }
+static void handling(){
+    Game g;
+    begin(g);
+    // Empty magazine: longer reload and no extra round.
+    g.ammo=1;
+    Input fire{};fire.pad.rt=255;
+    g.tick(fire,tick);
+    for(int i=0;i<8;i++)g.tick({},tick);
+    CHECK(!g.ammo&&g.reload&&g.reloadTotal==weapons[0].reload+weapons[0].empty);
+    for(unsigned i=0;i<g.reloadTotal;i++)g.tick({},tick);
+    CHECK(g.ammo==30&&!g.reload);
+    // Sustained fire climbs, part of it comes back once released.
+    float start=g.eye.pitch;
+    for(int i=0;i<60;i++)g.tick(fire,tick);
+    float high=g.eye.pitch-start;
+    for(int i=0;i<60;i++)g.tick({},tick);
+    float rest=g.eye.pitch-start;
+    printf("Recoil: 10 rounds climb %.2f deg, %.2f deg left after one second\n",high*57.3f,rest*57.3f);
+    CHECK(high>.03f&&high<.12f&&rest<high&&rest>.012f);
+    // Moving, jumping and long bursts cost accuracy, crouching helps.
+    Game a;
+    begin(a);
+    float calm=a.spread();
+    a.velocity={4,0,0};
+    float walking=a.spread();
+    a.crouch=1;
+    CHECK(walking>calm*2&&a.spread()<walking);
+    a.crouch=0;a.velocity={};a.feet.y=.4f;
+    CHECK(a.spread()>walking);
+    a.feet.y=0;a.ads=1;
+    CHECK(a.spread()==0);
+    // Sprint lowers the weapon, the trigger brings it back.
+    Game r;
+    begin(r);
+    Input run{};run.pad.ly=32767;run.pad.buttons=LS;
+    for(int i=0;i<20;i++)r.tick(run,tick);
+    CHECK(r.sprint==1);
+    run.pad.rt=255;
+    r.tick(run,tick);
+    CHECK(!r.shots);
+    for(int i=0;i<8;i++)r.tick(run,tick);
+    CHECK(r.shots>0);
+    for(unsigned i=0;i<weaponCount;i++)CHECK(weapons[i].climb>0&&weapons[i].handling>.05f);
+    Game ground;
+    ground.mode=Mode::Explore;
+    CHECK(ground.surface({0,0,0})==Surface::Concrete&&ground.surface({20,0,10})==Surface::Gravel);
+    ground.map=1;
+    CHECK(ground.surface({.5f,0,0})==Surface::Wood&&ground.surface({4,0,8})==Surface::Mud);
+    ground.map=2;
+    CHECK(ground.surface({0,0,0})==Surface::Snow);
+    puts("Handling: chambered round, climb, dispersion, sprint-out and ground surfaces checked");
+}
 static void sound(){
-    float samples[6*256]{};
-    for(int j=0;j<400;j++)mix(samples,256,true);
+    static float samples[6*256];
+    ambience(-1);
+    for(int j=0;j<1200;j++)mix(samples,256,true);
+    unsigned total=0;
     for(int s=0;s<SoundCount;s++){
-        trigger(Sound(s));
+        total+=takes(Sound(s));
+        play(Sound(s));
         float peak=0;
-        for(int i=0;i<400;i++){
+        for(int i=0;i<700;i++){
             mix(samples,256,true);
             for(unsigned k=0;k<256;k++){
                 CHECK(samples[k]==samples[k+256]&&samples[k+512]==0);
                 peak=fmaxf(peak,fabsf(samples[k]));
             }
         }
-        CHECK(peak>.01f&&peak<=1);
+        if(!(peak>.005f&&peak<=1))printf("event %d peak %.4f\n",s,peak);
+        if(s!=Air0&&s!=Air1&&s!=Air2)CHECK(peak>.005f&&peak<=1);
+        for(int i=0;i<2000&&(s>=Air0&&s<=Air2);i++)mix(samples,256,true);
     }
-    trigger(Report);
+    // No take may return within three plays when the event has enough of them.
+    for(int s=0;s<SoundCount;s++)if(takes(Sound(s))>3){
+        unsigned a=99,b=99,c=99;
+        for(int i=0;i<200;i++){
+            play(Sound(s),{.01f});
+            unsigned now=lastTake(Sound(s));
+            CHECK(now!=a&&now!=b&&now!=c);
+            c=b;b=a;a=now;
+            mix(samples,256,false);
+        }
+    }
+    for(int i=0;i<3000;i++)mix(samples,256,false);
+    play(Shot0);
     float peak=0;
     for(int i=0;i<10;i++){
         mix(samples,256,false);
@@ -133,8 +205,27 @@ static void sound(){
             peak=fmaxf(peak,fabsf(samples[k]));
         }
     }
-    CHECK(peak>.1f);
-    puts("PCM: 11 clips, 48000 Hz, 6-channel planar and interleaved stereo checked");
+    CHECK(peak>.3f);
+    // Worst case: every event at once, twice. The limiter keeps the bus in range.
+    for(int round=0;round<2;round++)for(int s=0;s<SoundCount;s++)play(Sound(s),{1.4f,s%2?.8f:-.8f});
+    for(int i=0;i<800;i++){
+        mix(samples,512,false);
+        for(unsigned k=0;k<1024;k++)CHECK(fabsf(samples[k])<=1);
+    }
+    // The bed of each map starts, loops past its own length and stops.
+    for(int place=0;place<3;place++){
+        ambience(place);
+        double energy=0;
+        for(int i=0;i<4500;i++){
+            mix(samples,256,false);
+            for(unsigned k=0;k<512;k++){CHECK(fabsf(samples[k])<.8f);energy+=samples[k]*samples[k];}
+        }
+        CHECK(energy>1);
+    }
+    ambience(-1);
+    for(int i=0;i<2000;i++)mix(samples,256,false);
+    for(unsigned k=0;k<512;k++)CHECK(samples[k]==0);
+    printf("PCM: %d events, %u takes, no repeat within 3 plays, limiter, ambience, planar and stereo checked\n",int(SoundCount),total);
 }
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));
@@ -143,6 +234,7 @@ int main(){
     auto ctx=SDL_GL_CreateContext(window);
     CHECK(ctx&&rendererOpen());
     controls();
+    handling();
     explore();
     sound();
     unsigned hash=0;

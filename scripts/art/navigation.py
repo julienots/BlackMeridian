@@ -45,5 +45,6 @@ def loadout(f,order):
     weapons=json.load(open('assets/weapons.json'))
     assert len(weapons)==6
     for w in weapons:
-        f.write(struct.pack(order+'16s4I3f2I',w['name'].encode('ascii'),w['capacity'],w['interval'],
-                            w['reload'],w['power'],w['kick'],w['spread'],w['zoom'],w['pellets'],w['burst']))
+        f.write(struct.pack(order+'16s4I3f2I4f2I',w['name'].encode('ascii'),w['capacity'],w['interval'],
+                            w['reload'],w['power'],w['kick'],w['spread'],w['zoom'],w['pellets'],w['burst'],
+                            w['climb'],w['pull'],w['handling'],w['range'],w['chamber'],w['empty']))

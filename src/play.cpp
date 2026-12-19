@@ -8,6 +8,107 @@ static float axis(int v){
     float a=limit((fabsf(float(v))-5400)/27367,0,1);
     return (v<0?-1:1)*a*(.4f+.6f*a);
 }
+// Walking surface under a point. Follows the ground built by scripts/art.
+Surface Game::surface(Vec p) const {
+    if(polar())return Surface::Snow;
+    if(trenches()){
+        constexpr float boards[][3]={{-24,-12,-2.1f},{-10,6,.52f},{9,20,-1.2f},{24,36,1.65f},{41,52,-3.3f}};
+        for(auto& b:boards)if(p.z>b[0]&&p.z<b[1]&&fabsf(p.x-b[2])<.80f)return Surface::Wood;
+        constexpr float farms[][2]={{-49,-54},{-48,-14},{-46,24},{-46,70},{41,-47},{47,-6},{46,34},{46,80},{-16,82},{21,67},{5,-54}};
+        for(auto& f:farms)if(fabsf(p.x-f[0])<6.4f&&p.z>f[1]-1.4f&&p.z<f[1]+9.4f)return Surface::Gravel;
+        return Surface::Mud;
+    }
+    // Ballast and sleepers of the two sidings.
+    if(fabsf(p.z-14)<44&&(fabsf(p.x-20)<1.35f||fabsf(p.x-28)<1.35f))return Surface::Gravel;
+    return Surface::Concrete;
+}
+void Game::hear(unsigned sound,Vec from,float gain,float reach,float rate) const {
+    Vec d=from-feet;
+    float away=sqrtf(d.x*d.x+d.z*d.z);
+    if(away>reach)return;
+    float c=cosf(eye.yaw),s=sinf(eye.yaw),near=fmaxf(1.2f,away);
+    float side=(d.x*c-d.z*s)/near,front=(d.x*s+d.z*c)/near;
+    bool open=arena().clear(eye.pos,from+Vec{0,1.2f,0});
+    // Air dulls the treble, walls do it at once, the ear a little from behind.
+    float filter=limit(1.05f-away*.011f,.16f,1)*(open?1:.26f)*(front<-.2f?.72f:1);
+    float edge=limit((reach-away)/(reach*.25f),0,1);
+    play(Sound(sound),{gain*edge*(open?1:.58f)/(1+.15f*away),side*.85f,rate,filter,away/343});
+}
+void Game::footstep(float effort){
+    unsigned ground=unsigned(surface(feet));
+    float foot=this->foot++%2?.16f:-.16f;
+    // Sole first, then the toe roll. The gap closes with speed.
+    play(Sound(Heel0+ground),{.35f+.72f*effort,foot,.94f+.07f*effort,.45f+.55f*effort});
+    play(Sound(Toe0+ground),{.45f+.40f*effort,foot,1,.55f+.45f*effort,.145f-.085f*effort});
+    if(effort>.45f)play(Gear,{effort*effort,-foot*1.5f,1,1,.03f});
+}
+// Where a missed round ends up: wall material by shape, or the ground itself.
+void Game::strike(Vec dir,float distance,unsigned pellet){
+    const Cover* wall=nullptr;
+    for(unsigned i=0;i<arena().wallCount;i++)
+        if(trace(eye.pos,dir,arena().walls[i])<=distance+.01f){wall=arena().walls+i;break;}
+    if(dir.y<-.001f){
+        float ground=-eye.pos.y/dir.y;
+        if(ground<distance){distance=ground;wall=nullptr;}
+    }
+    spark=eye.pos+dir*distance;
+    if(distance>120||pellet%4)return;
+    Sound hit=HitDirt;
+    bool hard=false;
+    if(wall){
+        const auto& w=*wall;
+        if(trenches()){
+            if(w.w<.5f&&w.d<.5f)hit=HitWood;
+            else if(w.height==6)hit=HitWood;
+            else if(w.height>2.24f&&w.height<2.255f)hit=HitMetal;
+            else if(w.height==1.91f)hit=HitMetal;
+            else if(w.height==2.26f)hit=HitStone;
+        }else hit=w.height<1.7f||(w.w<1&&w.d<1)?HitStone:HitMetal;
+        hard=hit==HitMetal||hit==HitStone;
+    }else{
+        Surface s=surface(spark);
+        hit=s==Surface::Wood?HitWood:s==Surface::Concrete?HitStone:HitDirt;
+        hard=hit==HitStone&&dir.y>-.22f;
+    }
+    // Flight at 800 m/s, return at the speed of sound.
+    float late=distance/800+distance/343,gain=1/(1+.07f*distance);
+    float filter=limit(1.05f-distance*.012f,.2f,1);
+    play(hit,{gain,0,1,filter,late});
+    if(hard&&(shots*7+pellet)%5==0)play(Ricochet,{gain,(shots%2?.5f:-.5f),1,filter,late+.012f});
+}
+void Game::reloadSounds() const {
+    const auto& w=weapons[gun];
+    unsigned gone=reloadTotal-reload;
+    auto at=[&](float part){return gone==unsigned(w.reload*part);};
+    // Heavier magazines and receivers ring lower.
+    float heavy=gun==1?1.10f:gun==2?.90f:gun==4?.84f:gun==5?1.04f:1;
+    if(gun==3){
+        if(at(.45f))play(Shell);
+        return;
+    }
+    if(at(.03f))play(Cloth);
+    if(gun==4){
+        if(at(.13f))play(Lid,{1,0,1.08f});
+        if(at(.26f))play(MagOut,{1,0,heavy});
+        if(at(.50f))play(MagIn,{1,0,heavy});
+        if(at(.62f))play(Belt);
+        if(at(.80f))play(Lid,{1,0,.94f});
+    }else{
+        if(at(.17f))play(MagOut,{1,0,heavy});
+        if(at(.42f))play(Cloth,{1.2f,0,.9f});
+        if(at(.66f))play(MagIn,{1,0,heavy});
+    }
+    // Only an empty weapon needs its action worked.
+    if(reloadTotal>w.reload&&gone==w.reload+w.empty/4)play(Bolt,{1,0,heavy});
+}
+float Game::spread() const {
+    const auto& w=weapons[gun];
+    float moving=limit(sqrtf(velocity.x*velocity.x+velocity.z*velocity.z)/6,0,1),air=feet.y>0?1:0;
+    float still=1-.30f*crouch;
+    float hip=w.spread*(w.pellets>1?.12f:1)+kick*.13f+(.0011f*heat+.011f*moving)*still+.030f*air;
+    float aimed=(.00016f*heat+.0022f*moving)*still+.018f*air;
+    return hip*(1-ads)+aimed*ads;
+}
 static float approach(float a,float b,float by){return a+limit(b-a,-by,by);}
 Target Game::target(int i) const {
     constexpr Target layout[count]={
@@ -32,13 +133,20 @@ float trace(Vec from,Vec direction,const Cover& wall){
 void Game::shoot(){
     const auto& w=weapons[gun];
     --ammo; ++shots; delay=w.interval; flash=3; spring+=w.kick;
-    constexpr Sound sound[weaponCount]={Report,Smg,Precision,Pump,Belt,Burst};
-    trigger(sound[gun]);
+    play(Sound(Shot0+gun));
+    // The first round wakes the whole place, a long burst covers its own echo.
+    play(Sound(Tail0+mapIndex()),{heat<1?1.f:.72f,0,gun==1?1.08f:gun==2||gun==3?.93f:1,1,.008f});
     if(gun!=3)casing=18;
     Camera c=eye;
-    float spread=(1-ads)*(w.spread*(w.pellets>1?.12f:1)+kick*.13f);
-    c.yaw+=spread*sinf(shots*37.f);
-    c.pitch+=spread*cosf(shots*17.f);
+    float error=spread();
+    c.yaw+=error*sinf(shots*37.f);
+    c.pitch+=error*cosf(shots*17.f);
+    // Climb stays until the player pulls down. The side pull follows a pattern
+    // that can be learned, with a small part that can not.
+    float hold=(1-.22f*crouch)*(1-.12f*ads);
+    climbLeft+=w.climb*hold*(heat<1?1.35f:1);
+    pullLeft+=w.pull*hold*(.75f*sinf(heat*.83f+gun*1.9f)+.35f*sinf(shots*12.9898f));
+    heat=fminf(heat+1,14);quiet=0;
     unsigned before=hits;
     for(unsigned j=0;j<w.pellets;++j){
         Camera pellet=c;
@@ -46,17 +154,17 @@ void Game::shoot(){
         float r=sqrtf(float(j))*w.spread*.39f*(1-.31f*ads);
         pellet.yaw+=r*cosf(a);
         pellet.pitch+=r*sinf(a);
-        ray(pellet);
+        ray(pellet,j);
     }
     // Range accuracy counts cartridges that connected, not pellet impacts.
     if(!match()&&hits>before)hits=before+1;
 }
-void Game::ray(Camera c){
+void Game::ray(Camera c,unsigned pellet){
     Vec dir=c.forward();
     float closest=300;
     for(unsigned i=0;i<arena().wallCount;i++)closest=fminf(closest,trace(c.pos,dir,arena().walls[i]));
-    if(review||explore()){spark=c.pos+dir*closest;return;}
-    if(match()){shotAtRivals(dir,closest);return;}
+    if(review||explore()){strike(dir,closest,pellet);return;}
+    if(match()){shotAtRivals(dir,closest,pellet);return;}
     int winner=-1;
     bool head=false;
     for(int i=0;i<count;i++){
@@ -70,12 +178,12 @@ void Game::ray(Camera c){
     }
     spark=c.pos+dir*closest;
     if(winner>=0){
-        trigger(Impact);
+        play(HitMetal,{.9f/(1+.05f*closest),0,head?1.35f:1.12f,1,closest*.004f});
         down[winner]=130; marker=16;
         heads+=head; ++hits;
         score+=head?200:100;
         if(score>record)record=score;
-    }
+    }else strike(dir,closest,pellet);
 }
 void Game::tick(Input in,float delta){
     ++frames;elapsed+=delta;
@@ -84,8 +192,9 @@ void Game::tick(Input in,float delta){
     unsigned edge=p.buttons&~previous;
     previous=p.buttons;
     if(edge&Back){quit=true;return;}
+    ambience(screen==Screen::Playing||screen==Screen::Pause?int(mapIndex()):-1);
     if(screen!=Screen::Playing){
-        if(edge&(Up|Down|Left|Right|LB|RB|A|B|Y|X))trigger(Selector);
+        if(edge&(Up|Down|Left|Right|LB|RB|A|B|Y|X))play(Select);
         if(screen==Screen::Pause){
             if(edge&(Up|Down|Left|Right))row^=1;
             if((edge&B)||((edge&A)&&row)){
@@ -125,6 +234,7 @@ void Game::tick(Input in,float delta){
             fresh.gun=fresh.review?0:gun;
             for(unsigned i=0;i<weaponCount;i++)fresh.stock[i]=weapons[i].capacity;
             fresh.ammo=fresh.stock[fresh.gun];
+            play(Bolt,{.8f});
             if(fresh.review)fresh.eye.pitch=-.155f;
             else if(match())fresh.startMatch();
             fresh.record=record;fresh.english=english;fresh.previous=p.buttons;
@@ -155,8 +265,8 @@ void Game::update(Pad p,unsigned edge){
     if(swap)--swap;
     if((edge&(Y|Left|Right))&&!swap&&!review){
         stock[gun]=ammo;gun=(gun+((edge&Left)?weaponCount-1:1))%weaponCount;ammo=stock[gun];
-        trigger(Selector);
-        swap=17;reload=flash=burstLeft=casing=delay=0;
+        play(Cloth,{1.3f});play(Swap,{1,0,gun==1?1.1f:gun==4?.86f:1,1,.07f});
+        swap=17;reload=flash=burstLeft=casing=delay=0;heat=0;
     }
     const auto& w=weapons[gun];
     for(auto& t:down)if(t)--t;
@@ -164,33 +274,65 @@ void Game::update(Pad p,unsigned edge){
     if(marker)--marker;
     if(delay)--delay;
     if(casing)--casing;
-    if(gun==3&&delay==29)casing=18;
+    if(gun==3){
+        if(delay==39)play(PumpRack);
+        if(delay==29)casing=18;
+    }
+    if(casing==17){
+        // Brass reaches the ground about half a second after ejection.
+        bool hard=surface(feet)==Surface::Concrete||surface(feet)==Surface::Wood;
+        float late=.36f-.12f*crouch;
+        if(gun==3)play(Hull,{hard?1.f:.45f,.35f,1,hard?1.f:.4f,late});
+        else play(hard?Brass:BrassSoft,{1,.35f,gun==1?1.14f:gun==2||gun==4?.88f:1,1,late});
+    }
     if(gun==3&&reload&&ammo&&p.rt>45)reload=0;
     if(reload&&!--reload){
-        if(gun!=3)ammo=w.capacity;
-        else if(++ammo<w.capacity&&p.rt<=45)reload=w.reload;
+        if(gun!=3)ammo=w.capacity+(w.chamber&&ammo?1:0);
+        else if(++ammo<w.capacity&&p.rt<=45)reload=reloadTotal=w.reload;
     }
     if(!swap&&!reload&&ammo<w.capacity&&(gun!=3||!delay)&&((edge&X)||(!ammo&&!delay))){
-        burstLeft=0;reload=w.reload;trigger(Magazine);
+        burstLeft=0;reload=reloadTotal=w.reload+(ammo?0:w.empty);
     }
-    ads=approach(ads,p.lt>45&&!reload&&!swap&&!holster?1:0,.103f);
+    if(reload)reloadSounds();
+    bool pull=p.rt>45;
+    if(pull&&!held&&!ammo&&!holster&&!swap)play(Dry);
+    held=pull;
+    bool raise=p.lt>45&&!reload&&!swap&&!holster;
+    if(raise!=aiming)play(Cloth,{raise?.8f:.5f});
+    aiming=raise;
+    ads=approach(ads,raise?1:0,w.handling);
+    if(++quiet>w.interval+5)heat=fmaxf(0,heat-.35f);
     eye.yaw+=axis(p.rx)*dt*3*(1-.6f*ads);
     eye.pitch=limit(eye.pitch+axis(p.ry)*dt*2*(1-.6f*ads),-1.3f,1.3f);
     float s=sinf(eye.yaw),c=cosf(eye.yaw);
     Vec path{axis(p.lx),0,axis(p.ly)};
-    float run=path.z>.5f&&(p.buttons&LS)&&ads<.1f;
-    if(edge&B&&run&&feet.y==0)slide=27;
+    // Shooting or aiming brings the weapon back up and ends the sprint.
+    bool run=path.z>.5f&&(p.buttons&LS)&&ads<.1f&&!pull&&!burstLeft;
+    sprint=approach(sprint,run&&!reload?1:0,run?.09f:.15f);
+    if(edge&B&&run&&feet.y==0){
+        slide=27;play(Sound(Slide0+unsigned(surface(feet))));play(Gear,{1.2f});
+    }else if((edge&B)&&feet.y==0)play(Cloth,{.9f,0,.86f});
     if(slide)--slide;
     crouch=approach(crouch,(p.buttons&B)||slide?1:0,.12f);
     float speed=slide?4+slide*.11f:crouch>.1f?1.6f:run?6:4-2.4f*ads;
-    Vec wish=Vec{path.x*c+path.z*s,0,path.z*c-path.x*s}*(speed/fmaxf(1,path.length()));
+    Vec wish=Vec{path.x*c+path.z*s,0,path.z*c-path.x*s}*(speed*mobility()/fmaxf(1,path.length()));
     velocity.x=approach(velocity.x,wish.x,.58f);
     velocity.z=approach(velocity.z,wish.z,.58f);
-    if((edge&A)&&feet.y==0)velocity.y=4.4f;
+    if((edge&A)&&feet.y==0){
+        velocity.y=4.4f;
+        play(Sound(Toe0+unsigned(surface(feet))),{1.3f,0,.94f});play(Gear,{1.1f});
+    }
     velocity.y-=dt*10.2f;
     Vec old=feet;
     feet=feet+velocity*dt;
-    if(feet.y<=0){feet.y=0;velocity.y=0;}
+    if(feet.y<=0){
+        if(old.y>0){
+            play(Sound(Land0+unsigned(surface(feet))),{limit(-velocity.y*.23f,.25f,1.1f)});
+            play(Gear,{1.2f,0,1,1,.03f});
+            dip+=limit(-velocity.y*.006f,0,.03f);stride=.3f;
+        }
+        feet.y=0;velocity.y=0;
+    }
     feet.x=limit(feet.x,-32*extent()+.6f,32*extent()-.6f);
     feet.z=limit(feet.z,14-44*extent()+.6f,14+44*extent()-.6f);
     auto collide=[&](Cover w){
@@ -212,14 +354,34 @@ void Game::update(Pad p,unsigned edge){
     float travel=hypotf(feet.x-old.x,feet.z-old.z);
     if(feet.y==0){
         walk+=travel*3.4f;stride+=travel;
-        if(stride>.91f){stride-=.91f;trigger(foot++%2?LeftStep:RightStep);}
+        // Pace grows with speed: short steps when crouched, long ones at a run.
+        float now=hypotf(velocity.x,velocity.z),pace=.62f+.165f*limit(now,0,6);
+        if(stride>pace&&!slide){
+            stride=0;
+            footstep(limit((now-.9f)/5.1f,0,1)*(crouch>.5f?.35f:1));
+        }
     }
+    // Feed the climb over a few ticks, then give part of it back at rest.
+    float up=climbLeft*.34f,across=pullLeft*.34f;
+    climbLeft-=up;pullLeft-=across;rise=fminf(rise+up,.16f);
+    if(quiet>9&&rise>0){float back=fminf(rise,.0005f+rise*.07f);rise-=back;up-=back*.45f;}
+    if(fabsf(p.ry)>9000)rise=0;
+    // A heavy scoped rifle breathes with its owner.
+    float sway=ads*(.10f+w.zoom*w.zoom)*(1-.55f*crouch)*.0011f;
+    eye.pitch=limit(eye.pitch+up+sway*cosf(step*.031f)*.8f,-1.3f,1.3f);
+    eye.yaw+=across+sway*sinf(step*.019f);
     spring+=dt*(-550*kick-34*spring);
     float prev=kick;
     kick+=spring*dt;
     eye.pitch=limit(eye.pitch+kick-prev,-1.3f,1.3f);
-    eye.pos=feet+Vec{0,1.7f-.61f*crouch+.018f*sinf(walk*2)*(1-ads),0};
-    if((p.rt>45||burstLeft)&&!holster&&!swap&&!delay&&!reload&&ammo){
+    dip*=.86f;
+    // The weapon trails the view, then catches up.
+    float turned=eye.yaw-heading,tipped=eye.pitch-tilt;
+    heading=eye.yaw;tilt=eye.pitch;
+    lagX=limit(lagX*.80f+limit(turned,-.08f,.08f)*.22f,-.045f,.045f);
+    lagY=limit(lagY*.80f+limit(tipped-(kick-prev)-up,-.08f,.08f)*.20f,-.035f,.035f);
+    eye.pos=feet+Vec{0,1.7f-.61f*crouch-dip+.018f*sinf(walk*2)*(1-ads),0};
+    if((pull||burstLeft)&&!holster&&!swap&&!delay&&!reload&&ammo&&sprint<.3f){
         if(!burstLeft)burstLeft=w.burst;
         --burstLeft;
         shoot();
@@ -306,15 +468,21 @@ void Game::draw(Text text) const {
         Matrix p=lens(1.02f-.14f*ads);
         for(unsigned i=2;i<16;i+=4)p.m[i]*=.35f;
         float hip=1-ads;
-        float reloadMotion=sinf(reload*(3.14159265f/w.reload));
-        float bob=sinf(walk)*.005f*hip;
+        float reloadMotion=sinf(reload*(3.14159265f/reloadTotal));
+        float bob=sinf(walk)*(.005f+.013f*sprint)*hip,rush=sprint*sprint*(3-2*sprint);
+        float lift=feet.y>0?limit(velocity.y*.004f,-.016f,.014f):0;
         Vec origin{(.139f+bob)*hip+.034f*reloadMotion,
-                   -.099f-.071f*hip-.21f*sinf(swap*3.14159f/17)+.002f*hip*sinf(step*.038f)-reloadMotion*.014f,
-                   .012f-kick*1.1f};
-        Matrix weapon=p*move(origin)*turn(-.132f*hip-.36f*reloadMotion,.036f*hip+kick*2+.23f*reloadMotion,-.055f*hip+.94f*reloadMotion);
+                   -.099f-.071f*hip-.21f*sinf(swap*3.14159f/17)+.002f*hip*sinf(step*.038f)-reloadMotion*.014f
+                       -.036f*rush+.011f*rush*fabsf(sinf(walk))-dip*.9f-lift-lagY*.30f,
+                   .012f-kick*1.1f-.03f*rush};
+        origin.x+=.035f*rush-lagX*(.42f-.26f*ads);
+        Matrix weapon=p*move(origin)*turn(-.132f*hip-.36f*reloadMotion-.40f*rush-lagX*(1-.75f*ads),.036f*hip+kick*2+.23f*reloadMotion-.10f*rush-lagY*(1-.75f*ads),
+                                        -.055f*hip+.94f*reloadMotion+.30f*rush-lagX*1.3f*hip);
         if(active&&flash){
             light={1.43f,1.19f,1.03f};
-            scene.show(5,weapon*move({0,0,gun==1?-.158f:gun==2?.137f:gun==3?.089f:gun==4?.157f:0}),{2.4f,1.38f,.84f},0);
+            // Roll the flame around the bore so that no two flashes match.
+            scene.show(5,weapon*move({0,.005f,gun==1?-.158f:gun==2?.137f:gun==3?.089f:gun==4?.157f:0})*
+                turn(0,0,shots*2.39996f)*move({0,-.005f,0}),Vec{2.4f,1.38f,.84f}*(.34f*flash),0);
         }
         scene.show(review?42:models[gun],weapon,light,0);
         if(ads<.38f&&gun!=1&&gun<3)scene.show((gun==0?22:23)+(polar()?40:trenches()?32:0),weapon,{1,1,1},0);
@@ -518,7 +686,7 @@ void Game::draw(Text text) const {
                 rect(637,357,6,6,{1,.16f,.04f});
                 rect(639,359,2,2,paper);
             }else{
-                float gap=9+kick*350;
+                float gap=7+spread()*620;
                 for(int s=-1;s<=1;s+=2){
                     rect(634+s*(gap+5),358,12,4,base);rect(638,354+s*(gap+5),4,12,base);
                     rect(635+s*(gap+5),359,10,2,paper);rect(639,355+s*(gap+5),2,10,paper);
@@ -526,7 +694,7 @@ void Game::draw(Text text) const {
             }
         }else{
             rect(493,499,291,54,base);
-            rect(493,549,291*(w.reload-reload)/w.reload,4,gold);
+            rect(493,549,291*(reloadTotal-reload)/reloadTotal,4,gold);
         }
     }
     constexpr uint32_t amber=0xffffbd53,white=0xfff4f4eb,ink=0xff11191e;

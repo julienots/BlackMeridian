@@ -71,6 +71,10 @@ struct Weapon {
     unsigned capacity,interval,reload,power;
     float kick,spread,zoom;
     unsigned pellets,burst;
+    // Muzzle climb and lateral pull that the player has to hold down, in radians
+    // per shot. Aiming speed per tick, metres before damage falls off.
+    float climb,pull,handling,range;
+    unsigned chamber,empty;   // keeps a round chambered; extra ticks to work the bolt
 };
 extern Weapon weapons[weaponCount];
 struct Rival {
@@ -79,6 +83,7 @@ struct Rival {
     int hp=100,enemy=-1;
     unsigned cell=0,next=0,goal=0,cooldown=0,respawn=0,focus=0,heard=0,kills=0,muzzle=0,stagger=0,radar=0;
 };
+enum class Surface : unsigned {Concrete,Gravel,Mud,Wood,Snow};
 float trace(Vec from,Vec direction,const Cover& wall);
 bool loadWeapons(FILE* file);
 struct Game {
@@ -136,7 +141,7 @@ struct Game {
     unsigned duration() const {return !match()?3600:teams()||triad()?7200:royale()?6300:5400;}
     void startMatch();
     void ai();
-    void shotAtRivals(Vec dir,float distance);
+    void shotAtRivals(Vec dir,float distance,unsigned pellet);
     void showRivals(const Matrix& vp,Vec light) const;
     Camera eye;
     bool quit=false,english=false;
@@ -153,8 +158,19 @@ struct Game {
     void tick(Input in,float dt);
     void update(Pad p,unsigned edge);
     unsigned burstLeft=0,casing=0;
+    // Weapon handling
+    float heat=0,climbLeft=0,pullLeft=0,rise=0,sprint=0,dip=0,lagX=0,lagY=0,heading=0,tilt=0;
+    unsigned reloadTotal=1,quiet=0;
+    bool held=false,aiming=false;
+    float spread() const;
+    float mobility() const {return limit(1+(weapons[gun].handling-.103f)*2.2f,.88f,1.08f);}
+    Surface surface(Vec p) const;
+    void footstep(float effort);
+    void hear(unsigned sound,Vec from,float gain,float reach,float rate=1) const;
+    void strike(Vec direction,float distance,unsigned pellet);
+    void reloadSounds() const;
     void shoot();
-    void ray(Camera c);
+    void ray(Camera c,unsigned pellet=0);
     void draw(Text text) const;
 };
 }

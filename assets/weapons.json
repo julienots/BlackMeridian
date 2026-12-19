@@ -1,8 +1,8 @@
 [
-  {"name":"FRACTURE 06","capacity":30,"interval":6,"reload":96,"power":35,"kick":0.94,"spread":0.002,"zoom":0.392,"pellets":1,"burst":1},
-  {"name":"SILEX 9","capacity":40,"interval":4,"reload":76,"power":24,"kick":0.7,"spread":0.004,"zoom":0.24,"pellets":1,"burst":1},
-  {"name":"ISOBAR 12","capacity":12,"interval":19,"reload":118,"power":74,"kick":1.59,"spread":0.001,"zoom":0.62,"pellets":1,"burst":1},
-  {"name":"RESSAC 8","capacity":8,"interval":44,"reload":33,"power":21,"kick":2.24,"spread":0.043,"zoom":0.19,"pellets":9,"burst":1},
-  {"name":"BASTION 75","capacity":75,"interval":7,"reload":187,"power":39,"kick":1.11,"spread":0.006,"zoom":0.27,"pellets":1,"burst":1},
-  {"name":"DELTA 3","capacity":27,"interval":5,"reload":86,"power":33,"kick":0.79,"spread":0.003,"zoom":0.36,"pellets":1,"burst":3}
+  {"name":"FRACTURE 06","capacity":30,"interval":6,"reload":96,"power":35,"kick":0.94,"spread":0.002,"zoom":0.392,"pellets":1,"burst":1,"climb":0.0046,"pull":0.0022,"handling":0.103,"range":34,"chamber":1,"empty":30},
+  {"name":"SILEX 9","capacity":40,"interval":4,"reload":76,"power":24,"kick":0.7,"spread":0.004,"zoom":0.24,"pellets":1,"burst":1,"climb":0.0031,"pull":0.0026,"handling":0.135,"range":16,"chamber":1,"empty":24},
+  {"name":"ISOBAR 12","capacity":12,"interval":19,"reload":118,"power":74,"kick":1.59,"spread":0.001,"zoom":0.62,"pellets":1,"burst":1,"climb":0.0125,"pull":0.003,"handling":0.072,"range":70,"chamber":1,"empty":34},
+  {"name":"RESSAC 8","capacity":8,"interval":44,"reload":33,"power":21,"kick":2.24,"spread":0.043,"zoom":0.19,"pellets":9,"burst":1,"climb":0.018,"pull":0.004,"handling":0.11,"range":9,"chamber":0,"empty":0},
+  {"name":"BASTION 75","capacity":75,"interval":7,"reload":187,"power":39,"kick":1.11,"spread":0.006,"zoom":0.27,"pellets":1,"burst":1,"climb":0.0052,"pull":0.0034,"handling":0.058,"range":42,"chamber":0,"empty":28},
+  {"name":"DELTA 3","capacity":27,"interval":5,"reload":86,"power":33,"kick":0.79,"spread":0.003,"zoom":0.36,"pellets":1,"burst":3,"climb":0.0058,"pull":0.0019,"handling":0.098,"range":32,"chamber":1,"empty":28}
 ]

@@ -32,7 +32,7 @@ Matrix Camera::view(float fov,bool sky) const {
 
 static bool loadData(FILE* f,Scene& s,void* scratch){
     unsigned header[3];
-    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3308 || !header[1] ||
+    if(fread(header,sizeof header,1,f)!=1 || header[0]!=0x424d3309 || !header[1] ||
        header[1]>20 || !header[2] || header[2]>maxBatches) return false;
     for(unsigned i=0;i<header[1];i++){
         unsigned spec[3];

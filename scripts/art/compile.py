@@ -111,7 +111,7 @@ for (model,mat),vertices in parts.items():
 assert len(batches)<=1800 and max(len(polar.walls),len(front.walls),len(obstacles))<=300
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:
-    f.write(struct.pack(order+'3I',0x424d3308,len(names),len(batches)))
+    f.write(struct.pack(order+'3I',0x424d3309,len(names),len(batches)))
     for name in names:write_texture(f,material(name))
     for model,mat,vertices in batches:
         assert len(vertices)%3==0
@@ -122,21 +122,27 @@ with target.open('wb') as f:
         for bounds in cover:f.write(struct.pack(order+'5f',*bounds))
         navigation.bake(f,order,cover,48 if cover is polar.walls else 64)
     navigation.loadout(f,order)
-    clips=[]
-    for name in ('rifle','magazine','impact','left','right','smg','precision','selector'):
-        with wave.open('assets/sound/'+name+'.wav') as source:
-            assert (source.getframerate(),source.getnchannels(),source.getsampwidth())==(48000,1,2)
-            n=source.getnframes()
-            f.write(struct.pack(order+'I',n))
-            clip=np.frombuffer(source.readframes(n),'<i2')
-            clips.append(clip)
-            f.write(clip.astype(order+'i2').tobytes())
-    # Layered variations of our licensed recordings. Offline resampling at 48 kHz.
-    for primary,secondary,rate,delay in ((6,1,.85,11760),(0,6,.83,350),(5,0,1.08,156)):
-        clip=clips[primary]
-        end=min(96000,max(int(len(clip)/rate),delay+len(clips[secondary])))
-        signal=np.interp(np.arange(end)*rate,np.arange(len(clip)),clip,right=0)*.83
-        signal[delay:]+=.43*np.pad(clips[secondary],(0,end))[:end-delay]
-        f.write(struct.pack(order+'I',end))
-        f.write(np.clip(signal,-32768,32767).astype(order+'i2').tobytes())
+    # Alternate takes for each sound event. Same order as enum Sound in src/sound.hpp.
+    sounds=[f'shot{i}' for i in range(6)]+['tail0','tail1','tail2','far','whiz']
+    sounds+=[f'{part}{i}' for part in ('heel','toe','land','slide') for i in range(5)]
+    sounds+=['gear','cloth','mag_out','mag_in','bolt','pump','shell','dry','cover','belt','swap','select',
+             'brass','brass_soft','hull','hit_stone','hit_metal','hit_dirt','hit_wood','ricochet',
+             'body','helmet','hurt','fall','air0','air1','air2','rumble','creak','gust']
+    banks=[]
+    for name in sounds:
+        takes=[]
+        while (path:=Path(f'assets/sound/bank/{name}_{len(takes)}.wav')).exists():
+            with wave.open(str(path)) as source:
+                assert source.getframerate() in (48000,24000) and (source.getnchannels(),source.getsampwidth())==(1,2),path
+                takes.append((source.getframerate(),np.frombuffer(source.readframes(source.getnframes()),'<i2')))
+        assert 1<=len(takes)<=10,name
+        banks.append(takes)
+    total=sum(len(x)+2 for takes in banks for _,x in takes)
+    f.write(struct.pack(order+'II',len(banks),total))
+    for takes in banks:
+        f.write(struct.pack(order+'I',len(takes)))
+        for rate,x in takes:
+            f.write(struct.pack(order+'II',len(x),rate))
+            f.write(x.astype(order+'i2').tobytes())
+    print('sound:',len(banks),'events',sum(map(len,banks)),'takes',total*2,'bytes')
 print('field:',sys.argv[2],sum(len(v)//3 for _,_,v in batches),'triangles',len(batches),'batches',target.stat().st_size,'bytes')

@@ -60,3 +60,7 @@ Géométrie des tranchées, abris, bois calcinés, obstacles, fortifications, ca
 ## Grand front • 0.3.7
 
 Créations originales du projet dans scripts/art/armory.py, front.py et yard.py pour les trois armes supplémentaires, leurs pièces mobiles, les douilles, les fermes, les épaves et les extensions portuaires. Les surfaces réemploient les matériaux déjà crédités. Les trois nouveaux tirs sont des variations par superposition et rééchantillonnage des enregistrements existants à 48 kHz, préparées dans scripts/art/compile.py. Aucun nouvel enregistrement ni modèle tiers.
+
+## 0.3.8 • Sons et maniement
+
+Banque assets/sound/bank produite par scripts/audio/foley.py, création du projet. Elle découpe et superpose les prises CC0 déjà créditées (report.wav, magazine.wav, selector.wav, left.wav et right.wav) avec une synthèse originale : modes amortis pour le métal et le bois, grains pour le gravier et la neige, onde de souffle et réponses impulsionnelles calculées pour les détonations et leurs échos, vent et bruits lointains. Aucun nouvel enregistrement externe. Les fichiers impact.wav, rifle.wav, smg.wav et precision.wav restent dans les sources mais ne sont plus utilisés en jeu.

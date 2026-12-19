@@ -1,6 +1,6 @@
 # Contribuer à BLACK MERIDIAN
 
-La base de travail est le jalon J3, version 0.3.7.0. La mêlée sur les trois cartes, Domination, les trois duos, Mini Royale, le 6 contre 6, l’élimination, le stand, l’exploration et l'inspection de 20 × 20 m partagent le même moteur. Le propriétaire souhaite d'abord rendre le témoin plus propre. La décision de passer à J4 lui appartient.
+La base de travail est le jalon J3, version 0.3.8.0. La mêlée sur les trois cartes, Domination, les trois duos, Mini Royale, le 6 contre 6, l’élimination, le stand, l’exploration et l'inspection de 20 × 20 m partagent le même moteur. Le propriétaire souhaite d'abord rendre le témoin plus propre. La décision de passer à J4 lui appartient.
 
 Lire [SPEC.md](SPEC.md), [DECISIONS.md](DECISIONS.md) et [QA-J3.md](QA-J3.md) avant de choisir une tâche. Les limites connues et les chantiers indépendants figurent dans [docs/REPRISE.md](docs/REPRISE.md).
 
@@ -30,6 +30,8 @@ La commande PC exécute CTest. Pour rejouer une vue seule après compilation, en
 ```sh
 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 ./meridian --review
 ```
+
+Les sons se trouvent dans assets/sound/bank, avec plusieurs prises par événement (`heel0_3.wav` est la quatrième prise du talon sur béton). Pour en remplacer une par un véritable enregistrement CC0, déposer un WAV mono 16 bits à 48 ou 24 kHz sous le même nom et noter la source dans CREDITS.md. `python3 scripts/audio/foley.py` régénère toute la banque et écrase ces fichiers.
 
 En cas de modification des géométries, relire scripts/blender/bake_review.py puis régénérer assets/review.ao avec Blender avant de compiler. Actualiser les empreintes des seuls fichiers modifiés.
 
