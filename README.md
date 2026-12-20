@@ -4,6 +4,10 @@ FPS solo sur Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTA
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
 
+## Feu, fumée et mains réalistes • 0.4.7
+
+Le feu n'est plus fait de blocs : flammes, explosions, boules de feu, éclairs et lueurs de bouche sont des sprites doux en mélange additif, et la fumée assombrit ce qu'elle couvre au lieu d'être une boule grise. Une explosion gonfle en lobes jaunes qui refroidissent vers l'orange, puis une colonne de fumée monte, s'étale et se dissipe. En mode Éléments, les mains portent des gants mi-doigts (bout des doigts nus, ongles, phalanges, sangle au poignet) et l'élément tenu éclaire les mains. La flamme dans la paume monte, ondule et vacille.
+
 ## Mode Éléments • 0.4.6
 
 Un mode sans armes : six contre six, mains nues, et quatre éléments sur la gâchette droite. Y (ou la croix gauche / droite) change d'élément. Une jauge d'énergie remplace les munitions et se recharge seule. LB et RB gardent les pouvoirs choisis dans Équipement, et le double saut marche aussi.
@@ -171,7 +175,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.6.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.7.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 

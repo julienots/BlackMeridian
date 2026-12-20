@@ -173,3 +173,10 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - Bots du mode : même tir que d'habitude, mais son `Cast` et traçante de feu à chaque coup. Brûlure et froid visibles (flammes sur le corps, teinte bleue).
 - Modèles 105 (éclat), 106 (langue de feu de 250 triangles : la boule de feu de 2 900 triangles faisait passer le lance-flammes à 143 000 triangles). Cinq sons nouveaux (scripts/audio/elements.py). La réserve de la banque passe de 12 à 16 millions d'échantillons.
 - Mains du mode Éléments : modèles 107 (droite) et 108 (gauche, miroir) construits paume vers +Y, avant-bras le long de +Z, gant à phalanges et pouce séparés, manche en toile. La droite tient l'élément paume en l'air, la gauche reste ouverte vers la cible et accompagne les deux mains pour le feu et la boule de feu. Le bras de soutien des armes (modèle 4) n'est plus détourné.
+
+## 0.4.7 • Feu, fumée et mains réalistes
+
+- Sprites doux : modèle 109 (carré d'un mètre, texture `glow` n° 15, falloff radial bruité, noir au bord). `Scene::glow()` les met en file (224 au plus, sans allocation) et `Scene::flushGlows()` les dessine après la passe opaque, sans écrire la profondeur : d'abord la fumée en mode assombrissant (ZERO, ONE_MINUS_SRC_COLOR), puis le feu en additif (ONE, ONE). Deux vidages par image : avant les mains, puis après les mains et l'arme.
+- `renderAdditive(int)` existe dans gl.cpp et xenos.cpp (états de mélange et de profondeur créés une seule fois dans `rendererOpen`). Les sprites du monde font face à la caméra par `turn(yaw, pitch, roll)`, ceux des mains sont posés directement dans l'espace de l'œil.
+- Les modèles 93 et 94 ne servent plus aux explosions ni au feu, seulement à d'autres effets existants. Le modèle 106 reste dans field.bin mais n'est plus dessiné.
+- Mains 107/108 : gants mi-doigts en toile (matériau 10), dernière phalange en peau avec ongle, renflement aux articulations, sangle au poignet ; reflet limité à 22 % pour ne pas paraître métallique.

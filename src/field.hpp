@@ -46,12 +46,21 @@ struct Scene {
     mutable unsigned draws{},submitted{};
     bool load(const char* path="assets/field.bin");
     void show(unsigned model,const Matrix& transform,Vec gain={1,1,1},float haze=.010f,bool cull=false) const;
+    // Soft additive sprites (fire, sparks, glows), drawn after the opaque pass without writing depth.
+    struct Glow {Matrix transform; Vec gain; bool dark;};
+    static constexpr unsigned maxGlows=224;
+    mutable Glow glows[maxGlows]{};
+    mutable unsigned glowCount{};
+    // dark: the sprite darkens what is behind it instead (smoke), by the gain.
+    void glow(const Matrix& transform,Vec gain,bool dark=false) const {if(glowCount<maxGlows)glows[glowCount++]={transform,gain,dark};}
+    void flushGlows() const;
 };
 extern Scene scene;
 bool createImage(unsigned id,unsigned w,unsigned h,unsigned levels);
 void upload(unsigned id,unsigned level,unsigned w,unsigned h,const uint32_t* pixels);
 bool uploadVertices(unsigned id,const Vertex* v,unsigned n);
 void renderPart(unsigned id,const Matrix& transform,Vec gain,float haze);
+void renderAdditive(int mode);   // 0 opaque, 1 additive, 2 darkening
 bool rendererOpen();
 void rendererBegin();
 void rendererClose();

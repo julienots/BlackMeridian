@@ -457,12 +457,19 @@ def flame_puff():
                     face([at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)], c)
 
 
+def sprite():
+    """Model 109: a one-metre camera-facing quad with the soft glow texture, for additive fire."""
+    g.model = 109
+    w = (1, 1, 1)
+    g.quad(15, [(-.5, -.5, 0), (.5, -.5, 0), (.5, .5, 0), (-.5, .5, 0)], [w] * 4, [(0, 1), (1, 1), (1, 0), (0, 0)])
+
+
 def hands():
     """Open casting hands for the Éléments mode, forearm along +Z, palm facing +Y.
     Model 107 is the right hand (thumb on +X), 108 the left one (mirrored)."""
     cloth = (.42, .385, .30)
-    glove = (.12, .12, .13)
-    pad = (.2, .2, .21)
+    glove = (.16, .155, .14)
+    pad = (.27, .25, .21)
     for model, s in ((107, 1), (108, -1)):
         g.model = model
         X = lambda x: s * x
@@ -477,30 +484,43 @@ def hands():
             rod((x, .0, .005), (x, .003, .085), .012, glove, 8)
             rod((x, -.008, .02), (x, -.006, .08), .01, pad, 6)
         rod((X(-.03), 0, .03), (X(.03), 0, .03), .02, glove, 10)
-        # Fingers: three phalanges each, a little spread and curled upward.
-        for k, (length, spread) in enumerate(((.034, -.12), (.038, -.04), (.036, .04), (.028, .12))):
+        # Fingers: three phalanges each, a little spread and curled upward. Half-finger gloves:
+        # the last phalanx is bare skin, with a nail, and each joint has a slight bulge.
+        skin = (.60, .43, .34)
+        for k, (length, spread) in enumerate(((.034, -.08), (.038, -.025), (.036, .03), (.028, .09))):
             x0 = X(-.027 + .018 * k)
             p0 = (x0, .004, .088)
             d = (s * spread, .12, 1.0)
-            for j, curl in enumerate((.18, .45, .6)):
+            for j, curl in enumerate((.22, .5, .65)):
                 n = (d[0] ** 2 + d[1] ** 2 + d[2] ** 2) ** .5
                 step = length * (1 - .18 * j)
                 p1 = (p0[0] + d[0] / n * step, p0[1] + (d[1] / n + curl * .5) * step, p0[2] + d[2] / n * step)
-                rod(p0, p1, .0085 - .0012 * j, glove, 8)
-                if j == 0:rod(p0, (p0[0], p0[1] - .003, p0[2] + .01), .0095, pad, 8)
+                r = .0099 - .0012 * j
+                if j < 2:
+                    rod(p0, p1, r, glove, 12, r2=r * .93)
+                    rod((p1[0], p1[1], p1[2] - .004), (p1[0], p1[1], p1[2] + .004), r * 1.08, glove, 12)
+                else:
+                    rod(p0, p1, r * .95, skin, 12, r2=r * .8)
+                    rod((p0[0], p0[1] - .004, p0[2] + .003), (p1[0], p1[1] - r * .55, p1[2] - .002), r * .55, (.72, .58, .52), 8)
+                if j == 0:rod(p0, (p0[0], p0[1] - .003, p0[2] + .01), .0095, pad, 10)
                 p0 = p1
         # Thumb from the heel of the palm, outward and forward.
         t0 = (X(.035), -.002, .02)
         t1 = (X(.058), .006, .05)
         t2 = (X(.068), .02, .078)
-        rod(t0, t1, .011, glove, 8)
-        rod(t1, t2, .0095, glove, 8)
-        rod(t2, (X(.07), .034, .1), .0085, glove, 8)
+        rod(t0, t1, .012, glove, 12, r2=.0105)
+        rod(t1, t2, .0098, glove, 12)
+        rod(t2, (X(.07), .034, .1), .0088, skin, 12, r2=.0072)
+        # Hook-and-loop wrist strap and the stitched seam on the back of the glove.
+        tube((0, -.002, -.008), (0, -.001, .01), .04, (.09, .09, .095), 10, 14)
+        box(X(.028), -.004, .0, .018, .01, .02, (.07, .07, .075))
+        rod((X(-.03), -.0135, .02), (X(.03), -.0135, .055), .0016, (.25, .24, .22), 6)
         # Knuckle guard on the back of the hand.
-        box(0, -.016, .07, .07, .008, .03, pad)
+        box(0, -.016, .07, .072, .009, .032, pad, 10, .2, .006)
 
 
 def build():
+    sprite()
     hands()
     flame_puff()
     shard()

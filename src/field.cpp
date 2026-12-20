@@ -94,6 +94,16 @@ bool Scene::load(const char* path){
     fclose(f);
     return ok;
 }
+void Scene::flushGlows() const {
+    if(!glowCount)return;
+    // Smoke first so that flames shine through it.
+    for(int mode=2;mode>=1;mode--){
+        renderAdditive(mode);
+        for(unsigned i=0;i<glowCount;i++)if(glows[i].dark==(mode==2))show(109,glows[i].transform,glows[i].gain,0);
+    }
+    renderAdditive(0);
+    glowCount=0;
+}
 bool Bounds::visible(const Matrix& vp) const {
     // Conservatively reject a batch only when its whole box is beyond a side plane.
     const float* m=vp.m;

@@ -23,6 +23,7 @@ def light(c,n):
         gleam=.46*max(0,-.624*x+.772*y-.12*z)**16
         gleam+=.24*max(0,.39*x+.62*y-.68*z)**28
         if model==4:gleam*=.18
+        if model in (107,108):gleam*=.22
         fill=.063*max(0,-x)
         sheen=add(c,mul((1.12,.99,.81),gleam+fill))
         return tint(sheen,(.88+.43*y,.93+.42*y,1.02+.31*y))

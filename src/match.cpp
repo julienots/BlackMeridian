@@ -539,9 +539,13 @@ void Game::showRivals(const Matrix& view,Vec light,bool heat) const {
         if(b.burn&&!heat&&!b.respawn){
             // Flames on a burning body.
             float f=.8f+.2f*sinf(step*.9f+i);
-            for(int k=0;k<2;k++)
-                scene.show(106,root*move({.1f*(k?1.f:-1.f),1.0f+.4f*k,0})*turn(step*.2f+k)*Matrix{{.9f*f,0,0,0,0,1.1f*f,0,0,0,0,.9f*f,0,0,0,0,1}},
-                           Vec{1.9f,1.3f,1}*f,0);
+            for(int k=0;k<4;k++){
+                float t=fmodf(step*.05f+k*.25f,1.f),size=.7f-.3f*t;
+                Vec at=b.pos+Vec{.12f*sinf(k*2.4f+i),.75f+.15f*k+.55f*t,.1f*cosf(k*1.7f+i)};
+                Matrix m=vp*move(at)*turn(eye.yaw,eye.pitch,eye.roll+k*1.9f+step*.03f);
+                for(int j=0;j<12;j++)m.m[j]*=size;
+                scene.glow(m,Vec{1,.5f+.4f*(1-t),.12f}*(.45f*(1-t)+.05f)*f);
+            }
         }
         for(int leg=0;leg<2;leg++){
             float phase=(leg?1.f:-1.f)*walk;

@@ -11,7 +11,8 @@ static XsdkTexture images[20];
 static volatile uint32_t* streams[maxBatches];
 static XsdkShader vertex,pixel;
 static XsdkSamplerState filter;
-static XsdkDepthStencilState depth;
+static XsdkDepthStencilState depth,glowDepth;
+static XsdkBlendState additive,darken,opaque;
 bool createImage(unsigned id,unsigned w,unsigned h,unsigned levels){
     return NT_SUCCESS(xsdk_texture_create(images+id,XSDK_FORMAT_A8R8G8B8,w,h,levels,true));
 }
@@ -51,6 +52,16 @@ bool rendererOpen(){
     d.depth_test=d.depth_write=true;
     d.depth_compare=XSDK_COMPARE_LESS_EQUAL;
     xsdk_gpu_depth_stencil_state(&depth,&d);
+    d.depth_write=false;
+    xsdk_gpu_depth_stencil_state(&glowDepth,&d);
+    XsdkBlend b{XSDK_BLEND_ONE,XSDK_BLEND_ONE,XSDK_BLEND_OP_ADD,XSDK_BLEND_ONE,XSDK_BLEND_ONE,XSDK_BLEND_OP_ADD,XSDK_WRITE_ALL,false};
+    xsdk_gpu_blend_state(&additive,&b);
+    b.color_source=b.alpha_source=XSDK_BLEND_ZERO;
+    b.color_dest=b.alpha_dest=XSDK_BLEND_ONE_MINUS_SRC_COLOR;
+    xsdk_gpu_blend_state(&darken,&b);
+    b.color_source=b.alpha_source=XSDK_BLEND_ONE;
+    b.color_dest=b.alpha_dest=XSDK_BLEND_ZERO;
+    xsdk_gpu_blend_state(&opaque,&b);
     XsdkSampler s{};
     s.mag_filter=s.min_filter=s.mip_filter=XSDK_FILTER_LINEAR;
     s.address_u=s.address_v=XSDK_ADDRESS_WRAP;
@@ -76,6 +87,10 @@ void renderPart(unsigned i,const Matrix& transform,Vec gain,float haze){
     xsdk_gpu_set_texture(FIELD_FRAG_SAMPLER_0_0,images+part.texture,&filter);
     xsdk_gpu_set_vertices(0,xsdk_gpu_address(streams[i]),part.count*sizeof(Vertex));
     xsdk_gpu_draw(XSDK_PRIMITIVE_TRIANGLE_LIST,part.count);
+}
+void renderAdditive(int mode){
+    xsdk_gpu_set_blend(mode==1?&additive:mode==2?&darken:&opaque);
+    xsdk_gpu_set_depth_stencil(mode?&glowDepth:&depth);
 }
 static XsdkTexture frame;
 static volatile uint32_t* quad;

@@ -98,6 +98,10 @@ void renderPart(unsigned i,const Matrix& transform,Vec gain,float haze){
     glTexCoordPointer(2,GL_FLOAT,sizeof(Vertex),reinterpret_cast<void*>(24));
     glDrawArrays(GL_TRIANGLES,0,part.count);
 }
+void renderAdditive(int mode){
+    if(mode){glEnable(GL_BLEND);glBlendFunc(mode==1?GL_ONE:GL_ZERO,mode==1?GL_ONE:GL_ONE_MINUS_SRC_COLOR);glDepthMask(GL_FALSE);}
+    else{glDisable(GL_BLEND);glDepthMask(GL_TRUE);}
+}
 void composite(void* pixels){
     glDisableClientState(GL_VERTEX_ARRAY);
     glDisableClientState(GL_COLOR_ARRAY);

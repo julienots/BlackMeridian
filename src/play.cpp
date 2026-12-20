@@ -1153,6 +1153,7 @@ void Game::draw(Text text) const {
     const char* const powerNames[]={"RUÉE","ONDE DE CHOC","TEMPS MORT","THERMIQUE","BOUCLIER",
                                     "RUSH","SHOCKWAVE","STASIS","THERMAL","SHIELD"};
     auto scaled=[](Matrix m,float k){for(int i=0;i<12;i++)m.m[i]*=k;return m;};
+    // A soft additive sprite facing the camera: fire, sparks and the light they throw.
     if(screen==Screen::Lobby){drawLobby(text);return;}
     bool active=screen==Screen::Playing;
     Camera camera=eye;
@@ -1170,6 +1171,9 @@ void Game::draw(Text text) const {
     const auto& w=weapons[gun];
     float fov=title?.78f:1.05f-w.zoom*ads+fovKick*(1-ads);
     Matrix vp=camera.view(fov);
+    auto flare=[&](Vec at,float size,Vec gain,float spin,bool dark=false){
+        scene.glow(scaled(vp*move(at)*turn(camera.yaw,camera.pitch,camera.roll+spin),size),gain,dark);
+    };
     Vec light=active?Vec{.94f,.953f,.99f}:Vec{.365f,.435f,.485f};
     // Thermal sight darkens and cools the scenery, Temps mort drains its warmth.
     if(active&&on(Power::Heat))light={.30f,.40f,.56f};
@@ -1274,10 +1278,17 @@ void Game::draw(Text text) const {
         if(!active||e.age>=30)continue;
         // Flame: many small tongues, saturated so they read as light rather than solid,
         // white-yellow at the palm, orange, then red embers and a little smoke.
-        float a=e.age/30.f,size=(.05f+.34f*sqrtf(a))*(.75f+.5f*float((k*37)%10)/10);
-        Vec hot=a<.35f?Vec{2.2f,1.9f,1.6f}:a<.75f?Vec{1.9f,1.1f,.7f}*(1.2f-a):Vec{.4f,.36f,.34f}*(1.3f-a);
-        Vec wobble{.08f*sinf(e.age*.9f+k),.06f*sinf(e.age*1.3f+k*.7f),.08f*cosf(e.age*.8f+k)};
-        scene.show(a<.78f?106:94,scaled(vp*move(e.pos+wobble*a)*turn(e.age*.5f+k,e.age*.3f),a<.78f?size:size*.35f),hot,0);
+        // Each tongue is a soft additive sprite: blue-white at the palm, yellow, orange,
+        // then a dull red that fades into a thin grey smoke.
+        float a=e.age/30.f,size=(.12f+.75f*sqrtf(a))*(.75f+.5f*float((k*37)%10)/10);
+        Vec wobble{.08f*sinf(e.age*.9f+k),.06f*sinf(e.age*1.3f+k*.7f)+.25f*a*a,.08f*cosf(e.age*.8f+k)};
+        float spin=k*1.7f+e.age*.06f*(k&1?1:-1);
+        if(a<.08f)flare(e.pos+wobble*a,size*.7f,Vec{.35f,.42f,.65f},spin);
+        else if(a<.8f){
+            float heat=1-a;
+            Vec hot=Vec{1.f,.5f+.4f*heat*heat,.1f+.3f*heat*heat*heat}*(.27f*heat+.07f);
+            flare(e.pos+wobble*a,size,hot,spin);
+        }else flare(e.pos+wobble*a,size*1.1f,Vec{.16f,.17f,.18f}*(1.f-a)*5,spin,true);
     }
     for(const auto& a:arcs)if(active&&a.age<7){
         // Lightning: a jagged line of seven legs that changes shape every tick.
@@ -1298,6 +1309,9 @@ void Game::draw(Text text) const {
             scene.show(103,m,Vec{.7f,.9f,2.6f}*(1.3f-a.age/7.f),0);
             prev=next;
         }
+        float fade=1-a.age/7.f;
+        flare(a.to,1.4f*fade+.3f,Vec{.35f,.5f,1}*fade,step*.7f);
+        flare(a.from+d*(.5f/len),.5f,Vec{.4f,.55f,1}*fade,-step*.5f);
     }
     for(const auto& t:tracers)if(active&&t.age<8){
         // A four-metre streak running down the path at about 900 m/s.
@@ -1311,7 +1325,10 @@ void Game::draw(Text text) const {
         float l=fminf(4,len-at);
         if(t.kind==1){
             // An enemy's fire bolt: a ball of flame instead of a streak.
-            scene.show(106,scaled(vp*move(t.from+dir*fminf(at,len))*turn(t.age*.7f),.5f),Vec{1,1,1},0);
+            Vec ball=t.from+dir*fminf(at,len);
+            flare(ball,.9f,Vec{.9f,.45f,.12f},t.age*.4f);
+            flare(ball,.4f,Vec{.8f,.7f,.4f},-t.age*.6f);
+            flare(ball-dir*.5f,.6f,Vec{.4f,.15f,.03f},t.age*.3f+1);
             continue;
         }
         for(int i=0;i<4;i++)m.m[8+i]*=l;
@@ -1336,10 +1353,18 @@ void Game::draw(Text text) const {
             Matrix r=vp*move(m.pos)*turn(atan2f(m.vel.x,m.vel.z),asinf(limit(m.vel.y/fmaxf(speed,.01f),-1,1)));
             scene.show(69,r,light,0);
             scene.show(8,scaled(r*move({0,0,-.5f}),1.6f),Vec{2.6f,1.6f,.6f},0);
+            Vec back=m.vel*(-1/fmaxf(speed,.01f));
+            flare(m.pos+back*.55f,.9f+.15f*sinf(step*1.9f),Vec{.9f,.55f,.2f},step*.5f);
         }else if(m.kind==3){
+            // A rolling ball of flame: a bright core and four tongues turning around it.
             float f=.9f+.1f*sinf(step*1.1f);
-            scene.show(93,scaled(vp*move(m.pos)*turn(step*.2f,step*.13f),.3f*f),Vec{1.1f,.72f,.35f}*f,0);
-            scene.show(106,scaled(vp*move(m.pos)*turn(-step*.3f),.5f*f),Vec{2,1.5f,1.2f},0);
+            Vec back=m.vel*(-1/fmaxf(speed,.01f));
+            flare(m.pos,1.3f*f,Vec{.85f,.42f,.1f},step*.2f);
+            flare(m.pos,.55f*f,Vec{.9f,.8f,.5f},-step*.3f);
+            for(int k=0;k<4;k++){
+                float a=step*.35f+k*1.5708f;
+                flare(m.pos+Vec{.18f*cosf(a),.18f*sinf(a),0}+back*(.15f+.12f*k),.7f-.1f*k,Vec{.6f,.26f,.05f},a);
+            }
         }else if(m.kind==4){
             Matrix r=vp*move(m.pos)*turn(atan2f(m.vel.x,m.vel.z),asinf(limit(m.vel.y/fmaxf(speed,.01f),-1,1)),step*.3f);
             scene.show(105,r,Vec{1.2f,1.4f,1.9f},0);
@@ -1348,18 +1373,36 @@ void Game::draw(Text text) const {
     for(const auto& b:blasts)if(active&&b.age<60){
         if(b.kind==4){
             // Shattered ice: a short pale burst.
-            if(b.age<10)scene.show(93,scaled(vp*move(b.at)*turn(b.age*.3f),.25f+.06f*b.age),Vec{1.3f,1.6f,2.2f}*(1-b.age/10.f),0);
+            if(b.age<10){
+                flare(b.at,.5f+.12f*b.age,Vec{.7f,.85f,1}*(1-b.age/10.f),-b.age*.3f);
+                flare(b.at,1.2f+.2f*b.age,Vec{.3f,.45f,.7f}*(1-b.age/10.f),b.age*.2f);
+            }
             continue;
         }
         // Fireball, pressure ring, smoke and grit.
         float t=b.age/60.f;
         if(b.age<16){
             float f=b.age/16.f;
-            scene.show(93,scaled(vp*move(b.at+Vec{0,.5f+.9f*f,0})*turn(b.age*.13f),(b.kind==2?.6f:1.1f)+1.9f*sqrtf(f)),
-                       Vec{1.25f,1.1f,1}*(1-f*f)*(b.kind==2?1.6f:1.f),0);
+            // A billowing fireball: lobes that swell and cool from yellow-white to deep orange.
+            if(b.kind!=2)for(int k=0;k<9;k++){
+                float a=k*2.399f,lift=.35f+.9f*f+.25f*float(k%3),out=(.3f+.9f*sqrtf(f))*(.4f+.6f*float((k*5)%7)/6);
+                Vec at=b.at+Vec{out*cosf(a),lift,out*sinf(a)};
+                float cool=limit(f*1.3f+.1f*float(k%4),0,1);
+                Vec tone=Vec{1,.75f-.4f*cool,.4f-.36f*cool}*(.75f*(1-cool*cool)+.05f);
+                flare(at,(1.2f+2.2f*sqrtf(f))*(.7f+.3f*float(k%3)),tone,a+b.age*.03f);
+            }
+            // The flash and the glow of the burning gas around the fireball.
+            Vec tone=b.kind==2?Vec{.9f,.9f,.95f}:Vec{1,.55f,.18f};
+            flare(b.at+Vec{0,.6f+.9f*f,0},(b.kind==2?4.f:6.f)*(.5f+.7f*sqrtf(f)),tone*(1-f)*(1-f),b.age*.05f);
+            if(b.age<4)flare(b.at+Vec{0,.4f,0},b.kind==2?7.f:5.f,Vec{1,.9f,.75f}*(1-b.age/4.f),0);
         }
-        if(b.kind!=2)scene.show(94,scaled(vp*move(b.at+Vec{0,.6f+2.6f*t,0})*turn(t*.5f),.9f+2.4f*sqrtf(t)),
-                                Vec{1.9f,1.82f,1.72f}*(1.1f-.55f*t),.006f);
+        if(b.kind!=2)for(int k=0;k<7;k++){
+            // A column of grey smoke that rises, spreads and thins out.
+            float a=k*2.1f+1,s=t*(.85f+.3f*float(k%3)),out=(.3f+1.4f*sqrtf(s))*(.5f+.5f*float((k*3)%5)/4);
+            Vec at=b.at+Vec{out*cosf(a)+.6f*s,.5f+(1.2f+.5f*float(k%4))*2.4f*sqrtf(s),out*sinf(a)};
+            float thin=limit(b.age/8.f,0,1)*(1-t)*(1-t);
+            flare(at,(1.6f+3.6f*sqrtf(s))*(.8f+.2f*float(k%2)),Vec{.62f,.6f,.58f}*thin,a+t*.6f,true);
+        }
         float u=limit(t*1.6f,0,1);
         if(u<1){
             Matrix ring=vp*move(b.at+Vec{0,.04f,0});
@@ -1385,6 +1428,7 @@ void Game::draw(Text text) const {
         scene.show(53,scaled(vp*move(wave+Vec{0,lift*.6f-.3f,0})*turn(1.7f+t),.1f+.3f*sqrtf(t)),Vec{.9f,.84f,.74f}*(1-t),0);
         if(waveAge<6)scene.show(8,scaled(vp*move(wave+Vec{0,.25f,0}),4-waveAge*.5f),Vec{3,2.4f,1.6f}*(1-waveAge/6.f),0);
     }
+    scene.flushGlows();
     if(screen!=Screen::Title&&!revive&&elements()){
         // Bare hands: the right one open, palm up, holding the element; the left one raised
         // and open toward the target. Both push forward when an element leaves.
@@ -1393,19 +1437,50 @@ void Game::draw(Text text) const {
         float bob=sinf(walk)*(.006f+.014f*sprint),push=casting?sinf(float(casting)/22*3.14159f)*(element==1?.09f:.05f):0;
         float idle=.004f*sinf(step*.04f),drop=-dip*.9f-.03f*sprint;
         constexpr float H[12]={.13f,-.15f,.3f,-.3f,.15f,-.25f,-.14f,-.15f,.28f,.35f,.3f,.85f};
-        Matrix right=p*move({H[0]+bob,H[1]+drop-idle,H[2]+push})*turn(H[3],H[4]+push*2,H[5]);
-        scene.show(107,right,light,0);
+        Matrix rightHeld=move({H[0]+bob,H[1]+drop-idle,H[2]+push})*turn(H[3],H[4]+push*2,H[5]);
+        Matrix right=p*rightHeld;
+        float flicker=.85f+.15f*sinf(step*.9f)+.08f*sinf(step*2.3f);
+        // The element lights the hands that hold it.
+        Vec warm[4]={{.2f,.09f,.02f},{.24f,.11f,.03f},{.06f,.1f,.24f},{.04f,.07f,.12f}};
+        Vec lit=light+warm[element]*flicker*(1+float(casting>0));
+        scene.show(107,right,lit,0);
         bool both=element==1||(element==0&&casting);
         Matrix left=p*move({H[6]+bob*.6f,H[7]+drop+idle+(both?.03f:0),H[8]+(both?push:push*.3f)})*turn(H[9],H[10],both?H[11]*.4f:H[11]);
-        scene.show(108,left,light,0);
+        scene.show(108,left,light+warm[element]*(.5f*flicker),0);
         Matrix palm=right*move({0,.05f,.055f});
-        float flicker=.85f+.15f*sinf(step*.9f)+.08f*sinf(step*2.3f);
+        Matrix palmAt=rightHeld*move({0,.05f,.055f});
+        Vec at{palmAt.m[12]-.014f,palmAt.m[13]-.006f,palmAt.m[14]};
+        // Sprites in eye space: no rotation needed to face the camera.
+        auto held=[&](Vec o,float size,Vec gain,float spin){scene.glow(scaled(p*move(at+o)*turn(0,0,spin),size),gain);};
         Vec glow[4]={{2.6f,1.3f,.4f},{3,1.6f,.5f},{1.4f,1.8f,3.2f},{1.4f,1.8f,2.4f}};
-        if(element==0||element==1)scene.show(element?93:106,scaled(palm*turn(step*.07f,step*.05f),(element?.022f:.045f)*flicker),element?Vec{1.3f,.8f,.4f}*flicker:Vec{2,1.6f,1.3f}*flicker,0);
-        else if(element==2){
+        if(element==0){
+            // A live flame: tongues that rise, sway and shrink off the palm.
+            for(int k=0;k<6;k++){
+                float t=fmodf(step*.045f+k/6.f,1.f),sway=.012f*sinf(step*.13f+k*2.1f)*t;
+                Vec hot=Vec{1.f,.5f+.45f*(1-t),.1f+.3f*(1-t)*(1-t)}*(.55f*(1-t)+.05f);
+                // Tongues are taller than wide and lean with the sway.
+                Matrix m=scaled(p*move(at+Vec{sway,.008f+.05f*t,0})*turn(0,0,-sway*12+.15f*sinf(k*2.7f)),(.05f-.02f*t)*flicker);
+                for(int i=4;i<8;i++)m.m[i]*=1.7f-.4f*t;
+                scene.glow(m,hot);
+            }
+            held({0,.008f,0},.035f,Vec{.2f,.26f,.5f},step*.05f);
+            held({0,.012f,0},.028f,Vec{.6f,.55f,.4f}*flicker,-step*.04f);
+        }else if(element==1){
+            // A ball of fire turning in the palm.
+            held({0,.035f,0},.11f*flicker,Vec{.8f,.38f,.08f},step*.08f);
+            held({0,.035f,0},.06f,Vec{.9f,.8f,.5f}*flicker,-step*.1f);
+            for(int k=0;k<3;k++){
+                float a=step*.2f+k*2.094f;
+                held({.02f*cosf(a),.035f+.02f*sinf(a),0},.06f,Vec{.6f,.25f,.05f},a);
+            }
+        }else if(element==2){
+            held({0,.03f,0},.09f+.03f*sinf(step*1.7f),Vec{.25f,.38f,.9f}*flicker,step*.6f);
             scene.show(8,scaled(palm*turn(step*.6f,step*.4f),.25f+.08f*sinf(step*1.7f)),glow[2],0);
             scene.show(8,scaled(palm*turn(-step*.5f,1.3f),.18f),glow[2]*.8f,0);
-        }else scene.show(105,scaled(palm*turn(step*.03f,-.4f+.1f*sinf(step*.05f)),.2f),glow[3]*.7f,0);
+        }else{
+            scene.show(105,scaled(palm*turn(step*.03f,-.4f+.1f*sinf(step*.05f)),.2f),glow[3]*.7f,0);
+            held({0,.04f,0},.09f,Vec{.12f,.2f,.32f}*flicker,step*.02f);
+        }
     }
     if(screen!=Screen::Title&&!revive&&!holster&&!elements()){
         Matrix p=lens(1.02f-.14f*ads);
@@ -1424,9 +1499,14 @@ void Game::draw(Text text) const {
                        -.036f*rush+.011f*rush*fabsf(sinf(walk))-dip*.9f-lift-lagY*.30f-.16f*tuck-.03f*lying,
                    .012f-kick*1.1f-.03f*rush};
         origin.x+=.035f*rush-lagX*(.42f-.26f*ads);
-        Matrix weapon=p*move(origin)*turn(-.132f*hip-.36f*reloadMotion-.40f*rush-lagX*(1-.75f*ads),.036f*hip+kick*2+.23f*reloadMotion-.10f*rush-lagY*(1-.75f*ads),
+        Matrix held=move(origin)*turn(-.132f*hip-.36f*reloadMotion-.40f*rush-lagX*(1-.75f*ads),.036f*hip+kick*2+.23f*reloadMotion-.10f*rush-lagY*(1-.75f*ads),
                                         -.055f*hip+.94f*reloadMotion+.30f*rush-lagX*1.3f*hip+.30f*cycle);
+        Matrix weapon=p*held;
         if(active&&flash){
+            // The light of the muzzle blast, facing the eye.
+            Matrix at=held*move(look.muzzle);
+            scene.glow(scaled(p*move({at.m[12],at.m[13],at.m[14]})*turn(0,0,shots*2.39996f),.16f+.03f*flash),
+                       Vec{1,.62f,.3f}*(.16f*flash)*(look.action==Action::Launcher?1.6f:1.f));
             light={1.43f,1.19f,1.03f};
             // Roll the flame around the bore so that no two flashes match.
             scene.show(5,weapon*move(look.muzzle)*
@@ -1453,6 +1533,7 @@ void Game::draw(Text text) const {
         if(cook)scene.show(67+cookKind,p*move({-.15f,-.15f+.004f*sinf(cook*.2f),.47f})*turn(.4f,.3f),light,0);
         scene.show(review?44:4,weapon*move(look.arms+Vec{-.09f*reloadMotion,-.2f*reloadMotion,pump-.14f*reloadMotion}),light,0);
     }
+    scene.flushGlows();
     auto overlays=[&](bool rects){
         if(!active||review)return;
         const char* names[]={"FEU","BOULE DE FEU","FOUDRE","GLACE","FLAME","FIREBALL","LIGHTNING","ICE"};

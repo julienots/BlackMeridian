@@ -12,7 +12,7 @@ root=Path('assets/materials')
 target=Path(sys.argv[1])
 order={'big':'>','little':'<'}[sys.argv[2]]
 names=['white','concrete_layers_02','asphalt_02','metal_plate_02','blue_metal_plate',
-       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth','anodized','webbing','firebreak','timber','snow_03','lago_disola']
+       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth','anodized','webbing','firebreak','timber','snow_03','lago_disola','glow']
 def material(name):
     if name=='lago_disola':
         return Image.open(root/'lago_disola.jpg').convert('RGB').resize((2048,1024),Image.Resampling.LANCZOS)
@@ -39,6 +39,17 @@ def material(name):
         values=np.select([layer< -1.6,layer<0,layer<1.6],[75,112,147],185)
         weave=values*.77+27+np.sin(layer*12)*5+rng.normal(0,14,values.shape)+np.tile([9,-9],256)
         return Image.fromarray(np.clip(weave,0,255).astype('uint8')).convert('RGB')
+    if name=='glow':
+        # Soft flame sprite: a turbulent radial falloff, black at the border for additive blending.
+        rng=np.random.default_rng(1409)
+        n=256
+        y,x=(np.mgrid[:n,:n]+.5)/n*2-1
+        noise=np.zeros((n,n))
+        for size,weight in ((6,.5),(12,.3),(24,.2)):
+            noise+=weight*np.array(Image.fromarray(rng.normal(size=(size,size)).astype('float32')).resize((n,n),Image.Resampling.BICUBIC))
+        r=np.sqrt(x*x+y*y)*(1+.32*noise)
+        v=np.clip(1-r,0,1)**1.7*255
+        return Image.fromarray(np.clip(v,0,255).astype('uint8')).convert('RGB')
     if name=='white':return Image.new('RGB',(16,16),'white')
     if name=='industrial_sunset':
         return Image.open(root/(name+'-tonemapped.jpg')).convert('RGB').resize((2048,1024),Image.Resampling.LANCZOS)

@@ -13,7 +13,7 @@ def block(x,y,z,w,h,d,c=oxide,b=.002):
     box(x,y,z,w,h,d,c,9,.21,b)
 
 def rod(a,b,r,c,segments=16,r2=None,caps=True):
-    tube(a,b,r,c,10 if g.model==4 else 9,segments,r2,.21,caps)
+    tube(a,b,r,c,10 if g.model in (4,107,108) else 9,segments,r2,.21,caps)
 
 def sleeve(x,y,z,end,r,t,c):
     rod((x,y,z),(x,y,end),r,c,48,caps=False)
