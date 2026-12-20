@@ -108,7 +108,7 @@ bool Game::finished() const {
     if(timed())return false;
     if(triad())return sideScore(0)>=20||sideScore(1)>=20||sideScore(2)>=20;
     if(control())return points[0]>=60||points[1]>=60;
-    if(teams())return teamScore(true)>=30 || teamScore(false)>=30;
+    if(teams()){unsigned cap=battle()?75:30;return teamScore(true)>=cap||teamScore(false)>=cap;}
     return maxKills()>=15;
 }
 void Game::startMatch(){
@@ -143,7 +143,14 @@ void Game::startMatch(){
         {-16,0,33},{0,0,29},{16,0,31},{-24,0,24},{24,0,25},{7,0,39}};
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
-        b.cell=b.next=arena().nearest(scale(triad()?pairs[i]:teams()?squads[i]:last()?scattered[i]:spawns[i]));b.goal=random()%arena().total;
+        Vec start=triad()?pairs[i]:teams()?squads[i%squad]:last()?scattered[i]:spawns[i];
+        if(battle()){
+            // Ten a side: our nine around the south squad posts, their ten in the north.
+            int k=i<9?i:i-9;
+            start=i<9?squads[k%5]:squads[5+k%6];
+            start=start+Vec{k>=(i<9?5:6)?3.5f:0,0,(i<9?-1.f:1.f)*(k>=(i<9?5:6)?4.f:0)};
+        }
+        b.cell=b.next=arena().nearest(scale(start));b.goal=random()%arena().total;
         b.pos=arena().node(b.cell);
         b.yaw=atan2f(-b.pos.x,14-b.pos.z);
         b.cooldown=60+random()%54;
@@ -325,8 +332,8 @@ void Game::ai(){
             }
         }
         if(!b.mag&&b.cooldown==40){
-            constexpr unsigned kitBox[botLimit]={30,40,27,30,75,30,40,27,75,30,40};
-            b.mag=kitBox[i];hear(MagIn,b.pos,.8f,22);
+            constexpr unsigned kitBox[squad]={30,40,27,30,75,30,40,27,75,30,40};
+            b.mag=kitBox[i%squad];hear(MagIn,b.pos,.8f,22);
         }
         if(b.evade)--b.evade;
         auto alive=[&](int j){return j==playerId?!revive:!bots[j].respawn;};
@@ -455,12 +462,12 @@ void Game::ai(){
         }
         {
             // Near: the weapon itself. Far: pressure and echo, late by the speed of sound.
-            constexpr unsigned kit[botLimit]={0,1,5,0,4,0,1,5,4,0,1};
+            constexpr unsigned kit[squad]={0,1,5,0,4,0,1,5,4,0,1};
             float away=offset.length(),far=limit((away-9)/26,0,1);
             if(elements())hear(Cast,b.pos,(1-.7f*far)*1.1f,90);
             else{
-                hear(Shot0+kit[i],b.pos,(1-.85f*far)*1.15f,90);
-                hear(Far,b.pos,.25f+.95f*far,190,kit[i]==1?1.12f:kit[i]==4?.92f:1);
+                hear(Shot0+kit[i%squad],b.pos,(1-.85f*far)*1.15f,90);
+                hear(Far,b.pos,.25f+.95f*far,190,kit[i%squad]==1?1.12f:kit[i%squad]==4?.92f:1);
             }
         }
         float accuracy=limit(.53f+.105f*difficulty-distance*.018f,.12f,.88f);
@@ -533,9 +540,17 @@ void Game::showRivals(const Matrix& view,Vec light,bool heat) const {
         if(heat){float pulse=.9f+.1f*sinf(step*.21f+i);tone=Vec{3.4f,1.35f,.36f}*pulse;}
         else if(b.chill)tone=Vec{tone.x*.7f,tone.y*.88f,tone.z*1.45f};
         Matrix torso=root*move({0,1,0})*turn(.037f*walk,.016f*b.stagger-(b.muzzle?.04f:0))*move({0,-1,0});
-        unsigned lod=d.dot(d)>400?50:0;
-        scene.show(lod+30,torso,tone);
-        scene.show(lod+31,torso*move({0,1.55f,.08f})*turn(-.045f*walk)*move({0,-1.55f,-.08f}),tone);
+        // Full detail within 10 m, coarser to 30 m, and only for the six nearest: a 10 vs 10 crowd stays in budget.
+        unsigned nearer=0;
+        for(int j=0;j<botCount();j++)if(j!=i&&!bots[j].respawn){Vec e=bots[j].pos-eye.pos;if(e.dot(e)<d.dot(d))++nearer;}
+        unsigned lod=d.dot(d)>100?50:0;
+        // Past 30 m, or beyond the four nearest: one plain mesh for the body and one per leg.
+        bool far=!heat&&(d.dot(d)>900||nearer>=4);
+        if(far)scene.show(110,torso,tone);
+        else{
+            scene.show(lod+30,torso,tone);
+            scene.show(lod+31,torso*move({0,1.55f,.08f})*turn(-.045f*walk)*move({0,-1.55f,-.08f}),tone);
+        }
         if(b.muzzle>3&&!heat&&!elements())scene.show(37,torso,{2,1.6f,1},0);
         if(b.burn&&!heat&&!b.respawn){
             // Flames on a burning body.
@@ -553,6 +568,7 @@ void Game::showRivals(const Matrix& view,Vec light,bool heat) const {
             float lift=fmaxf(0,(leg?1.f:-1.f)*cosf(b.phase))*stride;
             Matrix thigh=root*turn(b.legs)*move({0,.875f,0})*turn(0,phase*stride+.5f*lift)*move({0,-.875f,0});
             Matrix shin=thigh*move({0,.485f,.02f})*turn(0,-lift*1.38f)*move({0,-.485f,-.02f});
+            if(far){scene.show(111+leg,thigh,tone);continue;}
             scene.show(lod+32+leg*2,thigh,tone);
             scene.show(lod+33+leg*2,shin,tone);
         }

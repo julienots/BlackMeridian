@@ -104,6 +104,26 @@ for (model,mat),vertices in list(parts.items()):
     if 30<=model<=35:
         lod=simplify(vertices,.031)
         if len(lod):parts[model+50,mat]=lod
+# Far operators (beyond 35 m, or past the nearest twelve in a 10 vs 10): one plain-coloured
+# mesh for torso and head (110) and one per leg (111, 112), the texture folded into the vertex
+# colour. Three draws instead of twenty.
+shade={}
+def mean_colour(mat):
+    if mat not in shade:
+        shade[mat]=np.asarray(material(names[mat]).convert('RGB').resize((16,16),Image.Resampling.BOX),dtype=np.float32).reshape(-1,3).mean(0)/255
+    return shade[mat]
+for far,members in ((110,(30,31)),(111,(32,33)),(112,(34,35))):
+    merged=[]
+    for (model,mat),vertices in list(parts.items()):
+        if model not in members:continue
+        arr=np.array(vertices,dtype=np.float32).reshape(-1,8).copy()
+        arr[:,3:6]*=mean_colour(mat)
+        arr[:,6:8]=.5
+        merged.append(arr)
+    merged=np.concatenate(merged).reshape(-1,8)
+    coarse=simplify(merged.tolist(),.085)
+    parts[far,0]=coarse.tolist()
+    print('far operator',far,len(coarse)//3,'triangles')
 # Cluster static triangles into spatial batches. Keep articulated meshes intact.
 batches=[]
 for (model,mat),vertices in parts.items():
@@ -150,7 +170,7 @@ with target.open('wb') as f:
              'brass','brass_soft','hull','hit_stone','hit_metal','hit_dirt','hit_wood','ricochet',
              'body','helmet','hurt','fall','air0','air1','air2','rumble','creak','gust',
              'dash','slam','warp','thermal','shield','thrust','ready',
-             'shot6','shot7','shot8','shot9','shot10','shot11','boom','ring','pin','music0','music1','rain','breath','flame','fireball','zap','ice','cast']
+             'shot6','shot7','shot8','shot9','shot10','shot11','boom','ring','pin','music0','music1','rain','breath','flame','fireball','zap','ice','cast','whistle','radio']
     banks=[]
     for name in sounds:
         takes=[]

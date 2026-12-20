@@ -118,7 +118,7 @@ static unsigned simulate(unsigned seed,bool stats){
         input.pad.buttons=(g.step%260==0)?Y:0;
         g.tick(input,dt);
         CHECK(g.step<=5400&&g.ammo<=weapons[g.gun].capacity);
-        for(unsigned j=0;j<botLimit;j++){
+        for(unsigned j=0;j<unsigned(g.botCount());j++){
             auto& b=g.bots[j];
             if(b.respawn){idle[j]=0;continue;}
             if((b.pos-last[j]).dot(b.pos-last[j])<.09f)++idle[j];
@@ -150,7 +150,7 @@ static unsigned simulate(unsigned seed,bool stats){
 static void expandedRules(){
     Game menu;
     press(menu,Right);
-    CHECK(menu.teams()&&menu.botCount()==botLimit);
+    CHECK(menu.teams()&&menu.botCount()==squad);
     press(menu,Down);
     press(menu,Right);press(menu,Right);
     CHECK(menu.row==1&&menu.gun==2);
@@ -171,6 +171,7 @@ static void expandedRules(){
     CHECK(menu.triad());press(menu,Right);CHECK(menu.royale());press(menu,Right);
     CHECK(menu.mode==Mode::Powers&&menu.teams()&&menu.powers());press(menu,Right);
     CHECK(menu.elements()&&menu.teams()&&menu.powers());press(menu,Right);CHECK(menu.control());press(menu,Right);
+    CHECK(menu.battle()&&menu.teams()&&menu.botCount()==botLimit&&menu.side(8)==0&&menu.side(9)==1);press(menu,Right);
     CHECK(!menu.match());
     press(menu,Down);press(menu,Down);
     CHECK(menu.row==3);
@@ -312,8 +313,8 @@ static void frontRules(){
     }
     puts("Trench access and cover, friendly fire, storm, pause and restart checked");
     // Vieux Port: matches run to the end, bots keep moving and stay out of walls.
-    for(auto mode:{Mode::Teams,Mode::Royale,Mode::Control}){
-        unsigned longestRun=0;
+    for(auto mode:{Mode::Teams,Mode::Royale,Mode::Control,Mode::Battle}){
+        unsigned longestRun=0,kills=0;
         for(unsigned k=1;k<=6;k++){
             Game g;
             g.map=3;g.mode=mode;g.seed=k;
@@ -336,8 +337,9 @@ static void frontRules(){
             }
             CHECK(g.step==g.duration()||g.finished());
             if(g.step>longestRun)longestRun=g.step;
+            if(g.battle()){kills+=g.teamScore(true)+g.teamScore(false);CHECK(g.teamScore(true)+g.teamScore(false)>=20);}
         }
-        printf("Vieux Port mode %u: 6 matches, longest %u ticks\n",unsigned(mode),longestRun);
+        printf("Vieux Port mode %u: 6 matches, longest %u ticks, %u battle kills\n",unsigned(mode),longestRun,kills);
     }
 }
 static void polarRules(){
@@ -361,7 +363,7 @@ static void polarRules(){
         Game g;
         g.map=k;g.mode=Mode::Control;
         press(g,A);
-        CHECK(g.control()&&g.teams()&&g.botCount()==botLimit);
+        CHECK(g.control()&&g.teams()&&g.botCount()==squad);
         for(auto& b:g.bots)b.respawn=2;
         g.feet=g.arena().node(g.posts[1].cell);
         for(int t=1;t<=240;t++){g.step=t;g.capturePosts();}
@@ -407,7 +409,11 @@ static void lobbyAndPowers(){
     CHECK(lobby.screen==Screen::Title);
     press(lobby,B);
     CHECK(lobby.screen==Screen::Lobby);
+    // Great battle: 10 vs 10, old harbour, twenty minutes.
     press(lobby,Down);press(lobby,Down);press(lobby,Down);press(lobby,A);
+    CHECK(lobby.screen==Screen::Title&&lobby.battle()&&lobby.mapIndex()==3&&lobby.minutes==20);
+    press(lobby,B);
+    press(lobby,Down);press(lobby,A);
     CHECK(lobby.lobbyPanel);
     for(int i=0;i<12;i++){
         press(lobby,i%3?Right:Left);
@@ -415,7 +421,7 @@ static void lobbyAndPowers(){
         CHECK(lobby.loadout[0]!=lobby.loadout[1]&&lobby.loadout[0]<powerCount&&lobby.loadout[1]<powerCount);
     }
     unsigned chosen[2]={lobby.loadout[0],lobby.loadout[1]};
-    press(lobby,B);press(lobby,Up);press(lobby,Up);press(lobby,A);
+    press(lobby,B);press(lobby,Up);press(lobby,Up);press(lobby,Up);press(lobby,A);
     CHECK(lobby.screen==Screen::Title&&lobby.mode==Mode::Powers);
     lobby.xp=1234;
     press(lobby,A);
@@ -722,7 +728,7 @@ static void clockRules(){
     CHECK(menu.row==5);
     for(int i=0;i<10;i++)press(menu,Left);
     CHECK(!menu.timed()&&menu.duration()==5400);
-    press(menu,Left);CHECK(menu.minutes==30);
+    press(menu,Left);CHECK(menu.minutes==60);
     press(menu,Right);CHECK(!menu.minutes);
     press(menu,Right);press(menu,Y);
     CHECK(menu.minutes==1&&menu.english);
@@ -769,6 +775,27 @@ static void clockRules(){
     printf("Clock: Domination 10 min, %u ticks, %u-%u. Express, 1/30 min, pause, replay and survival checked\n",
            g.step,g.points[0],g.points[1]);
 }
+// Grande bataille: 10 vs 10, kill streaks, radar, mortar, dust, streak lost on death.
+static void battleRules(){
+    Game g;g.mode=Mode::Battle;g.map=3;g.minutes=20;press(g,A);
+    CHECK(g.battle()&&g.botCount()==19&&g.duration()==72000&&g.side(8)==0&&g.side(9)==1&&g.ally(3)&&!g.ally(12));
+    Vec f=g.eye.forward();f.y=0;f=f*(1/f.length());
+    for(int i=9;i<19;i++){auto& b=g.bots[i];b.pos=g.arena().node(g.arena().nearest(g.feet+f*30));b.hp=100;b.respawn=0;}
+    g.kills=3;g.tick({},dt);
+    CHECK(g.streak==3&&g.radarTime>0&&g.streakNotice);
+    g.kills=5;g.tick({},dt);
+    unsigned live=0;for(auto& s:g.shells)live+=s.live;
+    CHECK(g.streak==5&&live==5);
+    for(int i=0;i<260;i++){g.hp=100;g.tick({},dt);}
+    live=0;for(auto& s:g.shells)live+=s.live;
+    CHECK(g.kills>5);  // the salvo kills, and a kill past 8 calls the barrage
+    unsigned before=g.deaths;g.hp=1;g.deaths++;g.tick({},dt);
+    CHECK(g.streak==0&&g.deaths==before+1);
+    Game d;d.mode=Mode::Explore;press(d,A);
+    d.mark({0,0,0},nullptr,{0,-1,0});
+    CHECK(d.puffs[0].age==0);
+    printf("Battle: 19 bots, streak radar and mortar (%u kills), dust, reset checked\n",g.kills);
+}
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));
     auto win=SDL_CreateWindow("FFA",0,0,width,height,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
@@ -777,6 +804,7 @@ int main(){
     CHECK(context&&rendererOpen());
     arsenal();
     clockRules();
+    battleRules();
     rules();
     expandedRules();
     frontRules();

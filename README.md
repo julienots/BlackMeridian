@@ -4,9 +4,27 @@ FPS solo sur Vieux Port, Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
 
+## Grande bataille 10 contre 10 • 0.4.9
+
+Dans le salon, **Grande bataille** lance un 10 contre 10 au Vieux Port (192 × 264 m) pour 20 minutes : toi et neuf alliés contre dix ennemis. La carte et la durée se changent ensuite sur l'écran des réglages, jusqu'à 60 minutes. En Express, la première équipe à 75 éliminations gagne. Le tableau des scores garde douze lignes, et ta ligne reste visible même si tu es plus bas.
+
+**Séries d'éliminations**, sans mourir, dans toutes les parties avec bots :
+
+| Série | Récompense |
+|---:|---|
+| 3 | Radar 30 s : les ennemis clignotent sur la mini-carte |
+| 5 | Mortier : cinq obus, appel radio, sifflement, sur l'ennemi le plus proche du viseur (8 à 120 m) |
+| 8 | Barrage : dix obus sur une zone plus large |
+
+La série s'affiche sous la mini-carte et repart à zéro à la mort.
+
+**Réalisme** : chaque balle qui touche un mur ou le sol soulève une étincelle et un petit nuage de poussière. Au-delà de 30 m, et au-delà des quatre plus proches, les soldats passent sur un modèle simplifié en trois morceaux, pour que vingt soldats tiennent dans le budget de la 360.
+
+![Grande bataille : départ, foule à l'écran, mortier, impacts](docs/qa/049/bataille.jpg)
+
 ## Parties à la carte • 0.4.8
 
-Dans le salon, choisir **Jouer**, **Mode Pouvoirs** ou **Mode Éléments** avec ↑ / ↓ puis A. Depuis la ligne Mode, **↑ ↑** sélectionne **Durée**. Régler avec **← / →**, puis **A** pour jouer. La durée initiale est de **10 minutes**. Chaque pression ajoute ou retire une minute entre 1 et 30. Avant 1 ou après 30, **Express** retrouve les anciennes parties courtes. Le choix reste mémorisé jusqu’à la fermeture du jeu.
+Dans le salon, choisir **Jouer**, **Mode Pouvoirs** ou **Mode Éléments** avec ↑ / ↓ puis A. Depuis la ligne Mode, **↑ ↑** sélectionne **Durée**. Régler avec **← / →**, puis **A** pour jouer. La durée initiale est de **10 minutes**. Chaque pression ajoute ou retire une minute entre 1 et 30, puis 45 et 60 minutes. Avant 1 ou après 60, **Express** retrouve les anciennes parties courtes. Le choix reste mémorisé jusqu’à la fermeture du jeu.
 
 En Mêlée, Équipes, 3 Duos, Pouvoirs et Éléments, le meilleur total d’éliminations au terme du temps de jeu l’emporte. En Domination, les points des drapeaux départagent les équipes. La pause arrête le décompte. En Mini Royale et Élimination, la durée choisie est une limite et la manche peut se terminer plus tôt avec la mort du joueur ou la victoire du dernier survivant. Le stand dure toujours une minute. L’exploration reste libre.
 
@@ -187,7 +205,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.8.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.9.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 

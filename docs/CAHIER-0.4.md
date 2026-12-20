@@ -50,3 +50,15 @@ Base : branche `sons-et-armes-0.3.8` (sons à 256 prises, maniement revu). Deman
 - Sons nouveaux générés par `scripts/audio/powers.py`, WAV mono 16 bits 48 kHz, créations originales.
 - CTest complet vert, captures moteur du salon, des pouvoirs et du mouvement.
 - Version 0.4.0.0, README et DECISIONS à jour.
+
+## 0.4.9 • Grande bataille, contenu, réalisme
+
+Demande du développeur : reprendre la toute dernière version (0.4.8 de Codex), améliorer, ajouter du contenu, plus de réalisme, des parties plus grandes et plus longues.
+
+1. Parties plus grandes : mode 10 contre 10 (19 bots), Vieux Port par défaut, entrée directe au salon.
+2. Parties plus longues : 20 min par défaut pour la bataille, durées 45 et 60 min.
+3. Contenu : séries d'éliminations (radar, mortier, barrage) avec sons, annonce et compteur.
+4. Réalisme : poussière et étincelle aux impacts.
+5. Budget 360 tenu avec vingt soldats à l'écran : niveau de détail supplémentaire, capture `--battle` qui l'impose (moins de 800 appels et 150 000 triangles).
+6. Tests : règles de la bataille, séries, remise à zéro, poussière, six batailles complètes au Vieux Port sans bot bloqué ni dans un mur, au moins 20 éliminations chacune.
+7. Version 0.4.9.0, README, DECISIONS, captures docs/qa/049.

@@ -22,7 +22,8 @@ struct Vertex { Vec position, color; float u,v; };
 struct Primitive { unsigned model, texture, count; };
 struct Cover {float x,z,w,d,height;};
 constexpr unsigned maxWalls=600,maxBatches=4096,weaponCount=12,maxRoofs=48,maxModels=128,mapCount=4;
-constexpr int botLimit=11,playerId=botLimit;
+// Room for the 10 vs 10 battle; the other modes keep eleven bots (squad).
+constexpr int botLimit=19,playerId=botLimit,squad=11;
 struct Bounds { Vec center,half; bool visible(const Matrix&) const; };
 constexpr unsigned maxCells=65000;
 struct Point {float x,z; uint16_t links[8];};
@@ -74,7 +75,7 @@ struct Input {
     Pad pad{};
     float dx=0,dy=0;
 };
-enum class Mode {Free,Teams,Last,Range,Explore,Triad,Royale,Control,Powers,Elements};
+enum class Mode {Free,Teams,Last,Range,Explore,Triad,Royale,Control,Powers,Elements,Battle};
 enum class Screen {Title,Playing,Pause,Score,Lobby};
 // Abilities of the Pouvoirs mode, in the order of the loadout cycle.
 enum class Power : unsigned {Rush,Wave,Stasis,Heat,Guard};
@@ -137,7 +138,8 @@ struct Game {
     bool explore() const { return mode==Mode::Explore; }
     bool match() const { return mode!=Mode::Range&&!explore(); }
     bool control() const {return mode==Mode::Control;}
-    bool teams() const {return mode==Mode::Teams||mode==Mode::Powers||mode==Mode::Elements||control();}
+    bool teams() const {return mode==Mode::Teams||mode==Mode::Powers||mode==Mode::Elements||battle()||control();}
+    bool battle() const {return mode==Mode::Battle;}
     bool powers() const {return mode==Mode::Powers||mode==Mode::Elements||explore();}
     bool elements() const {return mode==Mode::Elements;}
     struct Post {
@@ -160,10 +162,10 @@ struct Game {
     float radius() const {return 58.f*extent()-(58.f*extent()-1.5f)*limit((float(step)-600)/(duration()-1500.f),0,1);}
     bool exposed(Vec p) const {return (p-center).length()>radius();}
     bool storm();
-    int botCount() const { return triad()?5:botLimit; }
+    int botCount() const { return battle()?botLimit:triad()?5:squad; }
     int side(int i) const {
         if(triad())return i==playerId?0:(i+1)/2;
-        if(teams())return i<5||i==playerId?0:1;
+        if(teams())return i<(battle()?9:5)||i==playerId?0:1;
         return i;
     }
     bool ally(int i) const {return (triad()||teams())&&side(i)==0;}
@@ -178,7 +180,7 @@ struct Game {
     Rival bots[botLimit]{};
     unsigned random();
     unsigned maxKills() const;
-    unsigned duration() const {return timed()?minutes*3600:!match()?3600:teams()||triad()?7200:royale()?6300:5400;}
+    unsigned duration() const {return timed()?minutes*3600:!match()?3600:battle()?10800:teams()||triad()?7200:royale()?6300:5400;}
     void startMatch();
     void ai();
     bool shotAtRivals(Vec dir,float distance,unsigned pellet,bool final=true);
@@ -230,6 +232,16 @@ struct Game {
     Vec holes[40]{};
     unsigned char holeFace[40]{};
     unsigned holeNext=0,breath=0,winded=0;
+    // Dust kicked up where a round strikes: a short grey puff and a few grains.
+    struct Puff { Vec at{},out{}; unsigned age=99; };
+    Puff puffs[16]{};
+    unsigned puffNext=0;
+    // Kill streaks without dying: 3 radar, 5 mortar, 8 barrage line.
+    unsigned streak=0,seenKills=0,seenDeaths=0,radarTime=0,streakNotice=0,streakKind=0;
+    struct Mortar { Vec at{}; unsigned delay=0; bool live=false; };
+    Mortar shells[10]{};
+    void callStrike(unsigned count,float spread);
+    void streaks();
     void mark(Vec at,const Cover* wall,Vec dir);
     Vec sway() const;
     float through=1;   // damage left after a wall the round went through
