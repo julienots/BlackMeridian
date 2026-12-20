@@ -208,3 +208,11 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - Butin : `loot[96]`, rareté sur 5 niveaux, +10 % de dégâts par niveau (`tier[]`). On ne dessine que les deux armes posées les plus proches, à moins de 15 m, car une arme fait de 5 000 à 17 000 triangles. Les autres n'ont que leur faisceau.
 - Chute des balles : dans `shotAtRivals`, la cible est relevée de ½ g t², avec t égal à la distance divisée par la vitesse de bouche de l'arme. À 50 m, l'écart est de 1,6 cm pour un fusil et de 9 cm pour un pistolet ; à 200 m, de 25 cm pour un fusil.
 - Mémoire : 135 Mo de maillages et 97 Mo de textures sur PC. À vérifier sur la console, qui a 512 Mo partagés.
+
+## 0.5.1 • Île plus réaliste
+
+- Ombres de l'île cuites dans les couleurs des sommets du sol : masque au 1 m (PIL) des empreintes extrudées selon le soleil de `geometry.light`, décalage (1,125 ; 0,964) par mètre de hauteur, couronnes des arbres en ellipses, flou de 2,1 m pour que les sommets à 3 m les captent. Plus un masque de contact flou de 2,2 m au pied des obstacles.
+- Le sol passe à 3 m pour la copie détaillée (113). La copie grossière (114) prend un sol à 6 m (`mid_ground`) à la place du pré et des touffes, la copie lointaine (119) un sol à 12 m (`far_ground`). Les mêmes ombres sont appliquées partout.
+- Touffes : trois brins par touffe, de 1 à 3 par case hors routes et hors pied des obstacles. Seule la copie détaillée les porte. Vue la plus chargée de `--grand` : 530 appels et 130 000 triangles.
+- Bots en parachute : `Rival::jump` et `Rival::land`. Jusqu'à `land`, le bot n'agit pas, ne peut être visé ni touché, et il est dessiné en chute puis sous voile (modèles 110 et 118), entre son point de saut sur la trajectoire de l'avion et son point au sol.
+- Sons `Surf` (lit de 23 s qui boucle sans raccord) et `Gull` (3 prises), ajoutés en fin d'enum et générés par `scripts/audio/island.py`. Ambiance n° 4.

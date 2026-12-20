@@ -164,15 +164,23 @@ void Game::startMatch(){
         auto& b=bots[i];
         Vec start=triad()?pairs[i]:teams()?squads[i%squad]:last()?scattered[i%squad]:spawns[i%squad];
         if(grand()){
-            // They have already landed: spread over the island, at least 40 m apart.
+            // They jump along the plane's track and glide up to 170 m to the side,
+            // landing at least 25 m apart over the first half minute.
+            float along=0;
             for(int attempt=0;attempt<40;attempt++){
-                start=arena().node(random()%arena().total);
+                along=float(int(random()%660)-330);
+                float off=(20+float(random()%150))*(random()%2?1.f:-1.f);
+                Vec side{planeDir.z,0,-planeDir.x};
+                start=arena().node(arena().nearest(Vec{0,0,14}+planeDir*along+side*off));
                 bool apart=true;
-                for(int j=0;j<i&&apart;j++)apart=squared(bots[j].pos-start)>1600;
+                for(int j=0;j<i&&apart;j++)apart=squared(bots[j].pos-start)>625;
                 if(apart)break;
             }
             b.cell=b.next=arena().nearest(start);b.goal=random()%arena().total;
-            b.pos=arena().node(b.cell);b.yaw=float(random()%628)*.01f;b.cooldown=60+random()%54;
+            b.pos=b.last=arena().node(b.cell);b.yaw=float(random()%628)*.01f;b.cooldown=60+random()%54;
+            unsigned leave=unsigned((along+430)/.75f)+random()%50;
+            b.jump=planeFrom+planeDir*((float(leave)*.75f))+Vec{0,180,0};
+            b.land=leave+1060+random()%160;
             continue;
         }
         if(battle()){
@@ -194,7 +202,7 @@ bool Game::shotAtRivals(Vec dir,float distance,unsigned pellet,bool final){
     constexpr float muzzle[weaponCount]={880,400,820,400,850,880,900,850,800,360,420,60};
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
-        if(b.respawn||ally(i))continue;
+        if(b.respawn||ally(i)||step<b.land)continue;
         for(int j=0;j<3;j++){
             Vec delta=b.pos+Vec{0,j==0?1.66f:j==1?1.22f:.55f,0}-eye.pos;
             float flight=delta.length()/muzzle[gun];
@@ -359,6 +367,7 @@ void Game::ai(){
     }
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
+        if(step<b.land)continue;          // still under its canopy
         if(b.respawn){
             if(last()&&b.respawn<=2)continue;
             if(!--b.respawn){
@@ -392,7 +401,7 @@ void Game::ai(){
             b.mag=kitBox[i%squad];hear(MagIn,b.pos,.8f,22);
         }
         if(b.evade)--b.evade;
-        auto alive=[&](int j){return j==playerId?!revive:!bots[j].respawn;};
+        auto alive=[&](int j){return j==playerId?!revive:!bots[j].respawn&&step>=bots[j].land;};
         auto centre=[&](int j){return j==playerId?eye.pos-Vec{0,.17f,0}:bots[j].pos+shoulder;};
         Vec origin=b.pos+shoulder;
         if(b.enemy>=0&&!alive(b.enemy)){b.enemy=-1;b.focus=0;}
@@ -562,6 +571,19 @@ void Game::showRivals(const Matrix& view,Vec light,bool heat) const {
     if(heat)for(int k=0;k<4;k++)vp.m[4*k+2]=.02f*vp.m[4*k+2]+.36f*vp.m[4*k+3];
     for(int i=0;i<botCount();i++){
         Rival b=bots[i];
+        if(step<b.land){
+            // Up in the air: free fall, then the canopy, gliding from the plane to its spot.
+            if(heat)continue;
+            float left=float(b.land-step),y=left>870?80+(left-870)*.52f:left*5.5f/60;
+            float glide=limit(1-left/1100.f,0,1);
+            Vec at=b.jump+(b.pos-b.jump)*glide;at.y=b.pos.y+fminf(y,180);
+            if((at-eye.pos).length()>700)continue;
+            Matrix body=vp*move(at)*turn(atan2f(b.pos.x-b.jump.x,b.pos.z-b.jump.z));
+            if(left<=870)scene.show(118,body*move({0,1.45f,0}),light,-.0032f);
+            if(left>870)body=body*turn(0,-1.2f);
+            scene.show(110,body,light,-.0032f);
+            continue;
+        }
         if(b.respawn&&b.respawn<32)continue;
         if(heat&&(ally(i)||b.respawn))continue;
         if(on(Power::Stasis)&&!b.respawn){

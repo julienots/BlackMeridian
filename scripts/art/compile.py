@@ -140,6 +140,12 @@ for (model,mat),vertices in parts.items():
             x=sum(v[0] for v in tri)/3
             z=sum(v[2] for v in tri)/3
             groups.setdefault((int((x+288)//48),int((z+382)//48)),[]).extend(tri)
+            # The 3 m meadow and its tufts stay near; the far copy has its own 12 m ground.
+            if mat in (17,18) and max(v[1] for v in tri)<.6:continue
+            far.setdefault((int((x+288)//96),int((z+382)//96)),[]).extend(tri)
+        for gm,tri in island.far_ground:
+            if gm!=mat:continue
+            x=sum(v[0] for v in tri[:3])/3;z=sum(v[2] for v in tri[:3])/3
             far.setdefault((int((x+288)//96),int((z+382)//96)),[]).extend(tri)
         for v in far.values():
             rough=simplify(v,1.4)
@@ -155,9 +161,23 @@ for (model,mat),vertices in parts.items():
             groups.setdefault(key,[]).extend(tri)
     else:
         groups[0]=vertices
-    for v in groups.values():
+    if model==113:
+        mid={}
+        for gm,tri in island.mid_ground:
+            if gm!=mat:continue
+            x=sum(v[0] for v in tri[:3])/3;z=sum(v[2] for v in tri[:3])/3
+            mid.setdefault((int((x+288)//48),int((z+382)//48)),[]).extend(tri)
+    for key,v in groups.items():
         if model in (1,50,100,113):
-            coarse=simplify(v,.28 if model!=113 else .45)
+            source=v
+            if model==113:
+                # The coarse copy takes the 6 m ground instead of the 3 m meadow and its tufts.
+                source=[]
+                for i in range(0,len(v),3):
+                    tri=v[i:i+3]
+                    if not(mat in (17,18) and max(p[1] for p in tri)<.6):source.extend(tri)
+                source+=mid.get(key,[])
+            coarse=simplify(source,.28 if model!=113 else .45)
             if len(coarse):
                 batches.append(({1:90,50:91,100:102,113:114}[model],mat,coarse))
         batches.extend((model,mat,v[i:i+60000]) for i in range(0,len(v),60000))
@@ -188,7 +208,7 @@ with target.open('wb') as f:
              'brass','brass_soft','hull','hit_stone','hit_metal','hit_dirt','hit_wood','ricochet',
              'body','helmet','hurt','fall','air0','air1','air2','rumble','creak','gust',
              'dash','slam','warp','thermal','shield','thrust','ready',
-             'shot6','shot7','shot8','shot9','shot10','shot11','boom','ring','pin','music0','music1','rain','breath','flame','fireball','zap','ice','cast','whistle','radio']
+             'shot6','shot7','shot8','shot9','shot10','shot11','boom','ring','pin','music0','music1','rain','breath','flame','fireball','zap','ice','cast','whistle','radio','surf','gull']
     banks=[]
     for name in sounds:
         takes=[]

@@ -10,6 +10,7 @@ The coastline is the curve `land(x, z)` below. src/play.cpp (Game::shore) repeat
 same formula to keep the player out of the sea: change both together.
 """
 from math import atan2, sqrt, sin, cos, pi
+import numpy as np
 from random import Random
 import geometry as g
 import town
@@ -71,9 +72,53 @@ def near_road(x, z, width):
     return False
 
 
+SUN = (1.125, .964)        # ground shift per metre of height, away from the sun (geometry.light)
+trees = []                 # (x, z, crown radius, crown height) for the shadows
+far_ground = []            # 12 m ground for the view from the plane (model 119)
+mid_ground = []            # 6 m ground for the coarse copy (model 114)
+
+
+def shade_maps():
+    """1 m masks: cast shadows (soft) and contact darkening at the foot of things."""
+    from PIL import Image, ImageDraw, ImageFilter
+    W, H = 2 * HALF, FAR - NEAR
+    cast = Image.new('L', (W, H), 0)
+    foot = Image.new('L', (W, H), 0)
+    dc, df = ImageDraw.Draw(cast), ImageDraw.Draw(foot)
+    P = lambda x, z: (x + HALF, z - NEAR)
+    for x, z, w, d, h in walls:
+        if w < .7 and d < .7:continue          # trunks: the crown does the shadow
+        corners = [(x - w / 2, z - d / 2), (x + w / 2, z - d / 2), (x + w / 2, z + d / 2), (x - w / 2, z + d / 2)]
+        shifted = [(cx - SUN[0] * h, cz - SUN[1] * h) for cx, cz in corners]
+        for k in range(4):
+            a, b = corners[k], corners[(k + 1) % 4]
+            dc.polygon([P(*a), P(*b), P(*shifted[(k + 1) % 4]), P(*shifted[k])], fill=255)
+        dc.polygon([P(*c) for c in shifted], fill=255)
+        df.polygon([P(*c) for c in corners], fill=255)
+    for x, z, r, h in trees:
+        cx, cz = x - SUN[0] * h, z - SUN[1] * h
+        dc.ellipse([P(cx - r, cz - r * .8), P(cx + r, cz + r * .8)], fill=200)
+        dc.line([P(x, z), P(cx, cz)], fill=170, width=1)
+        df.ellipse([P(x - 1.2, z - 1.2), P(x + 1.2, z + 1.2)], fill=150)
+    # Soft enough to be caught by the 3 m ground vertices without flicker.
+    cast = cast.filter(ImageFilter.GaussianBlur(2.1))
+    foot = foot.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2.2))
+    return np.asarray(cast, dtype=np.float32) / 255, np.asarray(foot, dtype=np.float32) / 255
+
+
 def ground():
-    """6 m cells; vertices outside the coast are pulled onto it, so the shore is a curve."""
-    step = 6
+    """3 m cells shaded by the shadow masks; vertices outside the coast are pulled onto it.
+    Grass tufts and a few flowers on the meadow (the coarse copies drop them)."""
+    cast, foot = shade_maps()
+    def mask(x, z):
+        i, j = int(min(max(z - NEAR, 0), FAR - NEAR - 1)), int(min(max(x + HALF, 0), 2 * HALF - 1))
+        return cast[i, j], foot[i, j]
+    def shaded(c, x, z):
+        s, f = mask(x, z)
+        k = 1 - .3 * f
+        s = min(1, s * 1.35)
+        return (c[0] * k * (1 - .56 * s), c[1] * k * (1 - .52 * s), c[2] * k * (1 - .36 * s))
+    step = 3
     def snap(x, z):
         q, e = reach(x, z)
         if q <= e:return x, z
@@ -88,6 +133,7 @@ def ground():
         dry = max(0, min(1, .5 + .45 * n))
         v = .93 + .07 * sin(.4 * x) * cos(.37 * z)
         return (v * (.56 + .26 * dry), v * (.66 + .07 * dry), v * (.4 + .03 * dry))
+    tufts = 0
     for z0 in range(NEAR, FAR, step):
         for x0 in range(-HALF, HALF, step):
             corners = [(x0, z0), (x0 + step, z0), (x0 + step, z0 + step), (x0, z0 + step)]
@@ -97,8 +143,39 @@ def ground():
             q, e = reach(cx, cz)
             sand = q > e - .045
             pts = [snap(x, z) for x, z in corners]
-            quad(BEACH if sand else GRASS, [(x, 0, z) for x, z in pts], [colour(x, z, sand) for x, z in pts],
+            quad(BEACH if sand else GRASS, [(x, 0, z) for x, z in pts], [shaded(colour(x, z, sand), x, z) for x, z in pts],
                  [(x / 7, z / 7) for x, z in pts])
+            if sand or not all(inside) or mask(cx, cz)[1] > .2 or near_road(cx, cz, 3.5):continue
+            for _ in range(rnd.choice((1, 2, 2, 3))):
+                tx, tz = x0 + rnd.uniform(0, step), z0 + rnd.uniform(0, step)
+                base = shaded(colour(tx, tz, False), tx, tz)
+                h = rnd.uniform(.3, .62)
+                flower = rnd.random() < .06
+                for b in range(3):
+                    a = rnd.uniform(0, 2 * pi)
+                    lean = rnd.uniform(.05, .16)
+                    w = .09
+                    tip = (tx + lean * cos(a), h * rnd.uniform(.8, 1.1), tz + lean * sin(a))
+                    left = (tx + w * cos(a + 1.57), 0, tz + w * sin(a + 1.57))
+                    right = (tx - w * cos(a + 1.57), 0, tz - w * sin(a + 1.57))
+                    top = (1.25, 1.15, .7) if flower and b == 0 else (base[0] * 1.32, base[1] * 1.3, base[2] * .8)
+                    base = (base[0] * .78, base[1] * .8, base[2] * .78)
+                    g.parts[g.model, GRASS].extend([(*left, *base, tx / 7, tz / 7), (*right, *base, tx / 7 + .01, tz / 7),
+                                                     (*tip, *top, tx / 7, tz / 7 + .02)])
+                tufts += 1
+    # Coarser grounds: 6 m cells for mid range, 12 m for the view from the plane.
+    for size, out in ((6, mid_ground), (12, far_ground)):
+        for z0 in range(NEAR, FAR, size):
+            for x0 in range(-HALF, HALF, size):
+                corners = [(x0, z0), (x0 + size, z0), (x0 + size, z0 + size), (x0, z0 + size)]
+                if not any(land(x, z) for x, z in corners):continue
+                q, e = reach(x0 + size / 2, z0 + size / 2)
+                sand = q > e - .045
+                pts = [snap(x, z) for x, z in corners]
+                v = [(x, 0, z, *shaded(colour(x, z, sand), x, z), x / 7, z / 7) for x, z in pts]
+                out.append((BEACH if sand else GRASS, [v[i] for i in (0, 1, 2, 0, 2, 3)]))
+    for line in roads:paint_road(line, shaded)
+    print('island ground:', tufts, 'tufts')
     # The lagoon: a shallow band from the shore out to 40 m, turquoise fading to the sea,
     # with a line of foam on the sand.
     n = 420
@@ -114,6 +191,9 @@ def ground():
 
 def road(points, width=5.):
     roads.append(points)
+
+
+def paint_road(points, shaded, width=5.):
     for (x0, z0), (x1, z1) in zip(points, points[1:]):
         dx, dz = x1 - x0, z1 - z0
         L = sqrt(dx * dx + dz * dz)
@@ -123,14 +203,14 @@ def road(points, width=5.):
             a, b = k / steps, (k + 1) / steps
             ax, az, bx, bz = x0 + dx * a, z0 + dz * a, x0 + dx * b, z0 + dz * b
             v = .92 + .06 * noise(ax, az)
-            c = (v * .74, v * .66, v * .55)
+            c = shaded((v * .74, v * .66, v * .55), ax, az)
             p = [(ax - nx, .025, az - nz), (bx - nx, .025, bz - nz), (bx + nx, .025, bz + nz), (ax + nx, .025, az + nz)]
             quad(GRAVEL, p, [c] * 4, [(x / 5, z / 5) for x, _, z in p])
             # Grass verges, slightly darker, so the track sinks into the field.
             for s in (-1, 1):
                 q = [(ax + s * nx, .02, az + s * nz), (bx + s * nx, .02, bz + s * nz),
                      (bx + s * nx * 1.45, .015, bz + s * nz * 1.45), (ax + s * nx * 1.45, .015, az + s * nz * 1.45)]
-                quad(GRASS, q, [(.5, .6, .36)] * 2 + [(.62, .74, .42)] * 2, [(x / 7, z / 7) for x, _, z in q])
+                quad(GRASS, q, [shaded((.5, .6, .36), ax, az)] * 2 + [shaded((.62, .74, .42), ax, az)] * 2, [(x / 7, z / 7) for x, _, z in q])
 
 
 # ---------------------------------------------------------------- vegetation and rocks
@@ -148,6 +228,7 @@ def pine(x, z, collide=True):
     h = rnd.uniform(9, 14)
     if collide:walls.append((x, z, .5, .5, 6))
     tube((x, 0, z), (x, h * .9, z), .26, (.36, .26, .18), TIMBER, 6, r2=.08)
+    trees.append((x, z, 3.2, h * .55))
     tiers = 4
     for k in range(tiers):
         y0 = h * (.28 + .17 * k)
@@ -159,13 +240,13 @@ def pine(x, z, collide=True):
             a, b = 2 * pi * j / seg, 2 * pi * (j + 1) / seg
             p0, p1 = (x + r * cos(a), y0, z + r * sin(a)), (x + r * cos(b), y0 - .5, z + r * sin(b))
             face([p0, p1, (x, top, z), (x, top, z)], green, SAND, 1)
-    box(x, .02, z, 3, .04, 3, (.45, .4, .3), SAND, 1)
 
 
 def oak(x, z, collide=True):
     h = rnd.uniform(5, 7.5)
     if collide:walls.append((x, z, .55, .55, 5))
     tube((x, 0, z), (x + rnd.uniform(-.3, .3), h, z), .3, (.33, .26, .2), TIMBER, 6, r2=.16)
+    trees.append((x, z, 3.2, h + .4))
     for k in range(3):
         r = rnd.uniform(1.8, 2.7)
         cx, cy, cz = x + rnd.uniform(-1.3, 1.3), h + rnd.uniform(-.3, 1.2), z + rnd.uniform(-1.3, 1.3)
@@ -431,7 +512,6 @@ def build():
     tube((x + 18, 15.5, z - 10), (x - 6, 15.5, z - 10), .35, (.9, .6, .15), RUST, 6)
     walls.append((x + 18, z - 10, 1.2, 1.2, 16))
     for k in range(3):container(x - 6 + k * 7, z + 26, True, ((.6, .3, .18), (.3, .35, .4), (.32, .4, .28))[k])
-    ground()
     # Woods: dense pines in Les Pins and around the base, oaks and bushes elsewhere.
     built = len(walls)
     budget = 1300 - built     # trunks that block; past that the trees are scenery only
@@ -465,6 +545,7 @@ def build():
         if free(x, z, 3):
             boulder(x, z, rnd.uniform(1, 2.6))
             rocks += 1
+    ground()
     assert len(walls) <= 1400 and len(roofs) <= 48, (len(walls), len(roofs))
     print('island:', len(walls), 'obstacles,', built, 'from buildings,', len(roofs), 'roofs,', planted, 'trees,', solid_trees, 'solid,', rocks, 'rocks')
 

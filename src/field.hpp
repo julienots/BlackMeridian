@@ -113,6 +113,8 @@ enum class Supply : unsigned {Ammo,Bandage,Medkit};
 struct Pickup { Vec pos{}; unsigned kind=0,life=0,wait=0; bool cache=false; };
 struct Rival {
     Vec pos{},memory{},last{};
+    Vec jump{};                 // Grand Royale: where it left the plane
+    unsigned land=0;            // and the tick it touches down
     float yaw=0,phase=0,speed=0,legs=0;
     int hp=100,enemy=-1;
     unsigned cell=0,next=0,goal=0,cooldown=0,respawn=0,focus=0,heard=0,kills=0,muzzle=0,stagger=0,radar=0,dodge=0,evade=0,blind=0,grenade=1,mag=30,burn=0,chill=0;

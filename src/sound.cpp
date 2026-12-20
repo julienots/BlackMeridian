@@ -21,7 +21,8 @@ constexpr float level[SoundCount]={
     .62f,.92f,.70f,.48f,.52f,.50f,.34f,
     .86f,.78f,.80f,.66f,.84f,.90f,.96f,.42f,.55f,.30f,.17f,.26f,.5f,
     .72f,.86f,.92f,.7f,.66f,
-    .78f,.5f};
+    .78f,.5f,
+    .62f,.3f};
 
 struct Voice {
     const Clip* clip;
@@ -72,7 +73,7 @@ bool loadAudio(FILE* f){
 }
 
 void play(Sound s,Tone t){
-    if(s==Music0||s==Music1||s==Rain)return; // music and weather beds only as loops
+    if(s==Music0||s==Music1||s==Rain||s==Surf)return; // music and weather beds only as loops
     const unsigned count=banks[s].count;
     unsigned next=(writer+1)%queueSize;
     if(!count||next==__atomic_load_n(&reader,__ATOMIC_ACQUIRE))return;
@@ -145,7 +146,7 @@ void background(unsigned frames){
             // One bed read twice, at two speeds and offsets. The pair repeats
             // only after several minutes and gives width to the mono take.
             for(int side=0;side<2;side++){
-                unsigned sound=place==3?Rain:Air0+place;
+                unsigned sound=place==4?Surf:place==3?Rain:Air0+place;
                 start(sound,0,level[sound],side?.8f:-.8f,side?1.f:.8713f,1,0,true);
                 for(auto& v:voices)if(v.clip&&v.loop&&v.sound==sound&&v.pan==(side?.8f:-.8f)&&!v.pos&&side)
                     v.pos=v.clip->size*2/5;
@@ -157,7 +158,7 @@ void background(unsigned frames){
     if(distant>frames){distant-=frames;return;}
     static unsigned toss=77;
     auto random=[&]{toss=1664525u*toss+1013904223u;return float((toss>>8)&0xffff)*(1.f/65536);};
-    unsigned sound=place==0?Creak:place==1||place==3?Rumble:Gust;
+    unsigned sound=place==4?Gull:place==0?Creak:place==1||place==3?Rumble:Gust;
     unsigned take=unsigned(random()*banks[sound].count)%banks[sound].count;
     start(sound,take,level[sound]*(.45f+.55f*random()),random()*1.6f-.8f,.8f+.4f*random(),.25f+.4f*random(),0);
     distant=unsigned(48000*(place==1?4+random()*9:place==0?9+random()*16:6+random()*11));
@@ -190,7 +191,7 @@ void mix(float* out,unsigned count,bool planar){
             const int16_t* data=v.clip->samples;
             const unsigned size=v.clip->size;
             const bool soft=v.sound>Whiz&&v.sound<HitStone;
-            const bool bed=(v.sound>=Air0&&v.sound<=Gust)||v.sound==Music0||v.sound==Music1||v.sound==Rain;
+            const bool bed=(v.sound>=Air0&&v.sound<=Gust)||v.sound==Music0||v.sound==Music1||v.sound==Rain||v.sound==Surf;
             const float gain=v.gain*(bed||soft?duck:1.f);
             // Constant-power panning, normalised to 1 in the middle.
             const float l=v.pan>0?1-v.pan*(.55f+.45f*v.pan):1+.12f*-v.pan;

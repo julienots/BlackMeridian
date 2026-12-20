@@ -4,6 +4,15 @@ FPS solo sur l'Île de Meridian, Vieux Port, Crête polaire, Ligne de Cendre et 
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
 
+## Île plus réaliste • 0.5.1
+
+- **Ombres portées** : bâtiments, arbres, rochers, conteneurs et miradors projettent au sol de longues ombres douces, à l'opposé du soleil bas de fin d'après-midi, avec un assombrissement au pied des murs. Elles sont calculées au 1 m puis appliquées à un sol trois fois plus fin qu'avant (cases de 3 m).
+- **Herbe** : 25 000 touffes et quelques fleurs sur les prés près de toi. Elles disparaissent au loin et ne coûtent rien vues de l'avion.
+- **Les autres sautent aussi** : les 31 bots quittent l'avion le long de sa trajectoire. On les voit tomber, ouvrir leur voile et planer jusqu'à leur point d'atterrissage pendant la première demi-minute. Ils ne combattent et ne peuvent être touchés qu'une fois au sol.
+- **Ambiance sonore de l'île** : vagues qui déferlent sur la plage, vent dans les pins, cris de mouettes de temps en temps.
+
+![Ombres longues vues de la chute, herbe et ombres des pins au sol](docs/qa/051/ile.jpg)
+
 ## Grand Royale à 32 sur l'Île de Meridian • 0.5.0
 
 Dans le salon, **Grand Royale** lance une partie à 32 joueurs (toi et 31 bots) sur une nouvelle carte, l'**Île de Meridian** : 576 × 792 m de jeu, environ 0,23 km² de terre, onze fois le Quai 07 et plus de quatre fois le Vieux Port. Ce n'est pas la taille de l'île de Fortnite (plusieurs km²) : la 360, sa mémoire et le format du graphe de marche (65 000 cellules) fixent la limite actuelle.
@@ -220,7 +229,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.5.0.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.5.1.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 

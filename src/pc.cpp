@@ -344,7 +344,7 @@ void grandFrame(bm::Game& game,int n){
     }else if(n==3){
         bm::Input steer{};steer.pad.ly=20000;
         for(int i=0;i<2400&&game.sky&&game.sky!=3;i++){game.eye.pitch=-1.1f;game.tick(steer,1.f/60);}
-        for(int i=0;i<120&&game.sky;i++){game.eye.pitch=-.35f;game.tick(steer,1.f/60);}
+        for(int i=0;i<120&&game.sky;i++){game.eye.pitch=-.12f;game.tick(steer,1.f/60);}
     }else if(n==4)stand(-6,-6,0,.02f);
     else if(n==5)stand(20,-246,.15f,.02f);
     else if(n==6)stand(110,150,0,.04f);
