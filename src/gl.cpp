@@ -45,7 +45,7 @@ varying vec4 light;
 void main(){
     gl_Position=gl_ProjectionMatrix*gl_Vertex;
     gl_Position.z=2.0*gl_Position.z-gl_Position.w;
-    light=vec4(gl_Color.rgb*factor.rgb,clamp((gl_Position.w-4.0)*factor.a,0.0,0.78));
+    light=vec4(gl_Color.rgb*factor.rgb,clamp((gl_Position.w-4.0)*abs(factor.a),0.0,factor.a<0.0?1.0:0.78));
     uv=gl_MultiTexCoord0.xy;
 })";
     const char* fs=R"(#version 120

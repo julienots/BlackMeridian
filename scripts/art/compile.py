@@ -6,13 +6,13 @@ import numpy as np
 from PIL import Image
 from geometry import parts
 from yard import yard,obstacles,roofs as yard_roofs
-import surfaces, polar, front, town, armory, arsenal, wave, navigation, operator_mesh, review
+import surfaces, polar, front, town, island, armory, arsenal, wave, navigation, operator_mesh, review
 
 root=Path('assets/materials')
 target=Path(sys.argv[1])
 order={'big':'>','little':'<'}[sys.argv[2]]
 names=['white','concrete_layers_02','asphalt_02','metal_plate_02','blue_metal_plate',
-       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth','anodized','webbing','firebreak','timber','snow_03','lago_disola','glow','details']
+       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth','anodized','webbing','firebreak','timber','snow_03','lago_disola','glow','details','grass','sand','water']
 def material(name):
     if name=="details":return surfaces.atlas()
     if name=='lago_disola':
@@ -51,6 +51,7 @@ def material(name):
         r=np.sqrt(x*x+y*y)*(1+.32*noise)
         v=np.clip(1-r,0,1)**1.7*255
         return Image.fromarray(np.clip(v,0,255).astype('uint8')).convert('RGB')
+    if name in ('grass','sand','water'):return surfaces.nature(name)
     if name=='white':return Image.new('RGB',(16,16),'white')
     if name=='industrial_sunset':
         return Image.open(root/(name+'-tonemapped.jpg')).convert('RGB').resize((2048,1024),Image.Resampling.LANCZOS)
@@ -89,6 +90,8 @@ review.bake()
 front.build()
 polar.build()
 town.build()
+island.build()
+island.extras()
 surfaces.bake()
 # Coarser geometry for distant operators. Merge vertices within 3 cm and
 # keep the original UVs, colors and joint origins of surviving triangles.
@@ -128,7 +131,20 @@ for far,members in ((110,(30,31)),(111,(32,33)),(112,(34,35))):
 batches=[]
 for (model,mat),vertices in parts.items():
     groups={}
-    if model in (1,50,57,60,100):
+    if model==113:
+        # Island: 48 m tiles, shared by the detail and the coarse copy (same tiling, so the
+        # near/far switch leaves no hole), and 96 m tiles for the far copy seen from the plane.
+        far={}
+        for i in range(0,len(vertices),3):
+            tri=vertices[i:i+3]
+            x=sum(v[0] for v in tri)/3
+            z=sum(v[2] for v in tri)/3
+            groups.setdefault((int((x+288)//48),int((z+382)//48)),[]).extend(tri)
+            far.setdefault((int((x+288)//96),int((z+382)//96)),[]).extend(tri)
+        for v in far.values():
+            rough=simplify(v,1.4)
+            if len(rough):batches.append((119,mat,rough))
+    elif model in (1,50,57,60,100):
         for i in range(0,len(vertices),3):
             tri=vertices[i:i+3]
             x=sum(v[0] for v in tri)/3
@@ -140,12 +156,13 @@ for (model,mat),vertices in parts.items():
     else:
         groups[0]=vertices
     for v in groups.values():
-        if model in (1,50,100):
-            coarse=simplify(v,.28)
+        if model in (1,50,100,113):
+            coarse=simplify(v,.28 if model!=113 else .45)
             if len(coarse):
-                batches.append(({1:90,50:91,100:102}[model],mat,coarse))
+                batches.append(({1:90,50:91,100:102,113:114}[model],mat,coarse))
         batches.extend((model,mat,v[i:i+60000]) for i in range(0,len(v),60000))
-assert len(batches)<=4096 and max(len(polar.walls),len(front.walls),len(obstacles),len(town.walls))<=600
+print('batches',len(batches))
+assert len(batches)<=6144 and max(len(polar.walls),len(front.walls),len(obstacles),len(town.walls))<=600 and len(island.walls)<=1400
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:
     f.write(struct.pack(order+'3I',0x424d330a,len(names),len(batches)))
@@ -155,13 +172,14 @@ with target.open('wb') as f:
         f.write(struct.pack(order+'3I',model,mat,len(vertices)))
         f.write(np.asarray(vertices,dtype=order+'f4').tobytes())
     # Per arena: half width in metres, obstacles, roof undersides, then the walk graph.
-    for cover,roofs,extent in ((obstacles,yard_roofs,64),(front.walls,front.roofs,64),(polar.walls,polar.roofs,48),(town.walls,town.roofs,96)):
+    for cover,roofs,extent in ((obstacles,yard_roofs,64),(front.walls,front.roofs,64),(polar.walls,polar.roofs,48),(town.walls,town.roofs,96),(island.walls,island.roofs,288)):
         assert len(roofs)<=48
         f.write(struct.pack(order+'2I',extent,len(cover)))
         for bounds in cover:f.write(struct.pack(order+'5f',*bounds))
         f.write(struct.pack(order+'I',len(roofs)))
         for bounds in roofs:f.write(struct.pack(order+'5f',*bounds))
-        navigation.bake(f,order,cover,extent)
+        if extent==288:navigation.bake(f,order,cover,extent,grid=2,land=lambda x,z:island.land(x,z,.03))
+        else:navigation.bake(f,order,cover,extent)
     navigation.loadout(f,order)
     # Alternate takes for each sound event. Same order as enum Sound in src/sound.hpp.
     sounds=[f'shot{i}' for i in range(6)]+['tail0','tail1','tail2','far','whiz']

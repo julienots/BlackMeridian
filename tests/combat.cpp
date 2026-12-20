@@ -171,7 +171,8 @@ static void expandedRules(){
     CHECK(menu.triad());press(menu,Right);CHECK(menu.royale());press(menu,Right);
     CHECK(menu.mode==Mode::Powers&&menu.teams()&&menu.powers());press(menu,Right);
     CHECK(menu.elements()&&menu.teams()&&menu.powers());press(menu,Right);CHECK(menu.control());press(menu,Right);
-    CHECK(menu.battle()&&menu.teams()&&menu.botCount()==botLimit&&menu.side(8)==0&&menu.side(9)==1);press(menu,Right);
+    CHECK(menu.battle()&&menu.teams()&&menu.botCount()==legion&&menu.side(8)==0&&menu.side(9)==1);press(menu,Right);
+    CHECK(menu.grand()&&menu.royale()&&menu.botCount()==botLimit&&menu.mapIndex()==4);press(menu,Right);
     CHECK(!menu.match());
     press(menu,Down);press(menu,Down);
     CHECK(menu.row==3);
@@ -414,6 +415,9 @@ static void lobbyAndPowers(){
     CHECK(lobby.screen==Screen::Title&&lobby.battle()&&lobby.mapIndex()==3&&lobby.minutes==20);
     press(lobby,B);
     press(lobby,Down);press(lobby,A);
+    CHECK(lobby.screen==Screen::Title&&lobby.grand()&&lobby.minutes==15);
+    press(lobby,B);
+    press(lobby,Down);press(lobby,A);
     CHECK(lobby.lobbyPanel);
     for(int i=0;i<12;i++){
         press(lobby,i%3?Right:Left);
@@ -421,7 +425,7 @@ static void lobbyAndPowers(){
         CHECK(lobby.loadout[0]!=lobby.loadout[1]&&lobby.loadout[0]<powerCount&&lobby.loadout[1]<powerCount);
     }
     unsigned chosen[2]={lobby.loadout[0],lobby.loadout[1]};
-    press(lobby,B);press(lobby,Up);press(lobby,Up);press(lobby,Up);press(lobby,A);
+    press(lobby,B);press(lobby,Up);press(lobby,Up);press(lobby,Up);press(lobby,Up);press(lobby,A);
     CHECK(lobby.screen==Screen::Title&&lobby.mode==Mode::Powers);
     lobby.xp=1234;
     press(lobby,A);
@@ -776,9 +780,49 @@ static void clockRules(){
            g.step,g.points[0],g.points[1]);
 }
 // Grande bataille: 10 vs 10, kill streaks, radar, mortar, dust, streak lost on death.
+// Grand Royale: 32 players on the island, the plane, the fall, loot, storm phases, a full match.
+static void grandRules(){
+    Game g;g.mode=Mode::Grand;g.minutes=4;press(g,A);
+    CHECK(g.grand()&&g.royale()&&g.island()&&g.botCount()==31&&g.sky==1&&g.feet.y>170&&g.owned==(1u<<9)&&g.gun==9);
+    CHECK(g.arena().total>40000&&g.arena().size==288);
+    unsigned live=0,indoor=0;
+    for(auto& k:g.loot)if(k.live){++live;indoor+=g.ceilingAt(k.pos)<20;CHECK(g.shore(k.pos));}
+    CHECK(live>=80&&indoor>=40);
+    for(int i=0;i<g.botCount();i++)CHECK(g.shore(g.bots[i].pos)&&g.bots[i].hp>0);
+    // Jump, fall, open the canopy, land on the island without a scratch.
+    for(int i=0;i<60;i++)g.tick({},dt);
+    press(g,A);CHECK(g.sky==2);
+    bool canopy=false;
+    for(int i=0;i<6000&&g.sky;i++){g.eye.pitch=-1.2f;g.tick({},dt);canopy|=g.sky==3;}
+    CHECK(canopy&&!g.sky&&g.hp==100&&g.shore(g.feet));
+    // Walking onto a weapon takes it, better rarity upgrades it.
+    Vec at=g.feet;
+    g.loot[0]={at,6,3,true};
+    g.tick({},dt);
+    CHECK((g.owned&(1u<<6))&&g.gun==6&&g.tier[6]==3&&!g.loot[0].live&&g.lootNotice);
+    g.loot[1]={at,6,1,true};unsigned before=g.reserve[6];
+    g.tick({},dt);
+    CHECK(g.tier[6]==3&&g.reserve[6]>before);
+    // The sea stops the player.
+    Game s;s.mode=Mode::Grand;press(s,A);s.sky=0;s.feet={0,0,14+312*.9f};
+    Input walk{};walk.pad.ly=32767;s.eye.yaw=0;
+    for(int i=0;i<900;i++){s.hp=100;s.eye.yaw=0;s.tick(walk,dt);}
+    CHECK(s.shore(s.feet));
+    // A whole four-minute match: phases close, the circle shrinks, bots fight and stay on land.
+    unsigned phases=0;float smallest=1e9f;
+    for(int i=0;i<4*3600+10&&g.screen==Screen::Playing;i++){
+        g.hp=100;
+        g.tick({},dt);
+        if(g.phase>phases)phases=g.phase;
+        smallest=fminf(smallest,g.radius());
+        if(i%600==0)for(int j=0;j<g.botCount();j++)if(g.bots[j].hp>0)CHECK(g.shore(g.bots[j].pos));
+    }
+    CHECK(phases==6&&smallest<1&&g.survivors()<20);
+    printf("Grand Royale: plane, fall, canopy, loot, sea, 6 phases, %u survivors of 32, %u loot (%u indoors)\n",g.survivors(),live,indoor);
+}
 static void battleRules(){
     Game g;g.mode=Mode::Battle;g.map=3;g.minutes=20;press(g,A);
-    CHECK(g.battle()&&g.botCount()==19&&g.duration()==72000&&g.side(8)==0&&g.side(9)==1&&g.ally(3)&&!g.ally(12));
+    CHECK(g.battle()&&g.botCount()==legion&&g.duration()==72000&&g.side(8)==0&&g.side(9)==1&&g.ally(3)&&!g.ally(12));
     Vec f=g.eye.forward();f.y=0;f=f*(1/f.length());
     for(int i=9;i<19;i++){auto& b=g.bots[i];b.pos=g.arena().node(g.arena().nearest(g.feet+f*30));b.hp=100;b.respawn=0;}
     g.kills=3;g.tick({},dt);
@@ -805,6 +849,7 @@ int main(){
     arsenal();
     clockRules();
     battleRules();
+    grandRules();
     rules();
     expandedRules();
     frontRules();

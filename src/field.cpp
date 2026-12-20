@@ -22,12 +22,12 @@ Matrix turn(float yaw,float pitch,float roll){
     Matrix d{{q,r,0,0, -r,q,0,0, 0,0,1,0, 0,0,0,1}};
     return a*b*d;
 }
-Matrix lens(float fov){
-    const float f=1/tanf(.5f*fov),z=300.f/(300.f-.025f);
+Matrix lens(float fov,float far){
+    const float f=1/tanf(.5f*fov),z=far/(far-.025f);
     return {{f*9/16,0,0,0, 0,f,0,0, 0,0,z,1, 0,0,-.025f*z,0}};
 }
-Matrix Camera::view(float fov,bool sky) const {
-    return lens(fov)*turn(0,0,-roll)*turn(0,-pitch)*turn(-yaw)*move(sky?Vec{}:pos*-1);
+Matrix Camera::view(float fov,bool sky,float far) const {
+    return lens(fov,far)*turn(0,0,-roll)*turn(0,-pitch)*turn(-yaw)*move(sky?Vec{}:pos*-1);
 }
 
 static bool loadData(FILE* f,Scene& s,void* scratch){
@@ -68,15 +68,15 @@ static bool loadData(FILE* f,Scene& s,void* scratch){
         if(p.model>=maxModels)return false;
         // A distant tile immediately precedes its detailed mesh. Share bounds
         // so both passes agree on the transition, even at grazing angles.
-        if(i&&((p.model==1&&s.parts[i-1].model==90)||(p.model==50&&s.parts[i-1].model==91)||(p.model==100&&s.parts[i-1].model==102)))
+        if(i&&((p.model==1&&s.parts[i-1].model==90)||(p.model==50&&s.parts[i-1].model==91)||(p.model==100&&s.parts[i-1].model==102)||(p.model==113&&s.parts[i-1].model==114)))
             s.bounds[i-1]=s.bounds[i];
-        unsigned parent=p.model==57||p.model==91?50:p.model==90?1:p.model==102?100:p.model;
+        unsigned parent=p.model==57||p.model==91?50:p.model==90?1:p.model==102?100:p.model==114?113:p.model;
         s.next[i]=s.first[parent];
         s.first[parent]=i+1;
     }
     static_assert(sizeof(Cover)==20);
     for(auto& arena:s.maps){
-        if(fread(&arena.size,4,1,f)!=1||arena.size<32||arena.size>128||
+        if(fread(&arena.size,4,1,f)!=1||arena.size<32||arena.size>320||
            fread(&arena.wallCount,4,1,f)!=1||arena.wallCount>maxWalls||
            fread(arena.walls,20,arena.wallCount,f)!=arena.wallCount||
            fread(&arena.roofCount,4,1,f)!=1||arena.roofCount>maxRoofs||
@@ -99,7 +99,7 @@ void Scene::flushGlows() const {
     // Smoke first so that flames shine through it.
     for(int mode=2;mode>=1;mode--){
         renderAdditive(mode);
-        for(unsigned i=0;i<glowCount;i++)if(glows[i].dark==(mode==2))show(109,glows[i].transform,glows[i].gain,0);
+        for(unsigned i=0;i<glowCount;i++)if(glows[i].dark==(mode==2))show(glows[i].model,glows[i].transform,glows[i].gain,0);
     }
     renderAdditive(0);
     glowCount=0;
@@ -118,15 +118,17 @@ void Scene::show(unsigned model,const Matrix& matrix,Vec gain,float haze,bool cu
     for(unsigned link=first[model];link;link=next[link-1]){
             unsigned i=link-1;
             if(cull&&!bounds[i].visible(matrix))continue;
-            if(model==1||model==50||model==100){
+            if(model==1||model==50||model==100||model==113){
                 // Use a shared depth slightly biased towards the near face of each tile.
                 const float* m=matrix.m;
                 Vec n{m[3],m[7],m[11]};
                 const auto& b=bounds[i];
                 float radius=fabsf(n.x)*b.half.x+fabsf(n.y)*b.half.y+fabsf(n.z)*b.half.z;
                 float depth=n.dot(b.center)+m[15]-radius*.4f;
-                bool coarse=parts[i].model==90||parts[i].model==91||parts[i].model==102;
+                bool coarse=parts[i].model==90||parts[i].model==91||parts[i].model==102||parts[i].model==114;
                 if(parts[i].model==57?depth>13:coarse!=(depth>17))continue;
+                // The island fades into the haze; past 320 m nothing is drawn.
+                if(model==113&&depth>320)continue;
             }
             ++draws;submitted+=parts[i].count/3;
             renderPart(i,matrix,gain,haze);

@@ -1,6 +1,7 @@
 #include "field.hpp"
 #include "sound.hpp"
 #include <cstdio>
+#include <cstring>
 namespace bm {
 constexpr float dt=1.f/60;
 constexpr unsigned settings[]={0,1,2,3,5,4}; // Map stays one tap up from Mode.
@@ -8,6 +9,7 @@ static unsigned settingSlot(unsigned row){
     for(unsigned i=0;i<6;i++)if(settings[i]==row)return i;
     return 0;
 }
+static float approach(float a,float b,float by){return a+limit(b-a,-by,by);}
 const Look looks[weaponCount]={
     {2,3,{0,.005f,0},1.98f,-.43f,{},{0,-.234f,0},Action::Magazine,1,1,1,Shot0,22},
     {20,3,{0,.005f,-.158f},1.67f,-.36f,{0,0,-.047f},{0,-.234f,0},Action::Magazine,1.10f,1.08f,1.14f,Shot1,-1},
@@ -214,6 +216,122 @@ void Game::callStrike(unsigned count,float spread){
     }
     play(Radio);
 }
+bool Game::shore(Vec p) const {
+    if(!island())return true;
+    float dz=p.z-14,q=sqrtf((p.x/228)*(p.x/228)+(dz/312)*(dz/312)),t=atan2f(p.x,dz);
+    float e=1+.10f*sinf(3*t+.7f)+.07f*sinf(5*t+2.1f)+.04f*sinf(8*t+.3f);
+    return q<e-.004f;
+}
+// Grand Royale: the plane, the free fall, the canopy. No weapon until the feet touch down.
+void Game::skyDive(Pad p,unsigned edge){
+    eye.yaw+=axis(p.rx)*dt*3;
+    eye.pitch=limit(eye.pitch+axis(p.ry)*dt*2,-1.45f,1.f);
+    float s=sinf(eye.yaw),c=cosf(eye.yaw);
+    Vec path{axis(p.lx),0,axis(p.ly)};
+    Vec wish{path.x*c+path.z*s,0,path.z*c-path.x*s};
+    if(sky==1){
+        ++planeTime;
+        feet=planeAt();velocity=planeDir*45;
+        if((edge&A)||float(planeTime)*.75f>860){
+            sky=2;velocity=planeDir*24;velocity.y=-2;
+            play(Gust,{1.2f});play(Cloth,{1.3f});
+        }
+    }else{
+        float speed=sky==2?20:9;
+        float sink=sky==2?-20-22*fmaxf(0,-eye.pitch):-5.5f;
+        velocity.x=approach(velocity.x,wish.x*speed,sky==2?.09f:.06f);
+        velocity.z=approach(velocity.z,wish.z*speed,sky==2?.09f:.06f);
+        velocity.y=approach(velocity.y,sink,sky==2?.35f:.9f);
+        feet=feet+velocity*dt;
+        feet.x=limit(feet.x,-32*extent()+.6f,32*extent()-.6f);
+        feet.z=limit(feet.z,14-44*extent()+.6f,14+44*extent()-.6f);
+        float floor=floorAt(feet,feet.y+.02f);
+        if(sky==2&&feet.y-floor<80){sky=3;play(Cloth,{1.5f,0,.7f});play(Gear,{1.2f,0,.7f});dip+=.04f;}
+        if(sky==3&&step%50==0)play(Gust,{.5f,0,1.3f});
+        if(!shore(feet)&&feet.y<30){
+            // Blown back over the beach rather than into the sea.
+            Vec in=Vec{0,0,14}-feet;in.y=0;in=in*(1/fmaxf(in.length(),1));
+            velocity.x=in.x*9;velocity.z=in.z*9;
+        }
+        if(feet.y<=floor){
+            if(!shore(feet))feet=arena().node(arena().nearest(feet));
+            feet.y=floor;velocity={};sky=0;grounded=true;
+            play(Sound(Land0+unsigned(surface(feet))),{.9f});play(Gear,{1.2f});dip+=.03f;
+            ammo=weapons[gun].capacity;
+        }
+    }
+    eye.roll=approach(eye.roll,-.08f*path.x,.008f);
+    eye.pos=feet+Vec{0,1.7f-dip,0};
+    dip*=.9f;
+}
+// Weapons lie on floors and in the open; walking over one takes it if it is new or better.
+void Game::scatterLoot(){
+    constexpr unsigned pool[]={0,0,1,1,2,3,3,4,5,5,6,7,8,8,9,10,0,1,3,5,8,11};
+    unsigned placed=0;
+    for(unsigned attempt=0;attempt<9000&&placed<96;attempt++){
+        // Half on the floors of the houses (the walk graph does not enter them,
+        // the roof list does), the rest in the open.
+        Vec p;
+        bool indoor=placed<48&&attempt<3000&&arena().roofCount;
+        if(indoor){
+            const auto& r=arena().roofs[random()%arena().roofCount];
+            p={r.x+(float(random()%1000)*.001f-.5f)*(r.w-1.6f),0,r.z+(float(random()%1000)*.001f-.5f)*(r.d-1.6f)};
+            if(!roomAt(p))continue;
+        }else p=arena().node(random()%arena().total);
+        bool apart=true;
+        for(unsigned k=0;k<placed&&apart;k++)apart=(loot[k].pos-p).length()>(indoor?2.5f:8.f);
+        if(!apart)continue;
+        unsigned roll=random()%100,gun=pool[random()%(sizeof pool/sizeof pool[0])];
+        unsigned char t=roll<40?0:roll<70?1:roll<88?2:roll<97?3:4;
+        if(gun==11)t=4;
+        loot[placed++]={p,(unsigned char)gun,t,true};
+    }
+}
+void Game::pickLoot(unsigned){
+    if(revive)return;
+    for(auto& k:loot){
+        if(!k.live)continue;
+        Vec d=k.pos-feet;
+        if(d.x*d.x+d.z*d.z>1.6f||fabsf(d.y)>1.5f)continue;
+        unsigned bit=1u<<k.gun;
+        const auto& w=weapons[k.gun];
+        k.live=false;
+        lootNotice=150;lootGun=k.gun|(k.tier<<8);
+        if(!(owned&bit)||k.tier>tier[k.gun]){
+            bool fresh=!(owned&bit);
+            owned|=bit;tier[k.gun]=k.tier;
+            reserve[k.gun]+=w.capacity*2;
+            if(fresh||k.gun==gun){
+                stock[gun]=ammo;gun=k.gun;ammo=w.capacity;
+                swap=17;reload=flash=burstLeft=casing=delay=0;heat=0;
+            }
+            play(Swap,{1,0,looks[k.gun].heavy,1,.04f});play(MagIn,{.9f});
+        }else{reserve[k.gun]+=w.capacity;play(Lid,{1,0,1.2f});lootGun|=1u<<16;}
+        break;
+    }
+}
+// Who fell, for the feed: the player's own kills, the player's death, the others.
+void Game::watchDeaths(){
+    if(step<=2){aliveMask=0;for(int i=0;i<botCount();i++)if(bots[i].hp>0)aliveMask|=1u<<i;feedKills=kills;}
+    bool mine=kills>feedKills;feedKills=kills;
+    if(hp<=0&&!feedDead){
+        // The nearest bot that had us in its sights.
+        int by=-1;float best=1e9f;
+        for(int i=0;i<botCount();i++)if(bots[i].hp>0&&bots[i].enemy==playerId){
+            float d=(bots[i].pos-feet).length();if(d<best){best=d;by=i;}
+        }
+        report(by,playerId);feedDead=true;placed=survivors()+1;
+    }
+    for(int i=0;i<botCount();i++){
+        bool alive=bots[i].hp>0;
+        if((aliveMask>>i&1)&&!alive)report(mine?playerId:-1,i);
+        if(alive)aliveMask|=1u<<i;else aliveMask&=~(1u<<i);
+    }
+}
+void Game::report(int killer,int victim){
+    for(int k=3;k>0;k--)feed[k]=feed[k-1];
+    feed[0]={killer,victim,0};
+}
 // A hole where the round struck: on the face it entered, or on the ground.
 void Game::mark(Vec at,const Cover* wall,Vec dir){
     unsigned char side=4;
@@ -323,7 +441,6 @@ float Game::spread() const {
     float aimed=(.00016f*heat+.0022f*moving)*still+.018f*air;
     return hip*(1-ads)+aimed*ads;
 }
-static float approach(float a,float b,float by){return a+limit(b-a,-by,by);}
 Target Game::target(int i) const {
     constexpr Target layout[count]={
         {{0,0,9},0,0},{{-3.85f,0,11},1.05f,1},{{3.45f,0,11},1.12f,2},
@@ -471,17 +588,19 @@ void Game::tick(Input in,float delta){
                 if(edge&(A|B)){lobbyPanel=false;row=0;}
                 return;
             }
-            if(edge&(Up|Down))lobbyRow=(lobbyRow+((edge&Up)?7:1))%8;
+            if(edge&(Up|Down))lobbyRow=(lobbyRow+((edge&Up)?8:1))%9;
             if(edge&A){
                 switch(lobbyRow){
-                    case 0:screen=Screen::Title;row=0;if(mode==Mode::Powers||mode==Mode::Elements||battle())mode=Mode::Free;break;
+                    case 0:screen=Screen::Title;row=0;if(mode==Mode::Powers||mode==Mode::Elements||battle()||grand())mode=Mode::Free;break;
                     case 1:screen=Screen::Title;row=0;mode=Mode::Powers;break;
                     case 2:screen=Screen::Title;row=0;mode=Mode::Elements;break;
                     // The big one: 10 vs 10 over the old harbour, twenty minutes by default.
                     case 3:screen=Screen::Title;row=0;mode=Mode::Battle;map=3;minutes=20;break;
-                    case 4:lobbyPanel=true;row=0;break;
-                    case 5:mode=Mode::Range;begin(false,p.buttons);break;
-                    case 6:begin(true,p.buttons);break;
+                    // 32 players on the island, fifteen minutes of storm by default.
+                    case 4:screen=Screen::Title;row=0;mode=Mode::Grand;minutes=15;break;
+                    case 5:lobbyPanel=true;row=0;break;
+                    case 6:mode=Mode::Range;begin(false,p.buttons);break;
+                    case 7:begin(true,p.buttons);break;
                     default:quit=true;
                 }
             }
@@ -509,24 +628,25 @@ void Game::tick(Input in,float delta){
             do {
                 slot=(slot+((edge&Up)?5:1))%6;
                 row=settings[slot];
-            }while((!match()&&(row==2||row==5))||(mode==Mode::Range&&row==4));
+            }while((!match()&&(row==2||row==5))||((mode==Mode::Range||grand())&&row==4));
         }
         if(edge&(Left|Right)){
             bool back=edge&Left;
             if(row==0){
-                constexpr Mode cycle[]={Mode::Free,Mode::Teams,Mode::Last,Mode::Triad,Mode::Royale,Mode::Powers,Mode::Elements,Mode::Control,Mode::Battle,Mode::Range,Mode::Explore};
+                constexpr Mode cycle[]={Mode::Free,Mode::Teams,Mode::Last,Mode::Triad,Mode::Royale,Mode::Powers,Mode::Elements,Mode::Control,Mode::Battle,Mode::Grand,Mode::Range,Mode::Explore};
                 constexpr unsigned n=sizeof cycle/sizeof cycle[0];
                 for(unsigned i=0;i<n;i++)if(mode==cycle[i]){
                     mode=cycle[(i+(back?n-1:1))%n];break;
                 }
             }
-            if(row==4&&mode!=Mode::Range){
+            if(row==4&&mode!=Mode::Range&&!grand()){
                 // Quai, Ligne de Cendre, Vieux Port, Crête polaire: the old shortcuts still land
                 // on the trenches (right) and the ridge (left).
-                constexpr unsigned order[mapCount]={0,1,3,2};
+                // The island (map 4) belongs to the Grand Royale and is not in this cycle.
+                constexpr unsigned order[4]={0,1,3,2};
                 unsigned at=0;
-                while(order[at]!=map)++at;
-                map=order[(at+(back?mapCount-1:1))%mapCount];
+                while(at<3&&order[at]!=map)++at;
+                map=order[(at+(back?3:1))%4];
             }
             if(row==1)gun=(gun+(back?weaponCount-1:1))%weaponCount;
             if(row==2)difficulty=(difficulty+(back?3:1))%4;
@@ -895,9 +1015,14 @@ void Game::update(Pad p,unsigned edge){
     if(notice)--notice;
     if(match()&&!review)streaks();
     if(swap)--swap;
+    if(grand()&&sky){skyDive(p,edge);return;}
+    if(grand()){pickLoot(edge);watchDeaths();if(lootNotice)--lootNotice;}
+    for(auto& f:feed)if(f.age<999)++f.age;
     if(elements()&&!review)cast(p,edge);
-    else if((edge&(Y|Left|Right))&&!swap&&!review){
-        stock[gun]=ammo;gun=(gun+((edge&Left)?weaponCount-1:1))%weaponCount;ammo=stock[gun];
+    else if((edge&(Y|Left|Right))&&!swap&&!review&&(owned&~(1u<<gun)&((1u<<weaponCount)-1))){
+        stock[gun]=ammo;
+        do gun=(gun+((edge&Left)?weaponCount-1:1))%weaponCount;while(!(owned&(1u<<gun)));
+        ammo=stock[gun];
         play(Cloth,{1.3f});play(Swap,{1,0,looks[gun].heavy,1,.07f});
         swap=17;reload=flash=burstLeft=casing=delay=0;heat=0;
     }
@@ -1092,6 +1217,7 @@ void Game::update(Pad p,unsigned edge){
             else{feet.z=w.z+copysignf(b,z);velocity.z=0;}
         };
         for(unsigned i=0;i<arena().wallCount;i++)collide(arena().walls[i]);
+        if(!shore(feet)){feet.x=old.x;feet.z=old.z;velocity.x=velocity.z=0;}
         if(review){
             feet.x=limit(feet.x,-10,10);
             feet.z=limit(feet.z,-4,16);
@@ -1224,15 +1350,21 @@ void Game::draw(Text text) const {
     else if(title&&trenches())camera={{-.5f,1.67f,-3.6f},-.24f,.045f};
     else if(title&&town())camera={{4,1.7f,-2},-.35f,.06f};
     else if(title)camera={{1.21f,1.52f,2.43f},-1.10f,-.19f};
+    else if(title&&island())camera={{-6,1.7f,-8},.2f,.05f};
     if(title)camera.roll=0;
-    else if(active){Vec drift=sway();camera.yaw+=drift.x;camera.pitch+=drift.y;}
+    else if(grand()&&sky==1){
+        // In the plane: a chase view behind and above it, free to look around.
+        camera.pos=planeAt()-eye.forward()*34+Vec{0,6,0};
+    }
+    else if(active&&!sky){Vec drift=sway();camera.yaw+=drift.x;camera.pitch+=drift.y;}
     else if(active&&shake){
         float k=shake*.0012f;
         camera.pitch+=k*sinf(step*1.93f);camera.yaw+=k*.8f*sinf(step*2.71f);
     }
     const auto& w=weapons[gun];
     float fov=title?.78f:1.05f-w.zoom*ads+fovKick*(1-ads);
-    Matrix vp=camera.view(fov);
+    // The island is seen from the plane: a far plane that reaches across it.
+    Matrix vp=camera.view(fov,false,island()&&!title?(camera.pos.y>26?6000.f:520.f):300.f);
     auto flare=[&](Vec at,float size,Vec gain,float spin,bool dark=false){
         scene.glow(scaled(vp*move(at)*turn(camera.yaw,camera.pitch,camera.roll+spin),size),gain,dark);
     };
@@ -1266,6 +1398,21 @@ void Game::draw(Text text) const {
                 scene.show(53,vp*move({eye.pos.x+phase-6,5-.66f*phase,eye.pos.z+phase*.38f}),light);
             }
         }
+    }else if(island()){
+        // Late afternoon over the island: warm light, a long haze that swallows the horizon.
+        Vec sun{light.x*1.04f,light.y*.98f,light.z*.9f};
+        // The sky sits at the very back of the depth range, behind the sea 1.4 km away.
+        Matrix dome=camera.view(fov,true);
+        for(int k=0;k<4;k++)dome.m[4*k+2]=.99999f*dome.m[4*k+3];
+        scene.show(0,dome,Vec{light.x*.95f,light.y*.9f,light.z*.86f},0);
+        Matrix skirt=camera.view(fov,true)*Matrix{{200,0,0,0, 0,200,0,0, 0,0,200,0, 0,0,0,1}};
+        for(int k=0;k<4;k++)skirt.m[4*k+2]=.99998f*skirt.m[4*k+3];
+        scene.show(120,skirt,{.78f,.71f,.63f},0);
+        float drift=fmodf(step*.006f,14.f);
+        float haze=camera.pos.y>26?-.0016f:-.0032f;
+        scene.show(115,vp*move({drift,0,drift*.4f}),sun,haze);
+        if(camera.pos.y>26)scene.show(119,vp,sun,haze,true);
+        else scene.show(113,vp,sun,-.0042f,true);
     }else if(town()){
         // A rainy morning over the old harbour: grey sky, wet and darker streets, haze.
         scene.show(0,camera.view(fov,true),Vec{light.x*.62f,light.y*.68f,light.z*.78f},0);
@@ -1283,9 +1430,48 @@ void Game::draw(Text text) const {
             if(dx*dx+dz*dz>1.0f)scene.show(66,base,post.tint(),.002f);
         }
     }
+    if(!title&&grand()){
+        // The storm: a violet curtain on the circle, glowing at its foot and fading upward.
+        Matrix wall=vp*move({center.x,-2,center.z});
+        for(int k=0;k<3;k++){wall.m[k]*=ring;wall.m[8+k]*=ring;wall.m[4+k]*=140;}
+        scene.glow(wall,Vec{.5f,.16f,.8f}*(.75f+.08f*sinf(step*.05f)),false,116);
+        if(sky==1)scene.show(117,vp*move(planeAt())*turn(atan2f(-planeDir.x,-planeDir.z)),light*1.1f,-.0032f);
+        if(sky==3){
+            // The lines meet above and behind the head, so they frame the view instead of crossing it.
+            Vec behind{-sinf(eye.yaw)*.45f,0,-cosf(eye.yaw)*.45f};
+            scene.show(118,vp*move(feet+behind+Vec{0,2.05f,0})*turn(eye.yaw)*turn(0,0,eye.roll*2),light*1.15f,0);
+        }
+        // Loot: the weapon turning above the floor, a beam in the colour of its rarity.
+        constexpr Vec hue[5]={{.55f,.55f,.55f},{.25f,.85f,.3f},{.25f,.55f,1},{.7f,.3f,1},{1,.66f,.18f}};
+        // A weapon model is 5 000 to 17 000 triangles: only the two nearest, within 15 m.
+        int nearest[2]={-1,-1};float gap[2]={15,15};
+        for(int i=0;i<96;i++){
+            if(!loot[i].live)continue;
+            float far=(loot[i].pos-camera.pos).length();
+            if(far<gap[0]){gap[1]=gap[0];nearest[1]=nearest[0];gap[0]=far;nearest[0]=i;}
+            else if(far<gap[1]){gap[1]=far;nearest[1]=i;}
+        }
+        for(int i=0;i<96;i++){
+            const auto& k=loot[i];
+            if(!k.live)continue;
+            Vec d=k.pos-camera.pos;float far=d.length();
+            if(far>110||d.dot(camera.forward())<-2)continue;
+            if(i==nearest[0]||i==nearest[1]){
+                const Look& look=looks[k.gun];
+                Matrix m=vp*move(k.pos+Vec{0,.55f+.06f*sinf(step*.05f+k.pos.x),0})*turn(step*.02f+k.pos.z)*move({0,0,look.back});
+                scene.show(look.body,m,light*1.15f,0);
+                if(k.gun<6)scene.show(24,m,light,0);
+                scene.show(look.part,m,light*1.1f,0);
+            }
+            Matrix beam=scaled(vp*move(k.pos+Vec{0,1.6f,0})*turn(camera.yaw),1.f);
+            beam.m[0]*=.35f;beam.m[1]*=.35f;beam.m[2]*=.35f;beam.m[4]*=3.4f;beam.m[5]*=3.4f;beam.m[6]*=3.4f;
+            scene.glow(beam,hue[k.tier]*(.35f+.04f*k.tier));
+            flare(k.pos+Vec{0,.08f,0},1.2f,hue[k.tier]*.3f,step*.01f);
+        }
+    }
     if(!title&&royale()&&!review){
         for(int k=0;k<5;k++)if(!(collected&(1u<<k)))scene.show(56,vp*move(supplies[k]),light);
-        for(int i=0;i<60;i++){
+        if(!grand())for(int i=0;i<60;i++){
             float a=i*.104719755f;
             Vec p=center+Vec{radius()*sinf(a),0,radius()*cosf(a)};
             if(fabsf(p.x)<32*extent()&&fabsf(p.z-14)<44*extent())scene.show(52,vp*move(p),{1.3f,.87f,.95f},0);
@@ -1553,7 +1739,7 @@ void Game::draw(Text text) const {
             held({0,.04f,0},.09f,Vec{.12f,.2f,.32f}*flicker,step*.02f);
         }
     }
-    if(screen!=Screen::Title&&!revive&&!holster&&!elements()){
+    if(screen!=Screen::Title&&!revive&&!holster&&!elements()&&!sky){
         Matrix p=lens(1.02f-.14f*ads);
         for(unsigned i=2;i<16;i+=4)p.m[i]*=.35f;
         float hip=1-ads;
@@ -1818,7 +2004,22 @@ void Game::draw(Text text) const {
             rect(1084,40,126,180,base);
             rect(1090,48,114,164,{.14f,.17f,.18f});
             float scale=1.75f/extent(),origin=130+14*scale;
-            for(unsigned j=0;j<arena().wallCount;j++){
+            if(island()){
+                // The island: the coast as a dotted line, the houses from the roof list.
+                for(int k=0;k<72;k++){
+                    float t=k*.0872665f,e=1+.10f*sinf(3*t+.7f)+.07f*sinf(5*t+2.1f)+.04f*sinf(8*t+.3f);
+                    rect(1147+scale*228*e*sinf(t)-1,origin-scale*(14+312*e*cosf(t))-1,2,2,{.45f,.62f,.55f});
+                }
+                for(unsigned j=0;j<arena().roofCount;j++){
+                    const auto& c=arena().roofs[j];
+                    rect(1147+scale*(c.x-c.w*.5f),origin-scale*(c.z+c.d*.5f),fmaxf(2,c.w*scale),fmaxf(2,c.d*scale),{.5f,.53f,.52f});
+                }
+                if(sky==1)for(int k=-8;k<=8;k++){
+                    Vec p=Vec{0,0,14}+planeDir*(k*52.f);
+                    rect(1146+scale*p.x,origin-1-scale*p.z,2,2,paper);
+                }
+            }
+            for(unsigned j=0;j<arena().wallCount&&!island();j++){
                 const auto& c=arena().walls[j];
                 if(fabsf(c.x)>32*extent()-.5f||fabsf(c.z-14)>44*extent()-1)continue;
                 // A big map keeps its radar to the buildings: one draw per wall adds up.
@@ -1888,12 +2089,13 @@ void Game::draw(Text text) const {
     }
     char line[80];
     if(title){
-        if(town())label(105,86,1,amber,english?"OLD HARBOUR   /   192 x 264 M   /   SOLO":"VIEUX PORT   /   192 x 264 M   /   SOLO");
+        if(island())label(105,86,1,amber,english?"MERIDIAN ISLAND   /   576 x 792 M   /   32 PLAYERS":"ÎLE DE MERIDIAN   /   576 x 792 M   /   32 JOUEURS");
+        else if(town())label(105,86,1,amber,english?"OLD HARBOUR   /   192 x 264 M   /   SOLO":"VIEUX PORT   /   192 x 264 M   /   SOLO");
         else label(105,86,1,amber,polar()?(english?"POLAR RIDGE   /   96 x 132 M   /   SOLO":"CRÊTE POLAIRE   /   96 x 132 M   /   SOLO"):trenches()?(english?"ASH LINE   /   128 x 176 M   /   SOLO":"LIGNE DE CENDRE   /   128 x 176 M   /   SOLO"):english?"QUAY 07 XL   /   128 x 176 M   /   SOLO":"QUAI 07 XL   /   128 x 176 M   /   SOLO");
         label(101,111,4,white,"BLACK MERIDIAN");
         const char* labels[]={"MODE","ARME","NIVEAU","LANGUE","CARTE","DURÉE","MODE","WEAPON","SKILL","LANGUAGE","MAP","TIME"};
-        const char* modes[]={"MÊLÉE","ÉQUIPES 6 VS 6","ÉLIMINATION","STAND DE TIR","EXPLORATION","3 DUOS","MINI ROYALE","DOMINATION","POUVOIRS","ÉLÉMENTS","BATAILLE 10 VS 10",
-                             "FREE FOR ALL","TEAMS 6 VS 6","LAST STANDING","FIRING RANGE","EXPLORE","3 DUOS","MINI ROYALE","DOMINATION","POWERS","ELEMENTS","BATTLE 10 VS 10"};
+        const char* modes[]={"MÊLÉE","ÉQUIPES 6 VS 6","ÉLIMINATION","STAND DE TIR","EXPLORATION","3 DUOS","MINI ROYALE","DOMINATION","POUVOIRS","ÉLÉMENTS","BATAILLE 10 VS 10","GRAND ROYALE",
+                             "FREE FOR ALL","TEAMS 6 VS 6","LAST STANDING","FIRING RANGE","EXPLORE","3 DUOS","MINI ROYALE","DOMINATION","POWERS","ELEMENTS","BATTLE 10 VS 10","GRAND ROYALE"};
         const char* levels[]={"RECRUE","RÉGULIER","VÉTÉRAN","ÉLITE","ROOKIE","REGULAR","VETERAN","ELITE"};
         const char* rules[]={"11 BOTS   /   15 ÉLIMINATIONS   /   90 S","BLEUS CONTRE ROUGES   /   30 ÉLIMS   /   120 S",
                              "UNE VIE   /   DERNIER SURVIVANT   /   90 S","7 CIBLES   /   SCORE LIBRE   /   60 S",
@@ -1904,6 +2106,7 @@ void Game::draw(Text text) const {
                              "6 VS 6   /   LB RB POUVOIRS   /   DOUBLE SAUT",
                              "SANS ARMES   /   FEU FOUDRE GLACE   /   6 VS 6",
                              "10 VS 10   /   75 ÉLIMS   /   SÉRIES : RADAR, MORTIER",
+                             "32 JOUEURS   /   ÎLE DE MERIDIAN   /   DERNIER EN VIE",
                              "11 BOTS   /   15 KILLS   /   90 S","BLUE VS RED   /   30 KILLS   /   120 S",
                              "ONE LIFE   /   LAST ONE ALIVE   /   90 S","7 TARGETS   /   SCORE ATTACK   /   60 S",
                              "NO BOTS   /   NO TIME LIMIT   /   START FOR MAP",
@@ -1912,14 +2115,15 @@ void Game::draw(Text text) const {
                              "6 VS 6    /    HOLD A B C    /    60 POINTS",
                              "6 VS 6   /   LB RB POWERS   /   DOUBLE JUMP",
                              "NO GUNS   /   FIRE LIGHTNING ICE   /   6 VS 6",
-                             "10 VS 10   /   75 KILLS   /   STREAKS: RADAR, MORTAR"};
-        int modeIndex=unsigned(mode)+(english?11:0);
+                             "10 VS 10   /   75 KILLS   /   STREAKS: RADAR, MORTAR",
+                             "32 PLAYERS   /   MERIDIAN ISLAND   /   LAST ALIVE"};
+        int modeIndex=unsigned(mode)+(english?12:0);
         int offset=english?6:0;
         char clock[24];
         snprintf(clock,sizeof clock,"%u MIN",minutes);
         const char* preset=explore()?(english?"UNLIMITED":"LIBRE"):!match()?"1 MIN":!minutes?"EXPRESS":clock;
         const char* values[]={modes[modeIndex],w.name,match()?levels[(english?4:0)+difficulty]:"-",
-                              english?"ENGLISH":"FRANÇAIS",town()?(english?"OLD HARBOUR":"VIEUX PORT"):polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):(english?"QUAY 07 XL":"QUAI 07 XL"),preset};
+                              english?"ENGLISH":"FRANÇAIS",island()?(english?"MERIDIAN ISLAND":"ÎLE DE MERIDIAN"):town()?(english?"OLD HARBOUR":"VIEUX PORT"):polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):(english?"QUAY 07 XL":"QUAI 07 XL"),preset};
         for(unsigned i:settings){
             int y=214+47*settingSlot(i);
             unsigned color=i==row?ink:((!match()&&(i==2||i==5))||(i==4&&mode==Mode::Range))?0xff64747b:white;
@@ -1954,7 +2158,7 @@ void Game::draw(Text text) const {
         return;
     }
     if(!active){
-        label(84,150,2,amber,town()?(english?"OLD HARBOUR   /   TOWN":"VIEUX PORT   /   VILLE"):polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):english?"07   /   INDUSTRIAL DOCK":"07   /   QUAI INDUSTRIEL");
+        label(84,150,2,amber,island()?(english?"MERIDIAN ISLAND   /   GRAND ROYALE":"ÎLE DE MERIDIAN   /   GRAND ROYALE"):town()?(english?"OLD HARBOUR   /   TOWN":"VIEUX PORT   /   VILLE"):polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):english?"07   /   INDUSTRIAL DOCK":"07   /   QUAI INDUSTRIEL");
         label(80,202,5,white,screen==Screen::Title?"BLACK MERIDIAN":screen==Screen::Pause?"PAUSE":english?"RESULTS":"RÉSULTATS");
         if(screen==Screen::Pause){
             if(control()&&!review)for(int i=0;i<3;i++){
@@ -1988,7 +2192,8 @@ void Game::draw(Text text) const {
                     unsigned tmp=order[j];order[j]=order[j-1];order[j-1]=tmp;
                 }
             const char* names[botLimit+1]={"RIVE","BRUME","SUIE","SILEX","FALAISE","NORD","GIVRE","FOUDRE","AMBRE","SABLE","ECHO",
-                                           "CENDRE","ORAGE","LICHEN","BASALTE","TOURBE","RAFALE","GRANIT","HOULE",english?"YOU":"TOI"};
+                                           "CENDRE","ORAGE","LICHEN","BASALTE","TOURBE","RAFALE","GRANIT","HOULE","ROCHE","SEL",
+                                           "ARGILE","VALLON","GALET","AUBE","CRÊTE","FJORD","LANDE","MISTRAL","PRAIRIE","TORRENT",english?"YOU":"TOI"};
             label(784,97,1,amber,english?"RANK   OPERATOR         KILLS":"RANG   OPÉRATEUR        ÉLIMS");
             unsigned rank=1;
             // Twelve lines at most; in the battle the player keeps the last one if lower.
@@ -2012,6 +2217,10 @@ void Game::draw(Text text) const {
             }else if(teams()){
                 unsigned a=teamScore(true),b=teamScore(false);
                 snprintf(line,sizeof line,"%s    %u - %u",a==b?draw:a>b?win:defeat,a,b);
+            }else if(grand()){
+                unsigned top=hp>0?survivors():placed;
+                snprintf(line,sizeof line,english?"%s   TOP %u / %d   %u KILLS":"%s   TOP %u / %d   %u ÉLIMS",
+                         top==1?(english?"ROYAL VICTORY":"VICTOIRE ROYALE"):defeat,top,botCount()+1,kills);
             }else if(last()){
                 snprintf(line,sizeof line,"%s   /   %u PTS",hp<=0?defeat:survivors()==1?win:draw,score);
             }else snprintf(line,sizeof line,"%s   %u / %d   %u PTS",rank==1?win:defeat,rank,botCount()+1,score);
@@ -2037,10 +2246,50 @@ void Game::draw(Text text) const {
                 }
             }
         }
-        if(royale()){
-            bool danger=exposed(feet);
+        if(grand()){
+            // Players left, the circle, and when the storm moves next.
+            float total=float(duration()),t=float(step)/total;
+            float next=phase<6?.10f+.14f*float(phase):1.f,shrinking=phase?.10f+.14f*float(phase-1)+.07f:0;
+            bool closing=phase&&t<shrinking;
+            unsigned wait=unsigned(((closing?shrinking:next)-t)*total/60);
+            snprintf(line,sizeof line,english?"%u ALIVE   /   RING %u M   /   %s %u:%02u":"%u EN VIE   /   ZONE %u M   /   %s %u:%02u",
+                     survivors(),unsigned(radius()+.5f),closing?(english?"CLOSING":"FERMETURE"):(english?"STORM IN":"TEMPÊTE DANS"),wait/60,wait%60);
+            label(640-int(strlen(line))*5,92,1,amber,line);
+            if(sky==1){
+                label(560,300,3,white,english?"A   JUMP":"A   SAUTER");
+                label(548,350,1,amber,english?"STEER THE FALL WITH THE LEFT STICK":"STICK GAUCHE POUR DIRIGER LA CHUTE");
+            }else if(sky){
+                snprintf(line,sizeof line,english?"ALTITUDE %u M":"ALTITUDE %u M",unsigned(fmaxf(0,feet.y)));
+                label(566,560,2,white,line);
+                label(sky==3?572:536,596,1,amber,sky==3?(english?"CANOPY OPEN":"VOILE OUVERTE"):(english?"LOOK DOWN TO DIVE":"REGARDE EN BAS POUR PIQUER"));
+            }
+            if(lootNotice){
+                const char* tiers[]={"COMMUN","PEU COMMUN","RARE","ÉPIQUE","LÉGENDAIRE","COMMON","UNCOMMON","RARE","EPIC","LEGENDARY"};
+                constexpr uint32_t colours[5]={0xffc8c8c8,0xff5cdc66,0xff4f9dff,0xffc070ff,0xffffb02e};
+                unsigned g=lootGun&255,t=(lootGun>>8)&255;
+                snprintf(line,sizeof line,"%s %s   %s",(lootGun>>16)?(english?"AMMO":"MUNITIONS"):"+",weapons[g].name,tiers[t+(english?5:0)]);
+                label(640-int(strlen(line))*10,470,2,colours[t],line);
+            }
+            for(int k=0;k<4;k++){
+                const auto& f=feed[k];
+                if(f.age>420)continue;
+                const char* names[]={"RIVE","BRUME","SUIE","SILEX","FALAISE","NORD","GIVRE","FOUDRE","AMBRE","SABLE","ECHO",
+                                     "CENDRE","ORAGE","LICHEN","BASALTE","TOURBE","RAFALE","GRANIT","HOULE","ROCHE","SEL",
+                                     "ARGILE","VALLON","GALET","AUBE","CRÊTE","FJORD","LANDE","MISTRAL","PRAIRIE","TORRENT"};
+                const char* you=english?"YOU":"TOI";
+                const char* who=f.killer==playerId?you:f.killer>=0?names[f.killer]:(english?"STORM":"TEMPÊTE");
+                const char* lost=f.victim==playerId?you:names[f.victim];
+                if(f.killer<0&&f.victim!=playerId)snprintf(line,sizeof line,english?"%s IS OUT":"%s ÉLIMINÉ",lost);
+                else snprintf(line,sizeof line,"%s  >  %s",who,lost);
+                label(40,380+22*k,1,f.killer==playerId||f.victim==playerId?amber:white,line);
+            }
+        }
+        if(royale()&&!grand()){
             snprintf(line,sizeof line,english?"RING %u M":"ZONE %u M",unsigned(radius()+.5f));
             label(592,92,1,amber,line);
+        }
+        if(royale()){
+            bool danger=exposed(feet)&&!sky;
             if(protectionNotice)label(489,505,2,0xff75ffbd,english?"ARMOR +40 HP":"PROTECTION +40 PV");
             if(danger){
                 float a=atan2f(center.x-feet.x,center.z-feet.z)-eye.yaw;
@@ -2122,7 +2371,7 @@ void Game::drawLobby(Text text) const {
     rect(88,204,372,6,{.16f,.2f,.22f});
     rect(88,204,372.f*(xp%1000)/1000,6,gold);
     if(!lobbyPanel){
-        for(unsigned i=0;i<8;i++)rect(84,226+i*38,380,34,i==lobbyRow?Vec{.96f,.678f,.259f}:Vec{.092f,.127f,.144f});
+        for(unsigned i=0;i<9;i++)rect(84,224+i*35,380,31,i==lobbyRow?Vec{.96f,.678f,.259f}:Vec{.092f,.127f,.144f});
     }else{
         for(unsigned i=0;i<2;i++)rect(84,232+i*58,380,50,i==(row&1)?Vec{.96f,.678f,.259f}:Vec{.092f,.127f,.144f});
         rect(84,358,380,168,{.07f,.1f,.115f});
@@ -2143,14 +2392,14 @@ void Game::drawLobby(Text text) const {
     snprintf(line,sizeof line,english?"LEVEL %u        %u XP":"NIVEAU %u        %u XP",level,xp);
     label(90,178,1,white,line);
     if(!lobbyPanel){
-        const char* fr[]={"JOUER","MODE POUVOIRS","MODE ÉLÉMENTS","GRANDE BATAILLE","ÉQUIPEMENT","STAND DE TIR","INSPECTION","QUITTER"};
-        const char* en[]={"PLAY","POWERS MODE","ELEMENTS MODE","GREAT BATTLE","LOADOUT","FIRING RANGE","INSPECTION","QUIT"};
-        const char* hintFr[]={"MODE, CARTE, ARME ET NIVEAU","6 VS 6, LB RB, DOUBLE SAUT","SANS ARMES : FEU, FOUDRE, GLACE","10 VS 10 AU VIEUX PORT, 20 MIN","DEUX POUVOIRS POUR LB ET RB",
+        const char* fr[]={"JOUER","MODE POUVOIRS","MODE ÉLÉMENTS","GRANDE BATAILLE","GRAND ROYALE","ÉQUIPEMENT","STAND DE TIR","INSPECTION","QUITTER"};
+        const char* en[]={"PLAY","POWERS MODE","ELEMENTS MODE","GREAT BATTLE","GRAND ROYALE","LOADOUT","FIRING RANGE","INSPECTION","QUIT"};
+        const char* hintFr[]={"MODE, CARTE, ARME ET NIVEAU","6 VS 6, LB RB, DOUBLE SAUT","SANS ARMES : FEU, FOUDRE, GLACE","10 VS 10 AU VIEUX PORT, 20 MIN","32 JOUEURS, SAUT, BUTIN, TEMPÊTE","DEUX POUVOIRS POUR LB ET RB",
                               "SEPT CIBLES, 60 SECONDES","ÉQUIPEMENT DE LA SENTINELLE","RETOUR À AURORA"};
-        const char* hintEn[]={"MODE, MAP, WEAPON AND SKILL","6 VS 6, LB RB, DOUBLE JUMP","NO GUNS: FIRE, LIGHTNING, ICE","10 VS 10 IN THE OLD HARBOUR, 20 MIN","TWO POWERS FOR LB AND RB",
+        const char* hintEn[]={"MODE, MAP, WEAPON AND SKILL","6 VS 6, LB RB, DOUBLE JUMP","NO GUNS: FIRE, LIGHTNING, ICE","10 VS 10 IN THE OLD HARBOUR, 20 MIN","32 PLAYERS, DROP, LOOT, STORM","TWO POWERS FOR LB AND RB",
                               "SEVEN TARGETS, 60 SECONDS","THE SENTINEL'S GEAR","BACK TO AURORA"};
-        for(unsigned i=0;i<8;i++)text(104,235+i*38,2,i==lobbyRow?ink:white,english?en[i]:fr[i]);
-        text(92,538,1,amber,english?hintEn[lobbyRow]:hintFr[lobbyRow]);
+        for(unsigned i=0;i<9;i++)text(104,231+i*35,2,i==lobbyRow?ink:white,english?en[i]:fr[i]);
+        text(92,544,1,amber,english?hintEn[lobbyRow]:hintFr[lobbyRow]);
     }else{
         for(unsigned i=0;i<2;i++){
             bool on=i==(row&1);

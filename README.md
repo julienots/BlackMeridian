@@ -1,8 +1,23 @@
 # BLACK MERIDIAN • J3
 
-FPS solo sur Vieux Port, Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTAG sous Aurora. La validation sur console appartient au propriétaire. L'exécutable homebrew est non signé. Utiliser uniquement une console déjà préparée, hors Xbox Live.
+FPS solo sur l'Île de Meridian, Vieux Port, Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTAG sous Aurora. La validation sur console appartient au propriétaire. L'exécutable homebrew est non signé. Utiliser uniquement une console déjà préparée, hors Xbox Live.
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
+
+## Grand Royale à 32 sur l'Île de Meridian • 0.5.0
+
+Dans le salon, **Grand Royale** lance une partie à 32 joueurs (toi et 31 bots) sur une nouvelle carte, l'**Île de Meridian** : 576 × 792 m de jeu, environ 0,23 km² de terre, onze fois le Quai 07 et plus de quatre fois le Vieux Port. Ce n'est pas la taille de l'île de Fortnite (plusieurs km²) : la 360, sa mémoire et le format du graphe de marche (65 000 cellules) fixent la limite actuelle.
+
+- **Le saut** : la partie commence dans un avion qui traverse l'île sur un cap au hasard. **A** pour sauter, stick gauche pour diriger la chute, regarder vers le bas pour piquer. La voile s'ouvre seule à 80 m, puis on plane jusqu'au sol sans dégâts. On ne peut pas tirer avant d'avoir touché le sol.
+- **Le butin** : on commence avec le pistolet AIGUILLE 15. 96 armes sont posées sur l'île, dont la moitié sur les planchers des maisons, chacune avec un faisceau à la couleur de sa rareté : commun, peu commun, rare, épique ou légendaire. Chaque niveau ajoute 10 % de dégâts. Marcher dessus prend l'arme, une meilleure rareté remplace la tienne, un doublon donne des munitions. Y ne fait défiler que les armes que tu possèdes.
+- **La tempête** : six phases. La zone attend, puis se referme sur un nouveau cercle tiré au hasard à l'intérieur du précédent (430, 250, 150, 90, 48, 20 m, puis 0). Un mur violet la matérialise. L'écran affiche les survivants, le rayon et le temps avant la prochaine fermeture.
+- **Sept lieux-dits** : Port-aux-Sels (port, quais, bateaux), Bourg-Meridian (place, église, dix maisons), Base Orion (hangars, casernes, conteneurs, miradors, héliport), Le Phare, Ferme du Pic (grange, silos, champs), Les Pins (cabanes en forêt) et La Carrière. Trente bâtiments où entrer, des routes de terre, 420 arbres, 70 rochers, une plage et un lagon tout autour.
+- **Fil des éliminations** à gauche, classement final « TOP n / 32 » et « VICTOIRE ROYALE » pour le dernier en vie.
+- **Réalisme** : les balles tombent avec la distance, selon la vitesse de bouche de chaque arme (environ 30 cm à 200 m pour un fusil, bien plus pour un pistolet). La brume avale l'horizon, la mer est animée et se fond dans la brume vue d'avion, et le soleil de fin d'après-midi baigne l'île.
+
+Durée par défaut : 15 minutes, réglable de 1 à 60 minutes.
+
+![Grand Royale : l'avion, la voile au-dessus de Bourg-Meridian, Port-aux-Sels, la tempête](docs/qa/050/royale.jpg)
 
 ## Grande bataille 10 contre 10 • 0.4.9
 
@@ -205,7 +220,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.9.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.5.0.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 

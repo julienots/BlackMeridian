@@ -7,6 +7,7 @@ layout(location=1) out vec4 light;
 layout(push_constant) uniform View { mat4 transform; vec4 factor; } pc;
 void main(){
     vec4 clip=pc.transform*vec4(position,1.0);
-    light=vec4(tint*pc.factor.rgb,clamp((clip.w-4.0)*pc.factor.a,0.0,0.78));
+    // A negative haze fades all the way into the fog (the island's horizon).
+    light=vec4(tint*pc.factor.rgb,clamp((clip.w-4.0)*abs(pc.factor.a),0.0,pc.factor.a<0.0?1.0:0.78));
     uv=coordinates; gl_Position=clip;
 }

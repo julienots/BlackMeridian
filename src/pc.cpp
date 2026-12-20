@@ -116,7 +116,7 @@ bool capture(const bm::Theme& theme) {
     return true;
 }
 
-bool durationRun=false,lobbyRun=false,weaponRun=false,buildingRun=false,townRun=false,elementRun=false,battleRun=false;
+bool durationRun=false,lobbyRun=false,weaponRun=false,buildingRun=false,townRun=false,elementRun=false,battleRun=false,grandRun=false;
 bool snapshot(int index,bool combat=false,bool review=false,bool modes=false,bool tour=false,bool front=false,bool polar=false,bool arsenal=false,bool patrol=false){
     static uint32_t pixels[bm::height][bm::width];
     glReadPixels(0,0,bm::width,bm::height,GL_BGRA,GL_UNSIGNED_BYTE,pixels);
@@ -131,6 +131,7 @@ bool snapshot(int index,bool combat=false,bool review=false,bool modes=false,boo
     else if(index>=0&&townRun)snprintf(path,sizeof path,"ville-%02d.bmp",index+1);
     else if(index>=0&&elementRun)snprintf(path,sizeof path,"elements-%02d.bmp",index+1);
     else if(index>=0&&battleRun)snprintf(path,sizeof path,"bataille-%02d.bmp",index+1);
+    else if(index>=0&&grandRun)snprintf(path,sizeof path,"royale-%02d.bmp",index+1);
     else if(index>=0)snprintf(path,sizeof path,patrol?"patrol-%02d.bmp":arsenal?"arsenal-%02d.bmp":polar?"polar-%02d.bmp":front?"front-%02d.bmp":tour?"tour-%02d.bmp":modes?"modes-%02d.bmp":review?"temoin-%02d.bmp":combat?"match-%02d.bmp":"quai-%02d.bmp",index+1);
     else snprintf(path,sizeof path,combat?"battle-menu-%d.bmp":"menu-%d.bmp",-index);
     return SDL_SaveBMP(screen,path)==0;
@@ -245,7 +246,7 @@ void frontFrame(bm::Game& game,int n){
         game.eye=views[n];
         game.feet={game.eye.pos.x,0,game.eye.pos.z};
     }else if(n==6){
-        press(bm::Start);press(bm::B);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);
+        press(bm::Start);press(bm::B);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);
     }else if(n==7){
         press(bm::A);
         for(int i=0;i<80;i++)game.tick({},1.f/60);
@@ -286,7 +287,7 @@ void polarFrame(bm::Game& game,int n){
         game.eye=views[n];
         game.feet={game.eye.pos.x,0,game.eye.pos.z};
     }else if(n==6){
-        press(bm::Start);press(bm::B);press(bm::Left);press(bm::Left);press(bm::Left);
+        press(bm::Start);press(bm::B);press(bm::Left);press(bm::Left);press(bm::Left);press(bm::Left);
     }else if(n==7){
         press(bm::A);
         bm::Input walk{};walk.pad.ly=32767;
@@ -319,6 +320,61 @@ void patrolFrame(bm::Game& game,int n){
     game.fps=0;
 }
 // Salon, loadout, Pouvoirs mode and the new movement, one state per capture.
+// Grand Royale: the plane, the fall, the canopy, the island's places, loot, the storm.
+void grandFrame(bm::Game& game,int n){
+    bm::Input none{};
+    auto press=[&](uint16_t key){bm::Input in{};in.pad.buttons=key;game.tick(in,1.f/60);game.tick(none,1.f/60);};
+    auto stand=[&](float x,float z,float yaw,float pitch){
+        game.feet={x,0,z};game.velocity={};game.sky=0;game.grounded=true;game.hp=100;game.revive=0;
+        game.eye.yaw=yaw;game.eye.pitch=pitch;
+        for(int i=0;i<3;i++){game.hp=100;game.feet.x=x;game.feet.z=z;game.eye.yaw=yaw;game.eye.pitch=pitch;game.tick(none,1.f/60);}
+    };
+    if(n==0){
+        bm::Game fresh;fresh.screen=bm::Screen::Lobby;game=fresh;
+        for(int k=0;k<4;k++)press(bm::Down);
+        press(bm::A);
+    }else if(n==1){
+        press(bm::A);
+        game.eye.pitch=-.25f;
+        for(int i=0;i<240;i++)game.tick(none,1.f/60);
+    }else if(n==2){
+        press(bm::A);
+        bm::Input dive{};dive.pad.ly=32767;
+        for(int i=0;i<150;i++){game.eye.pitch=-1.1f;game.tick(dive,1.f/60);}
+    }else if(n==3){
+        bm::Input steer{};steer.pad.ly=20000;
+        for(int i=0;i<2400&&game.sky&&game.sky!=3;i++){game.eye.pitch=-1.1f;game.tick(steer,1.f/60);}
+        for(int i=0;i<120&&game.sky;i++){game.eye.pitch=-.35f;game.tick(steer,1.f/60);}
+    }else if(n==4)stand(-6,-6,0,.02f);
+    else if(n==5)stand(20,-246,.15f,.02f);
+    else if(n==6)stand(110,150,0,.04f);
+    else if(n==7)stand(-20,262,0,.25f);
+    else if(n==8)stand(150,-90,0,.05f);
+    else if(n==9){
+        // In front of the nearest live loot.
+        int best=0;float near=1e9f;
+        for(int k=0;k<96;k++)if(game.loot[k].live&&game.ceilingAt(game.loot[k].pos)>50){float d=(game.loot[k].pos-bm::Vec{-6,0,22}).length();if(d<near){near=d;best=k;}}
+        bm::Vec at=game.loot[best].pos;
+        game.feet={at.x,0,at.z-3.2f};
+        bool ok=game.roomAt(game.feet);
+        if(!ok)game.feet={at.x-3.2f,0,at.z};
+        bm::Vec d=at-game.feet;
+        stand(game.feet.x,game.feet.z,atan2f(d.x,d.z),-.3f);
+    }else if(n==10){
+        // Storm: three quarters through phase two, standing outside the circle.
+        game.step=unsigned(game.duration()*(.10f+.14f+.05f));
+        for(int i=0;i<2;i++)game.tick(none,1.f/60);
+        bm::Vec out=game.center+bm::Vec{0,0,-(game.ring+25)};
+        if(!game.shore(out))out=game.center+bm::Vec{game.ring+25,0,0};
+        bm::Vec d=game.center-out;
+        stand(out.x,out.z,atan2f(d.x,d.z),.08f);
+    }else if(n==11){
+        game.step=game.duration()-1;game.tick(none,1.f/60);game.tick(none,1.f/60);
+    }
+    printf("Royale %d: sky %u y %.0f feet %.0f %.0f ring %.0f phase %u alive %u owned %x loot0 %u\n",n+1,game.sky,game.feet.y,game.feet.x,game.feet.z,
+           game.ring,game.phase,game.survivors(),game.owned,unsigned(game.loot[0].live));
+    game.fps=0;
+}
 // Grande bataille: 10 vs 10 at the old harbour, all twenty on screen, mortar, radar, dust, score.
 void battleFrame(bm::Game& game,int n){
     bm::Input none{};
@@ -717,7 +773,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
         float dt=float(now-previous)/float(SDL_GetPerformanceFrequency());
         previous=now;
         if(replay){
-            if(battleRun)battleFrame(game,index);else if(durationRun)durationFrame(game,index);else if(elementRun)elementFrame(game,index);else if(townRun)townFrame(game,index);else if(buildingRun)buildingFrame(game,index);else if(weaponRun)weaponFrame(game,index);else if(lobbyRun)lobbyFrame(game,index);else if(patrol)patrolFrame(game,index);else if(arsenal)arsenalFrame(game,index);else if(polar)polarFrame(game,index);else if(front)frontFrame(game,index);else if(tour)tourFrame(game,index);else if(modes)modeFrame(game,index);else if(review)reviewFrame(game,index);else if(combat)combatFrame(game,index);else replayFrame(game,index);
+            if(grandRun)grandFrame(game,index);else if(battleRun)battleFrame(game,index);else if(durationRun)durationFrame(game,index);else if(elementRun)elementFrame(game,index);else if(townRun)townFrame(game,index);else if(buildingRun)buildingFrame(game,index);else if(weaponRun)weaponFrame(game,index);else if(lobbyRun)lobbyFrame(game,index);else if(patrol)patrolFrame(game,index);else if(arsenal)arsenalFrame(game,index);else if(polar)polarFrame(game,index);else if(front)frontFrame(game,index);else if(tour)tourFrame(game,index);else if(modes)modeFrame(game,index);else if(review)reviewFrame(game,index);else if(combat)combatFrame(game,index);else replayFrame(game,index);
             if(polar&&(!game.polar()||(index>=6&&!game.control())||
                (index==9&&game.screen!=bm::Screen::Pause)||(index==10&&game.screen!=bm::Screen::Score))){
                 fprintf(stderr,"Unexpected Polar state at frame %d\n",index+1);
@@ -741,7 +797,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
             printf("Frame: %u draws %u triangles, texture bytes=%u, mesh bytes=%u\n",
                    bm::scene.draws,bm::scene.submitted,bm::scene.imageBytes,bm::scene.triangles*96);
             ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review,modes,tour,front,polar,arsenal,patrol);
-            if(!ok||index==(battleRun?7:durationRun?4:elementRun?8:townRun?7:buildingRun?7:weaponRun?25:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
+            if(!ok||index==(grandRun?12:battleRun?7:durationRun?4:elementRun?8:townRun?7:buildingRun?7:weaponRun?25:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
         }
         SDL_GL_SwapWindow(window);
     }
@@ -772,7 +828,8 @@ int main(int argc,char** argv){
     elementRun=argc==2&&!strcmp(argv[1],"--elements");
     durationRun=argc==2&&!strcmp(argv[1],"--duration");
     battleRun=argc==2&&!strcmp(argv[1],"--battle");
-    const bool patrol=battleRun||durationRun||lobbyRun||weaponRun||buildingRun||townRun||elementRun||(argc==2&&!strcmp(argv[1],"--patrol"));
+    grandRun=argc==2&&!strcmp(argv[1],"--grand");
+    const bool patrol=grandRun||battleRun||durationRun||lobbyRun||weaponRun||buildingRun||townRun||elementRun||(argc==2&&!strcmp(argv[1],"--patrol"));
     const bool arsenal=argc==2&&!strcmp(argv[1],"--arsenal");
     const bool polar=argc==2&&!strcmp(argv[1],"--polar");
     const bool front=argc==2&&!strcmp(argv[1],"--front");

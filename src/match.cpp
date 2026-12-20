@@ -131,7 +131,26 @@ void Game::startMatch(){
         constexpr Vec positions[]={{-23,0,9},{0,0,14},{23,0,19}};
         for(int i=0;i<3;i++)posts[i].cell=arena().nearest(scale(positions[i]));
     }
-    if(royale()){
+    if(grand()){
+        // The plane crosses the island on a random heading; everyone jumps from it.
+        float a=float(random()%6283)*.001f;
+        planeDir={sinf(a),0,cosf(a)};
+        planeFrom=Vec{0,0,14}-planeDir*430;
+        planeTime=0;sky=1;
+        feet=planeAt();velocity={};
+        eye.pos=feet+Vec{0,1.7f,0};eye.yaw=atan2f(planeDir.x,planeDir.z);eye.pitch=-.35f;
+        centerCell=arena().nearest({0,0,14});
+        center=ringFrom=ringTo=arena().node(centerCell);
+        ring=ringStart=ringEnd=430;phase=0;
+        owned=1u<<9;gun=9;
+        for(auto& t:tier)t=0;
+        scatterLoot();
+        // Supply crates fall near the first circle.
+        for(int i=0;i<5;i++){
+            float b=float(random()%6283)*.001f,r=60+float(random()%160);
+            supplies[i]=arena().node(arena().nearest(center+Vec{r*sinf(b),0,r*cosf(b)}));
+        }
+    }else if(royale()){
         feet=arena().node(arena().nearest(scale({-2,0,-21})));
         eye.pos=feet+Vec{0,1.7f,0};
         centerCell=arena().nearest({0,0,14});
@@ -143,7 +162,19 @@ void Game::startMatch(){
         {-16,0,33},{0,0,29},{16,0,31},{-24,0,24},{24,0,25},{7,0,39}};
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
-        Vec start=triad()?pairs[i]:teams()?squads[i%squad]:last()?scattered[i]:spawns[i];
+        Vec start=triad()?pairs[i]:teams()?squads[i%squad]:last()?scattered[i%squad]:spawns[i%squad];
+        if(grand()){
+            // They have already landed: spread over the island, at least 40 m apart.
+            for(int attempt=0;attempt<40;attempt++){
+                start=arena().node(random()%arena().total);
+                bool apart=true;
+                for(int j=0;j<i&&apart;j++)apart=squared(bots[j].pos-start)>1600;
+                if(apart)break;
+            }
+            b.cell=b.next=arena().nearest(start);b.goal=random()%arena().total;
+            b.pos=arena().node(b.cell);b.yaw=float(random()%628)*.01f;b.cooldown=60+random()%54;
+            continue;
+        }
         if(battle()){
             // Ten a side: our nine around the south squad posts, their ten in the north.
             int k=i<9?i:i-9;
@@ -159,11 +190,15 @@ void Game::startMatch(){
 bool Game::shotAtRivals(Vec dir,float distance,unsigned pellet,bool final){
     int target=-1;
     bool head=false,legs=false;
+    // Real rounds fall: half g t squared over the flight at the weapon's muzzle velocity.
+    constexpr float muzzle[weaponCount]={880,400,820,400,850,880,900,850,800,360,420,60};
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
         if(b.respawn||ally(i))continue;
         for(int j=0;j<3;j++){
             Vec delta=b.pos+Vec{0,j==0?1.66f:j==1?1.22f:.55f,0}-eye.pos;
+            float flight=delta.length()/muzzle[gun];
+            delta.y+=4.9f*flight*flight;
             float along=delta.dot(dir);
             if(along<=0||along>=distance)continue;
             Vec offset=delta-dir*along;
@@ -181,7 +216,7 @@ bool Game::shotAtRivals(Vec dir,float distance,unsigned pellet,bool final){
     b.stagger=6;
     const auto& w=weapons[gun];
     float loss=limit((distance-w.range)/w.range*.35f,0,w.pellets>1?.75f:.45f);
-    b.hp-=int(weapons[gun].power*(head?3.f:legs?.75f:1.f)*(1-loss)*through);
+    b.hp-=int(weapons[gun].power*(head?3.f:legs?.75f:1.f)*(1-loss)*through*(1+.1f*tier[gun]));
     b.heard=132;b.memory=feet;
     // Badly hurt, a bot breaks off and falls back ten metres away from the shooter, once.
     if(b.hp>0&&b.hp<45&&!b.retreated){
@@ -210,8 +245,29 @@ void Game::collect(Vec pos,int& health,bool player){
     }
 }
 // One damage pulse per second outside the ring. No regeneration in the storm.
+// Six phases: hold, then the storm closes on a new circle inside the last one.
+void Game::closeRing(){
+    constexpr float radii[]={430,250,150,90,48,20,0};
+    float total=float(duration()),t=float(step)/total;
+    unsigned k=0;
+    while(k<6&&t>=.10f+.14f*float(k))++k;
+    if(k!=phase){
+        phase=k;
+        ringFrom=ringTo;ringStart=radii[k-1];ringEnd=radii[k];
+        float room=(ringStart-ringEnd)*.8f,a=float(random()%6283)*.001f,r=room*sqrtf(float(random()%1000)*.001f);
+        centerCell=arena().nearest(ringFrom+Vec{r*sinf(a),0,r*cosf(a)});
+        ringTo=arena().node(centerCell);
+        if(phase>1)play(Ready);
+    }
+    if(!phase){ring=radii[0];center=ringFrom;return;}
+    float shrink=limit((t-(.10f+.14f*float(phase-1)))/.07f,0,1);
+    ring=ringStart+(ringEnd-ringStart)*shrink;
+    center=ringFrom+(ringTo-ringFrom)*shrink;
+}
 bool Game::storm(){
+    if(grand())closeRing();
     if(step%60)return false;
+    if(grand()&&sky)return finished();
     if(exposed(feet)){
         hp-=step<duration()-900?12:25;
         rest=90;

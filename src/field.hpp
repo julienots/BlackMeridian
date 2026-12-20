@@ -17,13 +17,13 @@ struct Matrix { float m[16]; };
 Matrix operator*(const Matrix& a,const Matrix& b);
 Matrix move(Vec p);
 Matrix turn(float yaw,float pitch=0,float roll=0);
-Matrix lens(float fov);
+Matrix lens(float fov,float far=300);
 struct Vertex { Vec position, color; float u,v; };
 struct Primitive { unsigned model, texture, count; };
 struct Cover {float x,z,w,d,height;};
-constexpr unsigned maxWalls=600,maxBatches=4096,weaponCount=12,maxRoofs=48,maxModels=128,mapCount=4;
-// Room for the 10 vs 10 battle; the other modes keep eleven bots (squad).
-constexpr int botLimit=19,playerId=botLimit,squad=11;
+constexpr unsigned maxWalls=1400,maxBatches=6144,weaponCount=12,maxRoofs=48,maxModels=128,mapCount=5;
+// Room for the 32-player Grand Royale; the battle uses nineteen, the other modes eleven (squad).
+constexpr int botLimit=31,playerId=botLimit,squad=11,legion=19;
 struct Bounds { Vec center,half; bool visible(const Matrix&) const; };
 constexpr unsigned maxCells=65000;
 struct Point {float x,z; uint16_t links[8];};
@@ -48,12 +48,12 @@ struct Scene {
     bool load(const char* path="assets/field.bin");
     void show(unsigned model,const Matrix& transform,Vec gain={1,1,1},float haze=.010f,bool cull=false) const;
     // Soft additive sprites (fire, sparks, glows), drawn after the opaque pass without writing depth.
-    struct Glow {Matrix transform; Vec gain; bool dark;};
+    struct Glow {Matrix transform; Vec gain; bool dark; unsigned model;};
     static constexpr unsigned maxGlows=224;
     mutable Glow glows[maxGlows]{};
     mutable unsigned glowCount{};
     // dark: the sprite darkens what is behind it instead (smoke), by the gain.
-    void glow(const Matrix& transform,Vec gain,bool dark=false) const {if(glowCount<maxGlows)glows[glowCount++]={transform,gain,dark};}
+    void glow(const Matrix& transform,Vec gain,bool dark=false,unsigned model=109) const {if(glowCount<maxGlows)glows[glowCount++]={transform,gain,dark,model};}
     void flushGlows() const;
 };
 extern Scene scene;
@@ -69,13 +69,13 @@ struct Camera {
     Vec pos{0,1.7f,0};
     float yaw=0,pitch=0,roll=0;
     Vec forward() const {return {sinf(yaw)*cosf(pitch),sinf(pitch),cosf(yaw)*cosf(pitch)};}
-    Matrix view(float fov,bool sky=false) const;
+    Matrix view(float fov,bool sky=false,float far=300) const;
 };
 struct Input {
     Pad pad{};
     float dx=0,dy=0;
 };
-enum class Mode {Free,Teams,Last,Range,Explore,Triad,Royale,Control,Powers,Elements,Battle};
+enum class Mode {Free,Teams,Last,Range,Explore,Triad,Royale,Control,Powers,Elements,Battle,Grand};
 enum class Screen {Title,Playing,Pause,Score,Lobby};
 // Abilities of the Pouvoirs mode, in the order of the loadout cycle.
 enum class Power : unsigned {Rush,Wave,Stasis,Heat,Guard};
@@ -124,10 +124,12 @@ bool loadWeapons(FILE* file);
 struct Game {
     Mode mode=Mode::Free;
     unsigned map=0;
-    unsigned mapIndex() const {return review||mode==Mode::Range?0:map;}
+    unsigned mapIndex() const {return review||mode==Mode::Range?0:mode==Mode::Grand?4:map;}
     bool trenches() const {return mapIndex()==1;}
     bool polar() const {return mapIndex()==2;}
     bool town() const {return mapIndex()==3;}
+    bool island() const {return mapIndex()==4;}
+    bool shore(Vec p) const;   // on the island's land (same curve as scripts/art/island.py)
     float extent() const {return arena().size/32.f;}
     const Arena& arena() const {return scene.maps[mapIndex()];}
     bool review=false,holster=false;
@@ -152,17 +154,38 @@ struct Game {
     unsigned points[2]{};
     void capturePosts();
     bool triad() const {return mode==Mode::Triad;}
-    bool royale() const {return mode==Mode::Royale;}
+    bool royale() const {return mode==Mode::Royale||grand();}
+    bool grand() const {return mode==Mode::Grand;}
     bool last() const {return mode==Mode::Last||royale();}
     Vec center{};
     unsigned centerCell=0;
+    // Grand Royale: a closing storm in phases, the drop from the plane, loot with rarity.
+    float ring=0;
+    Vec ringFrom{},ringTo{};
+    float ringStart=0,ringEnd=0;
+    unsigned phase=0;
+    void closeRing();
+    unsigned sky=0;            // 0 on the ground, 1 in the plane, 2 free fall, 3 under canopy
+    unsigned planeTime=0;
+    Vec planeFrom{},planeDir{};
+    Vec planeAt() const {return planeFrom+planeDir*(float(planeTime)*.75f)+Vec{0,180,0};}
+    struct Loot { Vec pos{}; unsigned char gun=0,tier=0; bool live=false; };
+    Loot loot[96]{};
+    unsigned owned=~0u;        // weapons in hand: all, except in the Grand Royale
+    unsigned char tier[weaponCount]{};
+    unsigned lootNotice=0,lootGun=0;
+    void scatterLoot();
+    void pickLoot(unsigned edge);
+    struct Feed { int killer=-1,victim=-1; unsigned age=999; };
+    Feed feed[4]{};
+    void report(int killer,int victim);
     Vec supplies[5]{};
     unsigned collected=0,protectionNotice=0;
     void collect(Vec pos,int& health,bool player);
-    float radius() const {return 58.f*extent()-(58.f*extent()-1.5f)*limit((float(step)-600)/(duration()-1500.f),0,1);}
+    float radius() const {return grand()?ring:58.f*extent()-(58.f*extent()-1.5f)*limit((float(step)-600)/(duration()-1500.f),0,1);}
     bool exposed(Vec p) const {return (p-center).length()>radius();}
     bool storm();
-    int botCount() const { return battle()?botLimit:triad()?5:squad; }
+    int botCount() const { return grand()?botLimit:battle()?legion:triad()?5:squad; }
     int side(int i) const {
         if(triad())return i==playerId?0:(i+1)/2;
         if(teams())return i<(battle()?9:5)||i==playerId?0:1;
@@ -180,7 +203,7 @@ struct Game {
     Rival bots[botLimit]{};
     unsigned random();
     unsigned maxKills() const;
-    unsigned duration() const {return timed()?minutes*3600:!match()?3600:battle()?10800:teams()||triad()?7200:royale()?6300:5400;}
+    unsigned duration() const {return timed()?minutes*3600:!match()?3600:grand()?54000:battle()?10800:teams()||triad()?7200:royale()?6300:5400;}
     void startMatch();
     void ai();
     bool shotAtRivals(Vec dir,float distance,unsigned pellet,bool final=true);
@@ -242,6 +265,11 @@ struct Game {
     Mortar shells[10]{};
     void callStrike(unsigned count,float spread);
     void streaks();
+    void skyDive(Pad p,unsigned edge);
+    unsigned aliveMask=0,feedKills=0;
+    bool feedDead=false;
+    unsigned placed=0;
+    void watchDeaths();
     void mark(Vec at,const Cover* wall,Vec dir);
     Vec sway() const;
     float through=1;   // damage left after a wall the round went through

@@ -151,3 +151,38 @@ def patina(name,base):
         base *= 1-.36*wet[:,:,None]
         base += (np.maximum(0,specks-1.28)*wet)[:,:,None]*[8,10,14]
     return base
+
+
+def nature(name):
+    """Island ground: meadow grass, beach sand, lagoon water. 512 px, tiling, original."""
+    rng = np.random.default_rng({'grass': 1717, 'sand': 1818, 'water': 1919}[name])
+    n = 512
+    def layer(sizes):
+        out = np.zeros((n, n), dtype=np.float32)
+        for size, weight in sizes:
+            small = rng.normal(size=(size, size)).astype('float32')
+            # Wrap the small grid so the bicubic upscale tiles seamlessly.
+            tiled = np.tile(small, (3, 3))
+            big = np.array(Image.fromarray(tiled).resize((3 * n, 3 * n), Image.Resampling.BICUBIC))[n:2 * n, n:2 * n]
+            out += weight * big
+        return out
+    if name == 'grass':
+        base = layer(((8, .5), (32, .35), (128, .25)))
+        blades = rng.normal(size=(n, n)).astype('float32')
+        # Short vertical streaks: blades of grass seen from above at a slant.
+        streak = sum(np.roll(blades, k, axis=0) for k in range(6)) / 6
+        v = 150 + 22 * base + 26 * streak
+        rgb = np.stack([v * .74, v * .95, v * .52], -1)
+    elif name == 'sand':
+        base = layer(((6, .4), (24, .3), (96, .2)))
+        grain = rng.normal(0, 1, (n, n))
+        y = np.arange(n)[:, None]
+        ripple = np.sin(y * 2 * np.pi / 32 + 2.2 * layer(((4, 1),))) * .5
+        v = 196 + 10 * base + 12 * grain + 9 * ripple
+        rgb = np.stack([v * 1.0, v * .93, v * .78], -1)
+    else:
+        base = layer(((8, .5), (16, .4), (64, .25)))
+        crest = np.abs(np.sin(base * 3.1))
+        v = 150 + 40 * (1 - crest) ** 6 + 14 * base
+        rgb = np.stack([v * .78, v * .96, v * 1.0], -1)
+    return Image.fromarray(np.clip(rgb, 0, 255).astype('uint8'))
