@@ -206,5 +206,5 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - Mur de tempête : modèle 116 (cylindre unité en dégradé), en additif. `Scene::glow` prend un numéro de modèle.
 - Avion 117 et voile 118, procéduraux. Le saut est l'état `sky` (1 avion, 2 chute, 3 voile), traité par `skyDive()` avant les armes.
 - Butin : `loot[96]`, rareté sur 5 niveaux, +10 % de dégâts par niveau (`tier[]`). On ne dessine que les deux armes posées les plus proches, à moins de 15 m, car une arme fait de 5 000 à 17 000 triangles. Les autres n'ont que leur faisceau.
-- Chute des balles : dans `shotAtRivals`, la cible est relevée de ½ g t², avec t égal à la distance divisée par la vitesse de bouche de l'arme. À moins de 50 m, l'écart reste de l'ordre du millimètre.
+- Chute des balles : dans `shotAtRivals`, la cible est relevée de ½ g t², avec t égal à la distance divisée par la vitesse de bouche de l'arme. À 50 m, l'écart est de 1,6 cm pour un fusil et de 9 cm pour un pistolet ; à 200 m, de 25 cm pour un fusil.
 - Mémoire : 135 Mo de maillages et 97 Mo de textures sur PC. À vérifier sur la console, qui a 512 Mo partagés.

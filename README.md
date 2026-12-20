@@ -13,7 +13,7 @@ Dans le salon, **Grand Royale** lance une partie à 32 joueurs (toi et 31 bots) 
 - **La tempête** : six phases. La zone attend, puis se referme sur un nouveau cercle tiré au hasard à l'intérieur du précédent (430, 250, 150, 90, 48, 20 m, puis 0). Un mur violet la matérialise. L'écran affiche les survivants, le rayon et le temps avant la prochaine fermeture.
 - **Sept lieux-dits** : Port-aux-Sels (port, quais, bateaux), Bourg-Meridian (place, église, dix maisons), Base Orion (hangars, casernes, conteneurs, miradors, héliport), Le Phare, Ferme du Pic (grange, silos, champs), Les Pins (cabanes en forêt) et La Carrière. Trente bâtiments où entrer, des routes de terre, 420 arbres, 70 rochers, une plage et un lagon tout autour.
 - **Fil des éliminations** à gauche, classement final « TOP n / 32 » et « VICTOIRE ROYALE » pour le dernier en vie.
-- **Réalisme** : les balles tombent avec la distance, selon la vitesse de bouche de chaque arme (environ 30 cm à 200 m pour un fusil, bien plus pour un pistolet). La brume avale l'horizon, la mer est animée et se fond dans la brume vue d'avion, et le soleil de fin d'après-midi baigne l'île.
+- **Réalisme** : les balles tombent avec la distance, selon la vitesse de bouche de chaque arme (environ 25 cm à 200 m pour un fusil, bien plus pour un pistolet). La brume avale l'horizon, la mer est animée et se fond dans la brume vue d'avion, et le soleil de fin d'après-midi baigne l'île.
 
 Durée par défaut : 15 minutes, réglable de 1 à 60 minutes.
 
