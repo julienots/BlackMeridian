@@ -191,7 +191,7 @@ int run(Video& video,const bm::Theme& theme) {
         xsdk_audio_close();
     bool vibrating=false;
     bm::Game state{};
-    state.screen=bm::Screen::Lobby;
+    state.openLobby();
     uint32_t previous = ~0u;
     unsigned frame = 0;
     uint32_t systemDraws=0;
@@ -209,8 +209,8 @@ int run(Video& video,const bm::Theme& theme) {
         if(!pad.connected&&state.screen==bm::Screen::Playing)state.screen=bm::Screen::Pause;
         state.tick({pad},dt);
         if(before!=state.screen || state.quit)
-            xsdk_log_write("Screen=%u mode=%u review=%u shots=%u quit=%u gun=%u x=%d z=%d map=%u",unsigned(state.screen),
-                unsigned(state.mode),unsigned(state.review),state.shots,unsigned(state.quit),state.gun,int(state.feet.x),int(state.feet.z),state.mapIndex());
+            xsdk_log_write("Screen=%u mode=%u review=%u shots=%u quit=%u gun=%u x=%d z=%d map=%u minutes=%u",unsigned(state.screen),
+                unsigned(state.mode),unsigned(state.review),state.shots,unsigned(state.quit),state.gun,int(state.feet.x),int(state.feet.z),state.mapIndex(),state.minutes);
         bool pulse=state.flash&&state.screen==bm::Screen::Playing&&pad.connected;
         if(vibrating!=pulse){motors(pulse);vibrating=pulse;}
         if(state.quit)break;
@@ -265,7 +265,7 @@ int run(Video& video,const bm::Theme& theme) {
 }
 
 int main() {
-    xsdk_log_write("BLACK MERIDIAN J3 0.4.7.0");
+    xsdk_log_write("BLACK MERIDIAN J3 0.4.8.0");
     if (!check("xsdk_gpu_open", xsdk_gpu_open())) return 1;
     Video video{};
     bm::Theme theme{};

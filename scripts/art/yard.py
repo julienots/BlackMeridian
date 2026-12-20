@@ -1,4 +1,5 @@
 import geometry as g
+from surfaces import panel
 from geometry import box,tube,quad,face,cable,mul,add,sin,cos,pi,CAST,WHITE,ROAD,BLUE,SHUTTER,RUST,SKY,SAND
 import numpy as np
 from random import Random
@@ -95,6 +96,9 @@ def hangar(x,z,w,d,h):
         for i in range(0,int(w),2):
             box(x-w/2+i,h*.73,z+s*(d/2+.1),.115,h*.53,.13,steel)
         box(x,h*.74,z+s*(d/2+.07),w-.32,h*.158,.08,(.105,.18,.23))
+        panel(0,x,h*.59,z+s*(d/2+.18),min(w*.23,2.46),h*.17,0,s)
+        for k in range(int(w/2)):
+            panel(14,x-w/2+1+k*2,h*.74,z+s*(d/2+.12),1.81,h*.134,0,s,.79)
     for y in (h*.67,h*.805):
         box(x,y,z-d/2-.16,w,.085,.12,zinc)
     for s in (-1,1):
@@ -142,7 +146,8 @@ def container(x,z,base,colour):
         for t in (a+.24,a+5.76):
             for h0 in (.065,2.52):
                 box(x+side*1.337,base+h0,t,.01,.079,.13,black)
-    box(x+.58,base+1.8,a-.06,.43,.22,.022,paint)
+    panel(9,x+.58,base+1.8,a-.06,.51,.47)
+    panel(8,x-.58,base+1.8,z+3.06,.51,.47,0,1)
     for i in range(5):box(x-.59,base+2.18-i*.065,a-.06,.32 if i%2 else .26,.033,.02,zinc)
 
 def barrier(x,z,w):
@@ -176,6 +181,15 @@ def tank(x,z,h):
     for side in (-1,1):
         for i in (-1,1):
             tube((x+side*.31,.78,z+2.74*i),(x+side*.31,h+.67,z+2.74*i),.046,paint,segments=6)
+    # Fuel manifests and a storm drain on the service side.
+    for s in (-1,1):
+        box(x+s*2.718,3.98,z,.08,1.1,1.54,steel)
+        panel(1,x+s*2.764,3.98,z,1.49,1.04,s,0,.88)
+        panel(8,x+1.22,1.76,z+s*2.51,.79,.64,.45,s*.893)
+    tube((x+2.75,.83,z+1.21),(x+2.75,h-.1,z+1.21),.106,steel,RUST,8)
+    for y in (1,1.45,3.14,h-.22):
+        tube((x+2.75,y,z+1.21),(x+2.75,y+.09,z+1.21),.148,paint,segments=8,caps=False)
+        box(x+2.52,y,z+1.21,.56,.05,.06,zinc)
     for i in range(3,int(h*3)):
         tube((x-.3,i/3,z+2.74),(x+.3,i/3,z+2.74),.033,steel,segments=4,caps=False)
     for i in range(12):
@@ -198,6 +212,7 @@ def wagon(x,z,c):
         tube((x,2.35,z+t-.048),(x,2.35,z+t+.048),1.276,steel,WHITE,16,caps=False)
     for s in (-1,1):
         tube((x,2.35,z+s*4.77),(x,2.35,z+s*5.13),1.25,c,CAST,20,.62,scale=2)
+        panel(1,x,2.35,z+s*5.14,.86,.75,0,s,.82)
         box(x+s*1.41,.84,z,.073,.135,9.92,paint)
         for t in (-4.1,-3,3,4.1):
             tube((x+.93*s,.43,z+t),(x+1.23*s,.43,z+t),.426,black,RUST,12)

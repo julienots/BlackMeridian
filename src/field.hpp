@@ -131,6 +131,9 @@ struct Game {
     const Arena& arena() const {return scene.maps[mapIndex()];}
     bool review=false,holster=false;
     unsigned row=0;
+    unsigned minutes=0;  // Zero keeps Express rules for short replays.
+    void openLobby(){screen=Screen::Lobby;minutes=10;}
+    bool timed() const {return minutes&&match()&&!review;}
     bool explore() const { return mode==Mode::Explore; }
     bool match() const { return mode!=Mode::Range&&!explore(); }
     bool control() const {return mode==Mode::Control;}
@@ -154,7 +157,7 @@ struct Game {
     Vec supplies[5]{};
     unsigned collected=0,protectionNotice=0;
     void collect(Vec pos,int& health,bool player);
-    float radius() const {return 58.f*extent()-(58.f*extent()-1.5f)*limit((float(step)-600)/4800,0,1);}
+    float radius() const {return 58.f*extent()-(58.f*extent()-1.5f)*limit((float(step)-600)/(duration()-1500.f),0,1);}
     bool exposed(Vec p) const {return (p-center).length()>radius();}
     bool storm();
     int botCount() const { return triad()?5:botLimit; }
@@ -175,7 +178,7 @@ struct Game {
     Rival bots[botLimit]{};
     unsigned random();
     unsigned maxKills() const;
-    unsigned duration() const {return !match()?3600:teams()||triad()?7200:royale()?6300:5400;}
+    unsigned duration() const {return timed()?minutes*3600:!match()?3600:teams()||triad()?7200:royale()?6300:5400;}
     void startMatch();
     void ai();
     bool shotAtRivals(Vec dir,float distance,unsigned pellet,bool final=true);

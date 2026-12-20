@@ -82,3 +82,7 @@ La ville, ses bâtiments, véhicules, arbres et mobilier sont générés par scr
 Pluie et souffle (rain, breath) : synthèses originales de scripts/audio/weather.py.
 
 Mode Éléments : éclat de glace et langues de feu (arsenal.py), sons flame, fireball, zap, ice et cast (scripts/audio/elements.py), créations originales.
+
+## 0.4.8 • Décors
+
+Créations originales du projet dans `scripts/art/surfaces.py` pour les lettres matricielles, les plaques, les fenêtres, les rideaux et les variations d’usure. Les intempéries s’appliquent aux scans CC0 déjà référencés ici. Géométrie supplémentaire dans `yard.py`, `front.py`, `polar.py` et `town.py`. Aucune police ni image supplémentaire téléchargée.

@@ -7,7 +7,9 @@ garden walls and barricades. World geometry is model 100; distant tiles get a co
 copy (model 102) from compile.py. Every obstacle is (x, z, width, depth, height).
 """
 from random import Random
+import numpy as np
 import geometry as g
+from surfaces import panel
 from geometry import box, tube, face, quad, cable, sin, cos, pi, CAST, WHITE, ROAD, RUST, BLUE, SHUTTER, SAND
 
 walls = []
@@ -39,8 +41,17 @@ def ground():
     step = 2
     xs = list(range(-HALF, HALF + 1, step))
     zs = list(range(NEAR, FAR + 1, step))
+    # Soft directional shade under buildings, vehicles and street furniture.
+    X,Z = np.meshgrid(xs,zs)
+    shade = np.ones_like(X,dtype=float)
+    for cx,cz,w,d,h in walls:
+        if h<.6:continue
+        near = np.maximum(0,np.maximum((cx-X-w/2)/.67,(cz-Z-d/2)/.52))
+        far = np.minimum(h,np.minimum((cx-X+w/2)/.67,(cz-Z+d/2)/.52))
+        shade = np.minimum(shade,1-.34*np.clip((far-near)*1.8,0,1))
     def col(x, z):
         v = 1 + .06 * cos(.21 * x + .37 * z) + .05 * sin(.9 * x - .4 * z) + .04 * cos(1.7 * z)
+        v *= shade[(z-NEAR)//step,(x+HALF)//step]
         return (v * .74, v * .76, v * .8)
     for z0 in zs[:-1]:
         for x0 in xs[:-1]:
@@ -80,8 +91,19 @@ def streets():
         z = rnd.uniform(NEAR + 10, FAR - 10)
         kind = rnd.random()
         if kind < .3:tube((x, 0, z), (x, .012, z), .34, (.32, .32, .32), RUST, 12, scale=.5)
-        elif kind < .6:box(x, .006, z, rnd.uniform(.8, 2.2), .004, rnd.uniform(.6, 1.6), (.3, .32, .36))
-        else:box(x, .005, z, rnd.uniform(1.2, 3.5), .004, rnd.uniform(.8, 2.4), (.42, .5, .6))
+        else:
+            # Jagged wet fringes, with a brighter strip where the sky catches the water.
+            w,d = (rnd.uniform(.8,2.2),rnd.uniform(.6,1.6)) if kind<.6 else (rnd.uniform(1.2,3.5),rnd.uniform(.8,2.4))
+            def point(i):
+                a = i*2*pi/19
+                r = .48+.083*sin(5*a+x)+.072*cos(8*a+z)
+                return (x+w*r*sin(a),.007,z+d*r*cos(a))
+            for i in range(19):
+                a,b = point(i),point(i+1)
+                c = (x,.007,z)
+                edge = (.19,.21,.23)
+                center = (.21,.23,.26) if kind<.6 else (.43,.49,.59)
+                quad(ROAD,[a,b,c,c],[edge,edge,center,center],[(u/9,v/9) for u,_,v in (a,b,c,c)])
 
 
 # ---------------------------------------------------------------- buildings
@@ -136,8 +158,8 @@ def openings(axis, fixed, a0, a1, gaps, H, t, colour, inner=None, sgn=1):
             mid, span = (lo + hi) / 2, hi - lo
             for ya, yb, col in ((y0, min(y1, 1.05), inner[0]), (max(y0, 1.05), y1, inner[1])):
                 if yb - ya < .01:continue
-                if axis == 0:box(mid, (ya + yb) / 2, fixed + sgn * (t / 2 + .01), span, yb - ya, .02, col)
-                else:box(fixed + sgn * (t / 2 + .01), (ya + yb) / 2, mid, .02, yb - ya, span, col)
+                if axis == 0:box(mid, (ya + yb) / 2, fixed + sgn * (t / 2 + .01), span, yb - ya, .02, col, CAST, 2)
+                else:box(fixed + sgn * (t / 2 + .01), (ya + yb) / 2, mid, .02, yb - ya, span, col, CAST, 2)
 
 
 def roof(cx, cz, W, D, H, pitched, colour):
@@ -197,6 +219,18 @@ def house(cx, cz, W, D, front, storeys=1, shop=False):
         g_ = gaps(length, centre, name in (front, back))
         if name == back and shop:g_ = [o if o[3] != 2.4 else (o[0],) + door for o in g_]
         openings(axis, fixed, a0, a1, g_, H, t, colour, inner, sgn)
+    # Enamel street names, brass drain collars and signs set into the street frontage.
+    nx,nz = {'N':(0,1),'S':(0,-1),'E':(1,0),'W':(-1,0)}[front]
+    fx,fz = cx+nx*W/2,cz+nz*D/2
+    if shop:
+        panel(10,fx+nx*1.41,2.63,fz+nz*1.41,1.90,.35,nx,nz,1.14)
+    else:
+        panel(6 if cz>10 else 7,fx+nx*.035,2.68,fz+nz*.035,1.28,.6,nx,nz,1.08)
+    reach=(W if nz else D)/2-.34
+    px,pz=fx+nx*.09-nz*reach,fz+nz*.09+nx*reach
+    tube((px,.14,pz),(px,3.21*storeys,pz),.073,trim,segments=6,caps=False)
+    for y in (.22,1.8,3.05):
+        tube((px,y,pz),(px,y+.08,pz),.085,stone,segments=6,caps=False)
     # Partition with a doorway, across the long side.
     if max(W, D) > 8.5:
         if W >= D:openings(1, round(cx) - .5, z0 + t, z1 - t, [(round(cz), 1.2, 0, 2.1)], H, .2, colour, inner, 1)
@@ -211,8 +245,28 @@ def house(cx, cz, W, D, front, storeys=1, shop=False):
         cover = [(cx - W * .22, cz - D * .18, 1.4, .8, .75, wood), (cx + W * .3, cz + D * .32, .6, 1.2, 1.85, (.42, .3, .2)),
                  (cx + W * .18, cz - D * .28, 1.8, .8, .8, (.3, .32, .4))]
     for x, z, w, d, h, c in cover:
-        if abs(x - cx) < W / 2 - .8 and abs(z - cz) < D / 2 - .8:solid(x, z, w, d, h, c, TIMBER if c == wood else WHITE)
-    box(cx, H - .26, cz, 1.2, .04, .14, (2.3, 2.2, 1.9))
+        if abs(x - cx) < W / 2 - .8 and abs(z - cz) < D / 2 - .8:solid(x, z, w, d, h, c, TIMBER if c == wood else CAST)
+        else:continue
+        if h>1.5:
+            # Twin doors, recessed panels, handles and a worn cornice on the cabinet.
+            box(x,h,z,w+.06,.07,d+.06,wood,TIMBER,1.3)
+            for s in (-1,1):
+                for side in (-1,1):
+                    box(x+s*w*.243,h*.51,z+side*(d/2+.018),w*.46,h-.19,.04,wood,TIMBER,1.2)
+                    box(x+s*.071,h*.54,z+side*(d/2+.056),.022,.19,.037,stone,RUST,.35)
+        elif w>1.75:
+            for j in range(3):
+                box(x+(j-1)*w/3,h-.03,z,w/3-.016,.15,d,stone,CAST,1.2,.06)
+            box(x,h+.16,z+d*.38,w,.37,.18,c,CAST,2,.08)
+        else:
+            box(x,h,z,w+.08,.087,d+.08,wood,TIMBER,1.2,.04)
+    if storeys==2:
+        box(cx,H-.09,cz,W-.38,.22,D-.38,(.66,.65,.63),CAST,3)
+    for s in (-1,1):
+        box(cx,H-.26,cz+s*(D/2-.31),W-.49,.13,.14,wood,TIMBER,2)
+        box(cx+s*(W/2-.31),H-.26,cz,.14,.13,D-.49,wood,TIMBER,2)
+    box(cx,H-.24,cz,1.36,.1,.25,trim)
+    box(cx,H-.30,cz,1.2,.04,.14,(2.3,2.2,1.9))
     if storeys == 2:
         # Upper storey: solid facade with windows, then the roof.
         y = H + .16
@@ -222,11 +276,12 @@ def house(cx, cz, W, D, front, storeys=1, shop=False):
             n = max(1, int((a1 - a0) // 3))
             for k in range(n):
                 c = a0 + (k + .5) * (a1 - a0) / n
+                tile = (12,14,15,12,13,14,12)[int(cx+cz+3*k+axis)%7]
                 if axis == 0:
-                    box(c, y + 1.6, fixed + sgn * -.13, 1.1, 1.4, .04, glass)
+                    panel(tile,c,y+1.6,fixed-sgn*.154,1.1,1.4,0,-sgn,1.15)
                     box(c, y + .85, fixed + sgn * -.2, 1.3, .06, .2, trim)
                 else:
-                    box(fixed + sgn * -.13, y + 1.6, c, .04, 1.4, 1.1, glass)
+                    panel(tile,fixed-sgn*.154,y+1.6,c,1.1,1.4,-sgn,0,1.15)
                     box(fixed + sgn * -.2, y + .85, c, .2, .06, 1.3, trim)
         if front in 'NS':
             zf = z1 if front == 'N' else z0
@@ -264,10 +319,10 @@ def facade(cx, cz, W, D, storeys):
                 c = (cx if axis == 0 else cz) - n_len / 2 + (k + .5) * n_len / n
                 for s in (-1, 1):
                     if axis == 0:
-                        box(c, y + 1.0, cz + s * (D / 2 + .01), 1.0, 1.5 if f else 2.2, .03, glass if f or k % 2 else wood)
+                        panel(12+(k+f)%4,c,y+1,cz+s*(D/2+.024),1,1.5 if f else 2.2,0,s)
                         box(c, y + .2, cz + s * (D / 2 + .08), 1.2, .06, .16, trim)
                     else:
-                        box(cx + s * (W / 2 + .01), y + 1.0, c, .03, 1.5 if f else 2.2, 1.0, glass if f or k % 2 else wood)
+                        panel(12+(k+f)%4,cx+s*(W/2+.024),y+1,c,1,1.5 if f else 2.2,s,0)
                         box(cx + s * (W / 2 + .08), y + .2, c, .16, .06, 1.2, trim)
     roof(cx, cz, W, D, H, rnd.random() < .65, colour)
 
@@ -379,7 +434,6 @@ def dumpster(x, z):
 # ---------------------------------------------------------------- the town
 def build():
     g.model = 100
-    ground()
     streets()
     houses = 0
     # Block columns either side of the avenue and the side streets, rows between cross streets.
@@ -475,6 +529,7 @@ def build():
         x, z = r * cos(a), 14 + r * 1.2 * sin(a)
         h = rnd.uniform(18, 40)
         face([(x - 40 * sin(a), 0, z + 40 * cos(a)), (x + 40 * sin(a), 0, z - 40 * cos(a)), (x, h, z), (x, h, z)], (.42, .5, .4), SAND, 6)
+    ground()
     assert len(walls) <= 600, len(walls)
     assert len(roofs) <= 48, len(roofs)
     print('town: walls', len(walls), 'roofs', len(roofs), 'walk-in houses', houses)

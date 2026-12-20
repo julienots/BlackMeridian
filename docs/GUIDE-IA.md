@@ -7,8 +7,8 @@ Ce guide s'adresse à ChatGPT, Codex, Claude ou toute autre IA à qui le propri�
 FPS solo homebrew pour **Xbox 360 RGH/JTAG sous Aurora**, avec une version PC Linux du même code. Tout est original ou CC0 : modèles, textures, sons, musique sont générés par des scripts Python du dépôt.
 
 - Dépôt : `https://github.com/julienots/BlackMeridian`
-- Branche de travail actuelle : `salon-pouvoirs-0.4` (version 0.4.3). Créer sa propre branche à partir d'elle.
-- Contenu : salon d'escouade, 9 modes (Mêlée, Équipes, Élimination, 3 Duos, Mini Royale, Pouvoirs, Domination, Stand, Exploration), 3 cartes, 12 armes, grenades, roquettes, 5 pouvoirs, ravitaillement, bots avec navigation, musique.
+- Branche de travail actuelle : `salon-pouvoirs-0.4` (base 0.4.7, évolution 0.4.8 sur `feature/black-meridian-047`). Créer sa propre branche à partir d'elle.
+- Contenu : salon d'escouade, 10 modes (Mêlée, Équipes, Élimination, 3 Duos, Mini Royale, Pouvoirs, Éléments, Domination, Stand, Exploration), 4 cartes, 12 armes, grenades, roquettes, 5 pouvoirs, ravitaillement, bots avec navigation, musique.
 
 ## 2. Carte du code
 
@@ -19,7 +19,7 @@ FPS solo homebrew pour **Xbox 360 RGH/JTAG sous Aurora**, avec une version PC Li
 | `src/match.cpp` | Règles des modes, bots (`ai`), apparitions, tirs du joueur sur les bots, Domination, Mini Royale. |
 | `src/field.cpp` | Chargement de `assets/field.bin`, matrices, caméra. |
 | `src/sound.cpp`, `src/sound.hpp` | Mixeur 48 voix, `play()`, fonds sonores `ambience()`, musique `music()`. L'enum `Sound` suit l'ordre de `scripts/art/compile.py`. |
-| `src/pc.cpp`, `src/gl.cpp` | Plateforme PC : SDL2, OpenGL, clavier et souris, relectures et captures (`--lobby`, `--weapons`, `--match`…). |
+| `src/pc.cpp`, `src/gl.cpp` | Plateforme PC : SDL2, OpenGL, clavier et souris, relectures et captures (`--duration`, `--lobby`, `--weapons`, `--match`…). |
 | `src/xbox.cpp`, `src/xenos.cpp` | Plateforme Xbox : xsdk, rendu Xenos, manette, journal. |
 | `scripts/art/compile.py` | Construit `field.bin` : textures, triangles, obstacles, navigation, armes, sons. |
 | `scripts/art/yard.py`, `front.py`, `polar.py`, `town.py` | Les quatre cartes : Quai 07, Ligne de Cendre, Crête polaire, Vieux Port (192 × 264 m, bâtiments où l'on entre). Chaque obstacle physique est un tuple `(x, z, largeur, profondeur, hauteur)`. |

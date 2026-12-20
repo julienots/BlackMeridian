@@ -180,3 +180,10 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - `renderAdditive(int)` existe dans gl.cpp et xenos.cpp (états de mélange et de profondeur créés une seule fois dans `rendererOpen`). Les sprites du monde font face à la caméra par `turn(yaw, pitch, roll)`, ceux des mains sont posés directement dans l'espace de l'œil.
 - Les modèles 93 et 94 ne servent plus aux explosions ni au feu, seulement à d'autres effets existants. Le modèle 106 reste dans field.bin mais n'est plus dessiné.
 - Mains 107/108 : gants mi-doigts en toile (matériau 10), dernière phalange en peau avec ongle, renflement aux articulations, sangle au poignet ; reflet limité à 22 % pour ne pas paraître métallique.
+
+## 0.4.8 • Durée des manches et détails des quatre cartes
+
+- La branche dérive du commit c3dbf98759d912339ca6925084512b68054970a3 de la 0.4.7. Elle conserve le salon, Pouvoirs et Éléments au jalon J3.
+- Les deux plateformes ouvrent le salon à 10 minutes. Un cran vaut une minute, de 1 à 30. Le cran zéro active Express pour conserver les règles et les relectures historiques. Le choix vit en mémoire pour la session. Carte reste accessible en une pression vers le haut et Durée en deux.
+- Les manches chronométrées avec réapparition vont au bout du temps de simulation à 60 pas par seconde. Un plafond proportionnel risquerait encore de les arrêter trop tôt. En Domination, les trois postes peuvent produire jusqu’à 2 700 points en 30 minutes. Le HUD accepte quatre chiffres. Les modes à vie unique restent éliminatoires. Le cercle de Mini Royale se contracte de la dixième seconde au début des quinze dernières.
+- Les détails de décor sont préparés hors ligne dans les lots statiques existants. Un atlas de 1024 × 1024 avec mipmaps ajoute environ 5,33 Mio. Les couleurs de sommet portent les traces d'humidité et la teinte de neige. La pluie utilise des reflets fixes. Les petites pièces de finition ne changent pas les obstacles de navigation. Les dimensions des quatre terrains et les modèles d’armes et de mains sont conservés.

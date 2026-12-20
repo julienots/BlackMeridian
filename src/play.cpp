@@ -3,6 +3,11 @@
 #include <cstdio>
 namespace bm {
 constexpr float dt=1.f/60;
+constexpr unsigned settings[]={0,1,2,3,5,4}; // Map stays one tap up from Mode.
+static unsigned settingSlot(unsigned row){
+    for(unsigned i=0;i<6;i++)if(settings[i]==row)return i;
+    return 0;
+}
 const Look looks[weaponCount]={
     {2,3,{0,.005f,0},1.98f,-.43f,{},{0,-.234f,0},Action::Magazine,1,1,1,Shot0,22},
     {20,3,{0,.005f,-.158f},1.67f,-.36f,{0,0,-.047f},{0,-.234f,0},Action::Magazine,1.10f,1.08f,1.14f,Shot1,-1},
@@ -458,9 +463,13 @@ void Game::tick(Input in,float delta){
         if(edge&X){mode=match()?Mode::Range:Mode::Free;row=0;screen=Screen::Title;}
         if(edge&LB)difficulty=(difficulty+3)%4;
         if(edge&RB)difficulty=(difficulty+1)%4;
-        if(edge&(Up|Down))row=(row+((edge&Up)?4:1))%5;
-        if(!match()&&row==2)row=(edge&Up)?1:3;
-        if(mode==Mode::Range&&row==4)row=(edge&Up)?3:0;
+        if(edge&(Up|Down)){
+            unsigned slot=settingSlot(row);
+            do {
+                slot=(slot+((edge&Up)?5:1))%6;
+                row=settings[slot];
+            }while((!match()&&(row==2||row==5))||(mode==Mode::Range&&row==4));
+        }
         if(edge&(Left|Right)){
             bool back=edge&Left;
             if(row==0){
@@ -480,6 +489,7 @@ void Game::tick(Input in,float delta){
             if(row==1)gun=(gun+(back?weaponCount-1:1))%weaponCount;
             if(row==2)difficulty=(difficulty+(back?3:1))%4;
             if(row==3)english=!english;
+            if(row==5)minutes=(minutes+(back?30:1))%31;
         }
         if(edge&(A|Start|RS))begin(edge&RS,p.buttons);
         return;
@@ -789,7 +799,7 @@ void Game::blast(){
 }
 void Game::begin(bool inspect,unsigned buttons){
     Game fresh;
-    fresh.map=map;fresh.mode=mode;fresh.difficulty=difficulty;fresh.seed=seed;
+    fresh.map=map;fresh.minutes=minutes;fresh.mode=mode;fresh.difficulty=difficulty;fresh.seed=seed;
     fresh.review=inspect;
     fresh.gun=fresh.review?0:gun;
     fresh.refill();
@@ -1207,7 +1217,7 @@ void Game::draw(Text text) const {
     }else if(town()){
         // A rainy morning over the old harbour: grey sky, wet and darker streets, haze.
         scene.show(0,camera.view(fov,true),Vec{light.x*.62f,light.y*.68f,light.z*.78f},0);
-        scene.show(100,vp,Vec{light.x*.82f,light.y*.86f,light.z*.94f},.013f,true);
+        scene.show(100,vp,Vec{light.x*.82f,light.y*.86f,light.z*.94f},.008f,true);
     }else{
         scene.show(0,camera.view(fov,true),light,0);
         scene.show(1,vp,light,.010f,true);
@@ -1673,9 +1683,9 @@ void Game::draw(Text text) const {
             rect(68,62,644,594,{.045f,.069f,.083f});
             rect(68,62,6,129,gold);
             rect(103,201,573,2,{.2f,.25f,.27f});
-            for(unsigned i=0;i<5;i++){
-                float y=212+i*56;
-                rect(99,y,580,52,i==row?Vec{.96f,.678f,.259f}:Vec{.092f,.127f,.144f});
+            for(unsigned i:settings){
+                float y=210+settingSlot(i)*47;
+                rect(99,y,580,44,i==row?Vec{.96f,.678f,.259f}:Vec{.092f,.127f,.144f});
             }
             rect(100,553,577,2,{.2f,.25f,.27f});
             if(row==1){
@@ -1730,14 +1740,18 @@ void Game::draw(Text text) const {
             }
         }
         if(match()){
+            auto tally=[&](unsigned value,float x,Vec color){
+                int n=value>=1000?4:value>=100?3:2;
+                digits(value,n,x,50,n==4?.76f:1.f,color);
+            };
             if(triad()){
-                digits(sideScore(0),2,82,50,1,{.39f,.83f,1});
-                digits(sideScore(1),2,158,50,1,{1,.46f,.34f});
-                digits(sideScore(2),2,234,50,1,gold);
+                tally(sideScore(0),82,{.39f,.83f,1});
+                tally(sideScore(1),158,{1,.46f,.34f});
+                tally(sideScore(2),234,gold);
             }else{
-            digits(teams()?teamScore(true):kills,2,82,50,1,paper);
-            digits(teams()?teamScore(false):last()?survivors():maxKills(),2,168,50,1,gold);
-            rect(140,46,2,48,gold);
+                tally(teams()?teamScore(true):kills,82,paper);
+                tally(teams()?teamScore(false):last()?survivors():maxKills(),168,gold);
+                rect(140,46,2,48,gold);
             }
             // North-up minimap. Only audible shots disclose an opponent.
             rect(1084,40,126,180,base);
@@ -1816,7 +1830,7 @@ void Game::draw(Text text) const {
         if(town())label(105,86,1,amber,english?"OLD HARBOUR   /   192 x 264 M   /   SOLO":"VIEUX PORT   /   192 x 264 M   /   SOLO");
         else label(105,86,1,amber,polar()?(english?"POLAR RIDGE   /   96 x 132 M   /   SOLO":"CRÊTE POLAIRE   /   96 x 132 M   /   SOLO"):trenches()?(english?"ASH LINE   /   128 x 176 M   /   SOLO":"LIGNE DE CENDRE   /   128 x 176 M   /   SOLO"):english?"QUAY 07 XL   /   128 x 176 M   /   SOLO":"QUAI 07 XL   /   128 x 176 M   /   SOLO");
         label(101,111,4,white,"BLACK MERIDIAN");
-        const char* labels[]={"MODE","ARME","NIVEAU","LANGUE","CARTE","MODE","WEAPON","SKILL","LANGUAGE","MAP"};
+        const char* labels[]={"MODE","ARME","NIVEAU","LANGUE","CARTE","DURÉE","MODE","WEAPON","SKILL","LANGUAGE","MAP","TIME"};
         const char* modes[]={"MÊLÉE","ÉQUIPES 6 VS 6","ÉLIMINATION","STAND DE TIR","EXPLORATION","3 DUOS","MINI ROYALE","DOMINATION","POUVOIRS","ÉLÉMENTS",
                              "FREE FOR ALL","TEAMS 6 VS 6","LAST STANDING","FIRING RANGE","EXPLORE","3 DUOS","MINI ROYALE","DOMINATION","POWERS","ELEMENTS"};
         const char* levels[]={"RECRUE","RÉGULIER","VÉTÉRAN","ÉLITE","ROOKIE","REGULAR","VETERAN","ELITE"};
@@ -1837,12 +1851,15 @@ void Game::draw(Text text) const {
                              "6 VS 6   /   LB RB POWERS   /   DOUBLE JUMP",
                              "NO GUNS   /   FIRE LIGHTNING ICE   /   6 VS 6"};
         int modeIndex=unsigned(mode)+(english?10:0);
-        int offset=english?5:0;
+        int offset=english?6:0;
+        char clock[24];
+        snprintf(clock,sizeof clock,"%u MIN",minutes);
+        const char* preset=explore()?(english?"UNLIMITED":"LIBRE"):!match()?"1 MIN":!minutes?"EXPRESS":clock;
         const char* values[]={modes[modeIndex],w.name,match()?levels[(english?4:0)+difficulty]:"-",
-                              english?"ENGLISH":"FRANÇAIS",town()?(english?"OLD HARBOUR":"VIEUX PORT"):polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):(english?"QUAY 07 XL":"QUAI 07 XL")};
-        for(unsigned i=0;i<5;i++){
-            int y=219+56*i;
-            unsigned color=i==row?ink:((!match()&&i==2)||(i==4&&mode==Mode::Range))?0xff64747b:white;
+                              english?"ENGLISH":"FRANÇAIS",town()?(english?"OLD HARBOUR":"VIEUX PORT"):polar()?(english?"POLAR RIDGE":"CRÊTE POLAIRE"):trenches()?(english?"ASH LINE":"LIGNE DE CENDRE"):(english?"QUAY 07 XL":"QUAI 07 XL"),preset};
+        for(unsigned i:settings){
+            int y=214+47*settingSlot(i);
+            unsigned color=i==row?ink:((!match()&&(i==2||i==5))||(i==4&&mode==Mode::Range))?0xff64747b:white;
             text(117,y,2,color,labels[offset+i]);
             text(343,y,2,color,values[i]);
             if(i==row){text(304,y,2,ink,"<");text(646,y,2,ink,">");}
@@ -1857,7 +1874,16 @@ void Game::draw(Text text) const {
                           w.capacity,3600/w.interval,w.power);
             text(780,553,1,amber,line);
         }
-        text(105,503,1,white,rules[modeIndex]);
+        const char* rule=rules[modeIndex];
+        if(timed()){
+            if(last())rule=english?"ONE LIFE   /   TIME LIMIT":"UNE VIE   /   DURÉE MAXIMALE";
+            else if(control())rule=english?"HOLD A B C   /   MOST POINTS AT TIME":"TENIR A B C   /   AUX POINTS À LA FIN";
+            else if(elements())rule=english?"ELEMENTS ONLY   /   MOST KILLS AT TIME":"SANS ARMES   /   MEILLEUR SCORE À LA FIN";
+            else if(powers())rule=english?"LB RB POWERS   /   MOST KILLS AT TIME":"LB RB POUVOIRS   /   AU SCORE À LA FIN";
+            else rule=english?"MOST KILLS WHEN TIME RUNS OUT":"MEILLEUR SCORE À LA FIN";
+        }
+        text(105,503,1,white,rule);
+        if(row==5)text(105,527,1,amber,english?"1-30 MIN   /   EXPRESS FOR SCORE LIMITS":"1-30 MIN   /   EXPRESS POUR LES RÈGLES COURTES");
         text(105,566,2,amber,english?"A  PLAY":"A  JOUER");
         text(342,576,1,white,english?"UP/DOWN    < > CHANGE":"HAUT/BAS    < > MODIFIER");
         text(105,618,1,white,english?"RS   INSPECTION     B   LOBBY     BACK   QUIT":"RS   INSPECTION     B   SALON     BACK   QUITTER");

@@ -105,6 +105,7 @@ unsigned Game::survivors() const {
 }
 bool Game::finished() const {
     if(last())return hp<=0 || survivors()<=1;
+    if(timed())return false;
     if(triad())return sideScore(0)>=20||sideScore(1)>=20||sideScore(2)>=20;
     if(control())return points[0]>=60||points[1]>=60;
     if(teams())return teamScore(true)>=30 || teamScore(false)>=30;
@@ -205,14 +206,14 @@ void Game::collect(Vec pos,int& health,bool player){
 bool Game::storm(){
     if(step%60)return false;
     if(exposed(feet)){
-        hp-=step<5400?12:25;
+        hp-=step<duration()-900?12:25;
         rest=90;
         if(hp<=0)++deaths;
     }
     for(int i=0;i<botCount();i++){
         auto& b=bots[i];
         if(!b.respawn&&exposed(b.pos)){
-            b.hp-=step<5400?12:25;
+            b.hp-=step<duration()-900?12:25;
             if(b.hp<=0)b.respawn=114;
         }
     }
@@ -238,7 +239,7 @@ void Game::capturePosts(){
         }
         if(step%120==0&&post.owner&&!post.contested){
             unsigned& score=points[post.owner<0];
-            if(score<60)++score;
+            if(timed()||score<60)++score;
         }
     }
 }

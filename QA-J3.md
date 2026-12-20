@@ -1,3 +1,82 @@
+# J3 • 0.4.8 • Chrono et quatre cartes
+
+Ces captures viennent des relectures du moteur PC en 1280 × 720, avec la caméra d’exploration placée aux mêmes coordonnées que dans la 0.4.7. Les six vues montrent l'environnement hors combat. Les captures complémentaires de `--duration` passent par le salon et les réglages. La quatrième image de ce test injecte 1 024 et 987 points pour contrôler le cadrage du compteur.
+
+| Vues larges | Vues rapprochées |
+|---|---|
+| ![Fret est](docs/qa/048/tour-02.jpg) | ![Cuves](docs/qa/048/tour-01.jpg) |
+| ![Tranchées](docs/qa/048/front-01.jpg) | ![Façade du Vieux Port](docs/qa/048/ville-04.jpg) |
+| ![Crête polaire](docs/qa/048/polar-01.jpg) | ![Seuil du laboratoire](docs/qa/048/polar-04.jpg) |
+
+![Éléments, début de manche](docs/qa/048/duration-03.jpg)
+
+## Dix défauts observés et corrections
+
+1. Les cuves se confondaient avec les autres volumes du quai. Les conduites à brides et les plaques de carburant les identifient.
+2. Les baies des hangars formaient une bande unie. Des vitres et des traverses la divisent.
+3. Les talus avaient une teinte constante. Les traces d'humidité suivent leur hauteur et la position dans le monde.
+4. Le ciel derrière les parapets paraissait vide. Une spirale de fil dessine maintenant leur silhouette.
+5. Les abris se ressemblaient. Leur numéro reste visible des deux côtés avec câbles et renforts.
+6. La première plaque polaire disparaissait derrière l'auvent. Elle est fixée sur le côté de la porte.
+7. Le pied des laboratoires coupait net la neige. Des congères et des seuils striés font la transition.
+8. Les fenêtres du port étaient des aplats sombres. Quatre vitrages alternent reflets, stores, rideaux et lumière intérieure.
+9. Les flaques formaient des rectangles. Leurs contours sont irréguliers et leurs bords plus sombres.
+10. Un jour laissait voir le ciel au plafond de certaines maisons. Une dalle et des poutres ferment le raccord.
+
+Le rendu reste stylisé par la géométrie des bâtiments et le faible nombre de variantes de vitrages. Les reflets restent fixes, la tôle et la terre se répètent par endroits. Le brouillard et les contours fins demandent encore une vérification sur téléviseur.
+
+## Mesures locales et reproduction
+
+Configuration Linux Debug du même projet CMake que la CI. `XSDK_ROOT` pointe sur le SDK libre épinglé, `PREFIX` sur la toolchain. Les journaux détaillés de CI sont associés au commit de la branche.
+
+```sh
+pc=/dev/shm/meridian048/pc
+xb=/dev/shm/meridian048/xbox
+cmake -S . -B "$pc" -G Ninja -DXSDK_ROOT="$XSDK_ROOT" -DCMAKE_BUILD_TYPE=Debug
+cmake --build "$pc" -j2
+ctest --test-dir "$pc" --output-on-failure -V -j2
+```
+
+```text
+4: Clock: Domination 10 min, 36000 ticks, 339-403. Express, 1/30 min, pause, replay and survival checked
+4: Bot kills=5749, limit reached=0, timer=100, ticks=540000, longest <0.3m=37 ticks (limit 180)
+20/20 Test #18: duration .........................   Passed    0.70 sec
+
+100% tests passed, 0 tests failed out of 20
+
+Total Test time (real) =  26.18 sec
+```
+
+Sur 155 images journalisées, le maximum observé est de 129 088 triangles et 654 appels. Les textures occupent 92 624 128 octets, les sommets 105 173 760 et les échantillons audio 24 288 648. Le pic mémoire total et la cadence sur matériel restent inconnus.
+
+```sh
+cmake -S . -B "$xb" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$XSDK_ROOT/cmake/xsdk.cmake" -DXSDK_TOOLCHAIN="$PREFIX" -DXSDK_GLSLANG="$(command -v glslangValidator)" -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build "$xb" -j2
+python3 scripts/verify_xex.py "$xb"/meridian.xex
+```
+
+```text
+field: big 1095560 triangles 2892 batches 224184200 bytes
+XEX2 PowerPC BE, title=424D3030, entry=82071358, 156 pages verified
+```
+
+Le scanner statique avertit que Xenia ignore trois instructions rldic dans plan_values et _dtoa_r. L’exécution sur console reste à valider par le propriétaire.
+
+## Vérification Aurora 0.4.8
+
+1. Copier le dossier complet sur la clé sans mélanger les versions. Depuis Aurora, lancer `Usb0:\Games\BlackMeridian\default.xex` en 720p.
+2. Ouvrir Jouer avec A, appuyer deux fois sur ↑ et vérifier « Durée 10 MIN ».
+3. Tester 1, Express et 30 avec ← / →. Vérifier la lisibilité des deux langues avec Y.
+4. Lancer une partie Éléments de 1 minute sur Ligne de Cendre. Tester RT et le changement avec Y.
+5. Mettre sur pause avec Start, attendre dix secondes et reprendre. Le temps restant doit rester inchangé pendant la pause.
+6. Attendre les résultats, rejouer avec A puis revenir aux réglages avec Start et B. Vérifier la durée conservée.
+7. En Domination 10 minutes, dépasser 60 points et vérifier la fin au chrono.
+8. Essayer Pouvoirs avec LB et RB et vérifier les sons, les vibrations et la réapparition.
+9. En Mini Royale, vérifier le cercle et la fin à la mort du joueur. Inspecter le quai, les tranchées, les laboratoires et les maisons en Exploration.
+10. Noter tout ralentissement, disparition de décor ou blocage, avec carte et mode. Vérifier le retour à Aurora via Back.
+
+---
+
 # J3 • Mêlée au Quai 07
 
 Les six images proviennent de la lecture du framebuffer PC par --match. Les trois vues larges présentent l'aire de jeu puis le passage au Silex. Les trois détails présentent les visées successives des trois armes. Les touches sont rejouées par le programme, sans repositionner les bots ni modifier les points. Un second passage teste le menu, la pause et la fin. Le pilote de capture vidéo fait suivre les adversaires visibles par des commandes automatiques. Sa cadence de sortie fixe ne mesure pas celle du matériel.

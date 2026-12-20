@@ -4,6 +4,7 @@ from math import sin, cos, pi, ceil
 import numpy as np
 from PIL import Image
 import geometry as g
+from surfaces import panel
 from geometry import box, face, quad, tube, mul, add, cable, SAND, CAST, RUST, WHITE, ROAD
 
 rng=Random(6103)
@@ -166,6 +167,19 @@ def build():
             dead_tree(x,u(z0+2,z1-2),u(3,9),1.72)
         sandbags(lo-2.6,z1-.96,4,y=walls[-2][4]-.14)
         sandbags(hi+3,z0+1.02,5,y=walls[-1][4]-.14)
+    # Coiled wire silhouetted along the inner parapets. No wire in the walkable lane.
+    for x,z0,length,h in [(-2,-8,12,walls[2][4]),(3,-8,12,walls[3][4]),
+                          (-4,10,9,walls[4][4]),(2,10,9,walls[5][4]),
+                          (-1,25,11,walls[6][4]),(5,25,11,walls[7][4])]:
+        side=1 if x>0 else -1
+        for i in range(length*16+1):
+            a=i*pi/4
+            p=(x+side*(.91+.30*cos(a)),h+.28+.35*sin(a),z0+i/16)
+            if i:tube(last,p,.013,iron,segments=3,caps=False)
+            last=p
+        for i in range(0,length+1,3):
+            X=x+side*.91
+            tube((X,h-.35,z0+i),(X+.12,h+.62,z0+i),.04,iron,segments=4)
     # Duckboards with uneven edges on the centre approach.
     for a,b,x in [(-24,-12,-2.1),(-10,6,.52),(9,20,-1.2),(24,36,1.65),(41,52,-3.3)]:
         for i in range(int((b-a)/.33)):
@@ -182,7 +196,20 @@ def build():
         for a,b in [((-1.4,0,0),(1.4,2.3,0)),((1.4,0,0),(-1.4,2.3,0)),((0,1,-1.5),(0,1,1.5))]:
             tube(add(a,(x,0,z)),add(b,(x,0,z)),.22,(.61,.56,.52),RUST,4)
     # Timber roof over a dugout, open at both ends.
-    for x,z in [(.5,3),(-1,16),(2,29)]:
+    for sector,(x,z) in enumerate([(.5,3),(-1,16),(2,29)]):
+        for s in (-1,1):
+            box(x,2.63,z+s*2.17,1.14,.60,.12,wood,timber,1.1)
+            panel(2+sector,x,2.63,z+s*2.235,1.06,.56,0,s,.76)
+            for j in (-1,1):
+                box(x+.36*j,2.66,z+s*1.96,.07,.29,.45,iron)
+            for k in (-1,1):
+                X=x+k*1.93
+                # Lashed diagonal knee braces on each side of the entrance.
+                tube((X,1.83,z+s*1.48),(X-k*.71,2.55,z+s*1.48),.087,wood,timber,6)
+                for j in range(4):
+                    y=1.73+.047*j
+                    tube((X,y,z+s*1.51),(X,y+.039,z+s*1.51),.159,(.55,.47,.35),timber,6,caps=False)
+        cable((x-1.9,2.42,z-1.66),(x+1.9,2.42,z-1.66),.29,.019,iron)
         for s in (-1,1):
             for d in (-1,1):
                 X,Z=x+s*1.93,z+d*1.51

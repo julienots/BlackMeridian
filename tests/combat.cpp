@@ -713,6 +713,62 @@ static void lobbyAndPowers(){
     CHECK(magic.bots[5].chill>100&&magic.bots[5].hp==60);
     puts("Elements: no gun, energy, flame and burning, fireball blast, chained lightning, ice chill checked");
 }
+static void clockRules(){
+    Game menu;
+    menu.openLobby();
+    press(menu,A);
+    CHECK(menu.minutes==10&&menu.duration()==36000);
+    press(menu,Up);press(menu,Up);
+    CHECK(menu.row==5);
+    for(int i=0;i<10;i++)press(menu,Left);
+    CHECK(!menu.timed()&&menu.duration()==5400);
+    press(menu,Left);CHECK(menu.minutes==30);
+    press(menu,Right);CHECK(!menu.minutes);
+    press(menu,Right);press(menu,Y);
+    CHECK(menu.minutes==1&&menu.english);
+    press(menu,Down);press(menu,Down);press(menu,Left);
+    CHECK(menu.explore()&&!menu.timed());
+    press(menu,Up);press(menu,Up);CHECK(menu.row==3);
+    press(menu,Down);press(menu,Down);press(menu,Left);
+    CHECK(menu.mode==Mode::Range&&menu.duration()==3600);
+    press(menu,Up);CHECK(menu.row==3);
+    press(menu,Down);press(menu,Right);press(menu,Right);
+    CHECK(menu.mode==Mode::Free&&menu.minutes==1);
+    for(Mode mode:{Mode::Free,Mode::Teams,Mode::Triad,Mode::Control,Mode::Powers,Mode::Elements}){
+        Game g;
+        g.mode=mode;g.minutes=30;press(g,A);
+        CHECK(g.duration()==108000);
+        g.kills=100;g.points[0]=1000;
+        CHECK(!g.finished());
+        press(g,Start);unsigned paused=g.step;
+        for(int i=0;i<60;i++)g.tick({},dt);
+        CHECK(g.step==paused&&g.screen==Screen::Pause);
+        press(g,Start);
+        g.step=g.duration()-2;
+        g.tick({},dt);CHECK(g.screen==Screen::Playing);
+        g.tick({},dt);CHECK(g.screen==Screen::Score);
+        press(g,A);CHECK(g.step==1&&g.minutes==30&&!g.kills);
+        press(g,Start);press(g,B);press(g,B);
+        CHECK(g.screen==Screen::Lobby&&g.minutes==30);
+    }
+    for(Mode mode:{Mode::Last,Mode::Royale}){
+        Game g;g.mode=mode;g.minutes=10;press(g,A);
+        CHECK(!g.finished());
+        if(g.royale()){
+            float full=g.radius();
+            g.step=(600+g.duration()-900)/2;
+            CHECK(fabsf(g.radius()-(full+1.5f)*.5f)<.001f);
+            g.step=g.duration()-900;CHECK(fabsf(g.radius()-1.5f)<.001f);
+        }
+        g.hp=0;CHECK(g.finished());
+    }
+    Game g;
+    g.openLobby();press(g,A);g.mode=Mode::Control;press(g,A);
+    while(g.screen==Screen::Playing&&g.step<=36000)g.tick({},dt);
+    CHECK(g.screen==Screen::Score&&g.step==36000&&(g.points[0]>60||g.points[1]>60));
+    printf("Clock: Domination 10 min, %u ticks, %u-%u. Express, 1/30 min, pause, replay and survival checked\n",
+           g.step,g.points[0],g.points[1]);
+}
 int main(){
     CHECK(!SDL_Init(SDL_INIT_VIDEO));
     auto win=SDL_CreateWindow("FFA",0,0,width,height,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
@@ -720,6 +776,7 @@ int main(){
     auto context=SDL_GL_CreateContext(win);
     CHECK(context&&rendererOpen());
     arsenal();
+    clockRules();
     rules();
     expandedRules();
     frontRules();

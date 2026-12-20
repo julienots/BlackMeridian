@@ -1,8 +1,18 @@
 # BLACK MERIDIAN • J3
 
-FPS solo sur Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTAG sous Aurora. La validation sur console appartient au propriétaire. L'exécutable homebrew est non signé. Utiliser uniquement une console déjà préparée, hors Xbox Live.
+FPS solo sur Vieux Port, Crête polaire, Ligne de Cendre et Quai 07 XL pour Xbox 360 RGH/JTAG sous Aurora. La validation sur console appartient au propriétaire. L'exécutable homebrew est non signé. Utiliser uniquement une console déjà préparée, hors Xbox Live.
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
+
+## Parties à la carte • 0.4.8
+
+Dans le salon, choisir **Jouer**, **Mode Pouvoirs** ou **Mode Éléments** avec ↑ / ↓ puis A. Depuis la ligne Mode, **↑ ↑** sélectionne **Durée**. Régler avec **← / →**, puis **A** pour jouer. La durée initiale est de **10 minutes**. Chaque pression ajoute ou retire une minute entre 1 et 30. Avant 1 ou après 30, **Express** retrouve les anciennes parties courtes. Le choix reste mémorisé jusqu’à la fermeture du jeu.
+
+En Mêlée, Équipes, 3 Duos, Pouvoirs et Éléments, le meilleur total d’éliminations au terme du temps de jeu l’emporte. En Domination, les points des drapeaux départagent les équipes. La pause arrête le décompte. En Mini Royale et Élimination, la durée choisie est une limite et la manche peut se terminer plus tôt avec la mort du joueur ou la victoire du dernier survivant. Le stand dure toujours une minute. L’exploration reste libre.
+
+![Réglage de durée sur PC](docs/qa/048/duration-01.jpg)
+
+Les quatre cartes gardent leurs dimensions. Les cuves et les hangars du Quai ont des repères industriels, les tranchées des abris numérotés et du fil de fer en spirale, la station des seuils enneigés et des vitrages, le Vieux Port des façades éclairées et des intérieurs retravaillés. [Six vues du moteur PC et contrôles sur console](QA-J3.md).
 
 ## Feu, fumée et mains réalistes • 0.4.7
 
@@ -93,9 +103,9 @@ Il suffit de marcher dessus ; un objet inutile (vie pleine, réserves pleines) r
 
 ## Salon, Pouvoirs et mouvement • 0.4.0
 
-Le jeu s'ouvre sur un **salon** : votre opérateur et son escouade sur le quai, au crépuscule. Haut / bas puis A : Jouer (écran des réglages habituel), Mode Pouvoirs, Équipement, Stand de tir, Inspection, Quitter. L'XP de session monte à chaque partie (100 par élimination, 10 par touche, 500 pour une victoire) et le niveau suit. Depuis l'écran des réglages, B revient au salon.
+Le jeu s'ouvre sur un **salon** : votre opérateur et son escouade sur le quai, au crépuscule. Haut / bas puis A : Jouer (écran des réglages habituel), Mode Pouvoirs, Mode Éléments, Équipement, Stand de tir, Inspection, Quitter. L'XP de session monte à chaque partie (100 par élimination, 10 par touche, 500 pour une victoire) et le niveau suit. Depuis l'écran des réglages, B revient au salon.
 
-**Mode Pouvoirs** • six contre six, première équipe à 30 éliminations ou meilleur total après 120 s. LB et RB déclenchent les deux pouvoirs choisis dans Équipement. Un deuxième A en l'air donne un saut propulsé. Les ennemis esquivent parfois après une touche. Les pouvoirs marchent aussi en Exploration pour s'entraîner.
+**Mode Pouvoirs** • six contre six, meilleur score au terme du temps choisi. En Express, la première équipe à 30 éliminations gagne, avec une limite de 120 s. LB et RB déclenchent les deux pouvoirs choisis dans Équipement. Un deuxième A en l'air donne un saut propulsé. Les ennemis esquivent parfois après une touche. Les pouvoirs marchent aussi en Exploration pour s'entraîner.
 
 | Pouvoir | Effet | Recharge |
 |---|---|---:|
@@ -134,33 +144,33 @@ Les tirs superposent détonation, mécanique et écho propre à la carte. À dis
 
 Les tranchées et le quai doublent en largeur et en profondeur. Chaque enceinte couvre 22 528 m² avant déduction des obstacles. En exploration, chercher les fermes au sud et la seconde ligne au nord de Ligne de Cendre. Sur les flancs, cinq épaves de blindés servent de couvert. Sur le quai, longer les nouveaux marquages vers les docks nord et le terminal sud. Les véhicules restent immobiles.
 
-Pour essayer directement le 6 contre 6 dans les tranchées depuis le premier écran, faire **↑ → ↓ →**. Descendre sur Arme, choisir avec **← / →**, puis lancer avec **A**. Pour retrouver les cinq autres armes en partie, utiliser **← / →** ou **Y**.
+Pour essayer directement le 6 contre 6 dans les tranchées depuis les réglages, faire **↑ → ↓ →**. Descendre sur Arme, choisir avec **← / →**, puis lancer avec **A**. Pour retrouver les onze autres armes en partie, utiliser **← / →** ou **Y**.
 
 ## Crête polaire • 96 × 132 m
 
-Depuis le menu initial, **↑ ←** sélectionne Crête polaire. **↓** revient à la ligne Mode. Depuis Mêlée, **← ← ← A** lance Domination et **← A** lance Exploration. Les laboratoires numérotés et leurs paraboles permettent de se repérer. Les deux galeries relient les passages de flanc. Les portes des bâtiments sont fermées. La carte est accessible dans tous les modes sauf le stand. L’inspection reste au quai.
+Depuis les réglages, **↑ ←** sélectionne Crête polaire. **↓** revient à la ligne Mode. Depuis Mêlée, **← ← ← A** lance Domination et **← A** lance Exploration. Les laboratoires numérotés et leurs paraboles permettent de se repérer. Les deux galeries relient les passages de flanc. Les portes des bâtiments sont fermées. La carte est accessible dans tous les modes sauf le stand. L’inspection reste au quai.
 
 En Domination, le joueur et cinq alliés bleus affrontent six bots rouges. Entrer dans le cercle de 3,5 m de rayon autour de A, B ou C avec une ligne de vue sur le centre. Tenir trois secondes pour prendre un point neutre, six secondes pour retourner un point adverse. La présence des deux camps suspend la capture et le décompte sur ce point. Chaque drapeau contrôlé et non contesté rapporte un point toutes les deux secondes. Les éliminations ne comptent pas dans le score d’équipe. Start affiche le plan avec les trois repères.
 
 ## Ligne de Cendre • 128 × 176 m
 
-Au démarrage, appuyer sur **↑** pour aller directement à **Carte**, puis sur **→** pour sélectionner **Ligne de Cendre**. Appuyer sur **↓** pour revenir à **Mode**. Depuis Mêlée, **trois fois →** donne 3 Duos, **quatre fois →** donne Mini Royale. Appuyer sur **A** pour jouer. Pour visiter les tranchées sans opposition, faire **←** depuis Mêlée puis **A**.
+Depuis la ligne Mode, appuyer sur **↑** pour aller directement à **Carte**, puis sur **→** pour sélectionner **Ligne de Cendre**. Appuyer sur **↓** pour revenir à **Mode**. Depuis Mêlée, **trois fois →** donne 3 Duos, **quatre fois →** donne Mini Royale. Appuyer sur **A** pour jouer. Pour visiter les tranchées sans opposition, faire **←** depuis Mêlée puis **A**.
 
 Suivre les planches dans la tranchée centrale pour rejoindre les abris. Les passages entre les talus rejoignent les deux flancs et leurs ruines. Les crêtes sont des obstacles. Le stand et l’inspection restent au quai.
 
-En Mini Royale, le cercle orange sur le radar et le plan délimite la zone sûre. Des balises rouges indiquent sa limite sur le terrain. En dehors du cercle, un signe + doré indique la direction du centre. Le rayon initial de 116 m (87 m sur Crête polaire) décroît à 1,5 m entre 10 et 90 secondes de jeu. Hors zone, perte de 12 PV par seconde puis 25 dans les quinze dernières secondes. Les croix vertes signalent cinq caisses à usage unique. Passer au contact avec 100 PV ou moins pour gagner 40 PV. Les bots ont le même droit de ramassage.
+En Mini Royale, le cercle orange sur le radar et le plan délimite la zone sûre. Des balises rouges indiquent sa limite sur le terrain. En dehors du cercle, un signe + doré indique la direction du centre. Le rayon initial de 116 m (87 m sur Crête polaire, 174 m au Vieux Port) commence à diminuer après dix secondes et atteint 1,5 m quinze secondes avant la fin. Hors zone, perte de 12 PV par seconde puis 25 dans les quinze dernières secondes. Les croix vertes signalent cinq caisses à usage unique. Passer au contact avec 100 PV ou moins pour gagner 40 PV. Les bots ont le même droit de ramassage.
 
 ## Quai 07 XL • 128 × 176 m
 
-Pour visiter la carte au calme, depuis Mêlée, appuyer une fois sur **←** sur la ligne Mode puis sur **A**. Au départ, la halle est en face, les cuves à gauche, les trains à droite et le poste électrique derrière. **Start** affiche le plan avec votre position et la direction du regard en jaune. Le nord reste en haut. Start reprend le jeu. Les six modes de combat utilisent cette même extension.
+Pour visiter la carte au calme, depuis Mêlée, appuyer une fois sur **←** sur la ligne Mode puis sur **A**. Au départ, la halle est en face, les cuves à gauche, les trains à droite et le poste électrique derrière. **Start** affiche le plan avec votre position et la direction du regard en jaune. Le nord reste en haut. Start reprend le jeu. Les huit modes de combat utilisent cette même extension.
 
 **Mise à jour USB** • Remplacer ensemble le dossier assets et default.xex. Les anciens fichiers field.bin sont incompatibles. Garder la sauvegarde de la version précédente hors du chemin scanné par Aurora.
 
 ## Choisir une partie
 
-Utiliser la croix directionnelle de la manette ou les flèches du clavier. **Haut / bas** sélectionne une ligne. **Gauche / droite** change la valeur. Appuyer sur **A** ou Entrée pour lancer la partie depuis la ligne de son choix. Les cinq lignes correspondent au mode, à l’arme de départ, à la difficulté, à la langue et à la carte. La ligne de difficulté est ignorée au stand et en exploration.
+Utiliser la croix directionnelle de la manette ou les flèches du clavier. **Haut / bas** sélectionne une ligne. **Gauche / droite** change la valeur. Appuyer sur **A** ou Entrée pour lancer la partie depuis la ligne de son choix. Les six lignes correspondent au mode, à l’arme de départ, à la difficulté, à la langue, à la durée et à la carte. Au stand et en exploration, la sélection saute la difficulté et la durée. Le choix de l’arme ne change rien en Éléments.
 
-| Mode hors ligne | Règles |
+| Mode hors ligne | Règles du réglage Express |
 |---|---|
 | Mêlée | Affronter onze bots. Premier à 15 éliminations ou meilleur total après 90 secondes. |
 | Équipes 6 vs 6 | Joueur et cinq alliés bleus contre six bots rouges. Tir allié désactivé. Première équipe à 30 éliminations ou meilleur total après 120 secondes. |
@@ -168,6 +178,8 @@ Utiliser la croix directionnelle de la manette ou les flèches du clavier. **Hau
 | 3 Duos | Trois équipes de deux. Le joueur et son allié en bleu affrontent les rouges et les dorés. Sans tir allié. Vingt éliminations par équipe ou meilleur score à 120 s. |
 | Mini Royale | Douze participants, une vie, cinq caisses, zone qui rétrécit. Dernier en vie, égalité entre survivants au bout de 105 s. |
 | Domination | Six contre six, trois objectifs. Premier à 60 points ou meilleur score après 120 secondes. |
+| Pouvoirs | Six contre six, 30 éliminations ou 120 secondes, pouvoirs sur LB et RB. |
+| Éléments | Six contre six, 30 éliminations ou 120 secondes, feu, boule de feu, foudre et glace. |
 | Exploration | Promenade sans adversaire ni chronomètre. |
 | Stand de tir | Sept cibles, 60 secondes pour améliorer son score. |
 
@@ -175,16 +187,16 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.7.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.4.8.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 
 ## Installer le ZIP
 
-1. Télécharger [BlackMeridian-J3-Temoin.zip](https://github.com/julienots/BlackMeridian/releases/download/v0.3.7/BlackMeridian-J3-Temoin.zip) dans les fichiers de la version 0.3.7. Les archives « Source code » contiennent les sources. Extraire le ZIP du jeu sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.
+1. Télécharger le paquet Xbox de la version 0.4.8, fourni ici sous le nom BlackMeridian-0.4.8-Aurora.zip ou sous le nom BlackMeridian-J3-Temoin dans les artefacts du [workflow GitHub](https://github.com/julienots/BlackMeridian/actions/workflows/build.yml?query=branch%3Afeature%2Fblack-meridian-047). Extraire le ZIP du jeu sur PC. Garder ensemble `BlackMeridian/default.xex`, `BlackMeridian/assets/`, les notices et le manifeste.
 2. Copier tout le dossier sur un support lisible par Aurora, par exemple `Usb0:\Games\BlackMeridian\` ou `Hdd1:\Games\BlackMeridian\`. En FTP sur le réseau local, quitter le titre avant de transférer en binaire dans `/Hdd1/Games/BlackMeridian/`. Ne pas écraser un dossier existant sans sauvegarde.
 3. Dans les réglages de contenu d'Aurora, ajouter le chemin `Hdd1:\Games\` ou `Usb0:\Games\` en utilisant le nom réel du volume. Choisir une profondeur d'au moins 2, puis rescanner. On peut aussi lancer directement `default.xex` depuis le gestionnaire de fichiers d'Aurora.
-4. Régler la Xbox sur **720p** si disponible et utiliser la manette du port 1. Le titre fonctionne hors ligne. Attendre « Chargement du Quai 07… » puis le menu. A lance la mêlée.
+4. Régler la Xbox sur **720p** si disponible et utiliser la manette du port 1. Le titre fonctionne hors ligne. Attendre « Chargement du Quai 07… » puis le salon. A ouvre les réglages et A confirme la partie.
 
 Sur une clé FAT32 déjà reconnue par Aurora, conserver l’arborescence suivante, avec les autres fichiers du ZIP. Il est inutile de reformater une clé déjà lisible.
 
@@ -200,9 +212,9 @@ Depuis le titre, cliquer sur le stick droit (RS) ou taper V sur PC. Marcher libr
 
 ## Jouer à la mêlée
 
-Au premier démarrage, A lance la mêlée générale. Vous affrontez onze bots qui se combattent également entre eux. La partie dure 90 secondes au maximum. Le premier à 15 éliminations gagne. À la limite de temps, le meilleur total gagne, les ex æquo en tête partagent la première place. Les points supplémentaires pour les impacts ne changent pas le classement. Les adversaires proches apparaissent brièvement sur le radar lorsqu'ils tirent. Le marqueur rouge indique la direction du tir reçu. La vie remonte après un répit. La réapparition est automatique.
+Au premier démarrage, A puis A lance la mêlée générale. Vous affrontez onze bots qui se combattent également entre eux. La durée par défaut est de dix minutes. En Express, la partie dure 90 secondes au maximum et le premier à 15 éliminations gagne. À la limite de temps, le meilleur total gagne, les ex æquo en tête partagent la première place. Les points supplémentaires pour les impacts ne changent pas le classement. Les adversaires proches apparaissent brièvement sur le radar lorsqu'ils tirent. Le marqueur rouge indique la direction du tir reçu. La vie remonte après un répit. La réapparition est automatique.
 
-X au menu reste un raccourci vers le stand ou la mêlée. Au stand, les silhouettes rapportent 100 points au corps et 200 à la tête. Le meilleur score du stand est conservé pendant la session. Six armes sont disponibles dans les huit modes. Les chargeurs de réserve sont illimités. Le jeu ne contient pas encore la campagne ni le réseau.
+X au menu reste un raccourci vers le stand ou la mêlée. Au stand, les silhouettes rapportent 100 points au corps et 200 à la tête. Le meilleur score du stand est conservé pendant la session. Douze armes sont disponibles hors mode Éléments. En match, les réserves sont limitées et des caches permettent le ravitaillement. Le jeu ne contient pas encore la campagne ni le réseau.
 
 | Arme | Catégorie | Cartouches | Cadence théorique |
 |---|---|---:|---:|

@@ -6,14 +6,15 @@ import numpy as np
 from PIL import Image
 from geometry import parts
 from yard import yard,obstacles,roofs as yard_roofs
-import polar, front, town, armory, arsenal, wave, navigation, operator_mesh, review
+import surfaces, polar, front, town, armory, arsenal, wave, navigation, operator_mesh, review
 
 root=Path('assets/materials')
 target=Path(sys.argv[1])
 order={'big':'>','little':'<'}[sys.argv[2]]
 names=['white','concrete_layers_02','asphalt_02','metal_plate_02','blue_metal_plate',
-       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth','anodized','webbing','firebreak','timber','snow_03','lago_disola','glow']
+       'painted_metal_shutter','gravel_ground_01','industrial_sunset','fieldcloth','anodized','webbing','firebreak','timber','snow_03','lago_disola','glow','details']
 def material(name):
+    if name=="details":return surfaces.atlas()
     if name=='lago_disola':
         return Image.open(root/'lago_disola.jpg').convert('RGB').resize((2048,1024),Image.Resampling.LANCZOS)
     if name in ("firebreak","timber"):return front.texture(name)
@@ -54,6 +55,7 @@ def material(name):
     if name=='industrial_sunset':
         return Image.open(root/(name+'-tonemapped.jpg')).convert('RGB').resize((2048,1024),Image.Resampling.LANCZOS)
     base=np.array(Image.open(root/(name+'-Diffuse.jpg')).convert('RGB'),dtype=np.float32)
+    base=surfaces.patina(name,base)
     n=np.array(Image.open(root/(name+'-nor_gl.jpg')).convert('RGB'),dtype=np.float32)/127.5-1
     # Bake raking light from the normal scan into the diffuse response.
     value=np.clip(.97+n[:,:,0]*.78+n[:,:,1]*.6+(.55*(n[:,:,2]-1)),.27,1.65)
@@ -87,6 +89,7 @@ review.bake()
 front.build()
 polar.build()
 town.build()
+surfaces.bake()
 # Coarser geometry for distant operators. Merge vertices within 3 cm and
 # keep the original UVs, colors and joint origins of surviving triangles.
 def simplify(vertices,grid):

@@ -2,7 +2,7 @@
 
 IA ou nouveau contributeur : commencer par le [guide de reprise](docs/GUIDE-IA.md), qui contient la carte du code, les règles, un prompt prêt à l'emploi et la feuille de route des grandes cartes.
 
-La base de travail est le jalon J3, version 0.4.7.0. Le salon, les modes Pouvoirs et Éléments, la mêlée sur les quatre cartes, Domination, les trois duos, Mini Royale, le 6 contre 6, l’élimination, le stand, l’exploration et l'inspection de 20 × 20 m partagent le même moteur. Le propriétaire souhaite d'abord rendre le témoin plus propre. La décision de passer à J4 lui appartient.
+La base de travail est le jalon J3, version 0.4.8.0. Le salon, les modes Pouvoirs et Éléments, la mêlée sur les quatre cartes, Domination, les trois duos, Mini Royale, le 6 contre 6, l’élimination, le stand, l’exploration et l'inspection de 20 × 20 m partagent le même moteur. Le propriétaire souhaite d'abord rendre le témoin plus propre. La décision de passer à J4 lui appartient.
 
 Lire [SPEC.md](SPEC.md), [DECISIONS.md](DECISIONS.md) et [QA-J3.md](QA-J3.md) avant de choisir une tâche. Les limites connues et les chantiers indépendants figurent dans [docs/REPRISE.md](docs/REPRISE.md).
 
@@ -27,7 +27,7 @@ scripts/build.sh toolchain
 scripts/build.sh xbox
 ```
 
-La commande PC exécute CTest. Pour rejouer une vue seule après compilation, entrer dans build/pc et lancer la commande suivante avec --match, --replay, --modes, --front, --polar, --arsenal, --patrol ou --review.
+La commande PC exécute CTest. Pour rejouer une vue seule après compilation, entrer dans build/pc et lancer la commande suivante avec --duration, --match, --replay, --modes, --front, --polar, --arsenal, --patrol ou --review.
 
 ```sh
 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 ./meridian --review

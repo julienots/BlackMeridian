@@ -3,6 +3,7 @@ from math import sin, cos, pi, sqrt
 from random import Random
 import numpy as np
 import geometry as g
+from surfaces import panel
 from geometry import box, tube, quad, face, cable, mul, add, sub, norm, cross, CAST, RUST, SHUTTER, ROAD
 
 SNOW, ALPS = 13,14
@@ -66,11 +67,24 @@ def lab(number,x,z,w,d,h,color):
         box(x,y,z,w+.19,t,d+.2,c,SNOW if c==ice else CAST,3,.18)
     for s in (-1,1):
         Z=z+s*d/2
+        # Warning placard, a frost-capped canopy and a serrated steel threshold.
+        panel(5,x+1.29,1.94,Z-s*.054,.37,.55,0,s)
+        box(x,3.08,Z+s*.31,2.63,.085,.89,ice,SNOW,1.4,.04)
+        box(x,.04,Z+s*.44,2.3,.12,.88,steel,CAST,1.4,.05)
+        for k in range(10):
+            a=x-1.10+.22*k
+            face([(a,.11,Z+s*.89),(a+.125,.11,Z+s*.89),
+                  (a+.24,.11,Z+s*.69),(a+.115,.11,Z+s*.69)],amber,n=(0,1,0))
+        for k in range(9):
+            a=x-1.19+.284*k
+            tube((a,3.07,Z+s*.742),(a,2.91-.17*sin(7*k+number)**2,Z+s*.754),
+                 .037,ice,segments=4,r2=.003,caps=False)
         # Reinforced glazed band, portholes, insulated door and its heater.
         box(x,h-1.18,Z,w-.72,.91,.08,iron)
         for i in range(int(w/1.6)):
             X=x-w/2+1.16+i*1.52
             box(X,h-1.18,Z+s*.05,1.29,.68,.069,(1.64,1.1,.69) if i%4==1 else (.2,.33,.41))
+            panel(13 if i%4==1 else 14,X,h-1.18,Z+s*.093,1.28,.68,0,s,1.12 if i%4==1 else .63)
             box(X,h-1.18,Z+s*.1,.057,.69,.048,steel)
         box(x,1.36,Z+s*.069,2.1,2.79,.16,iron)
         for j in (-1,1):
@@ -183,7 +197,7 @@ def cover(x,z,side):
     box(x,1.29,z,w,.16,d,ice,SNOW,2,.105)
     for i in (-1,1):
         X,Z=(x,z+i*1.39) if side else (x+i*1.39,z)
-        box(X,.72,Z,w+.071 if side else .25,.88,.25 if side else d+.071,rust)
+        box(X,.72,Z,w+.071 if side else .25,.88,.25 if side else d+.071,rust,RUST,.8,.025)
     drift(x-.4,z-.51,w*.56,d*.72,.41)
 
 def gallery(x,z,color):
@@ -229,6 +243,10 @@ def build():
         cover(x,z,abs(x)>20)
     gallery(-25,37,rust)
     gallery(25,1,blue)
+    # Leeward banks leave the playable lanes and doorways clear.
+    for x,z,w,d,h in walls[:11]:
+        for s in (-1,1):
+            drift(x+s*(w*.5-.98),z-d*.5,1.21,.49,.43+.21*sin(x))
     # Insulated overhead steam lines between the labs.
     for z in (14,48,-31):
         for i in (0,1):
