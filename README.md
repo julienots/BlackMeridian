@@ -4,6 +4,23 @@ FPS solo sur l'Île de Meridian, Vieux Port, Crête polaire, Ligne de Cendre et 
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
 
+## Éléments lourds, équipes jusqu'à 16 contre 16, mémoire 360 • 0.5.4
+
+**Correctif console** : la 0.5.3 manquait de mémoire au chargement sur la 360 (`NtAllocateVirtualMemory ... 0xC0000017` dans default.log). Les textures carrées passent de 1024 à 512 px sur console et PC (les panoramas de ciel gardent 2048 × 1024), les touffes d'herbe sont moitié moins nombreuses et les copies lointaines plus légères. Les données graphiques passent de 234 Mo à 185 Mo. Le log Xbox indique désormais les Mo de maillages et de textures chargés.
+
+**Quatre nouveaux éléments** (Y pour changer, huit en tout) :
+
+| Élément | Énergie | Effet |
+|---|---:|---|
+| MÉTÉORE | 70 | Appelé sur le point visé (90 m au plus). Il tombe du ciel une seconde plus tard, derrière la cible, avec une traînée de feu et un marqueur au sol, puis écrase tout dans un rayon de 10 m (210 dégâts au centre, brûlure, projection). |
+| TROU NOIR | 85 | Une graine sombre vole 20 m puis s'ouvre. Pendant 3 s, elle aspire les ennemis dans un rayon de 16 m et les ronge, puis explose (150 dégâts dans un rayon de 8 m, projection). |
+| DÉFLAGRATION | 26 | Le « fusil à pompe » des éléments : un cône de force de 9 m qui projette et frappe fort à bout portant (jusqu'à 130 dégâts). |
+| SÉISME | 55 | Le poing dans le sol : un anneau qui court jusqu'à 12 m, blesse et repousse tout le monde autour. |
+
+**Équipes plus grandes** : sur l'écran de réglages, la nouvelle ligne **JOUEURS** propose 6, 8, 9, 10, 12 ou 16 joueurs par équipe (jusqu'à 32 joueurs) en Équipes, Pouvoirs, Éléments et Domination. La limite d'éliminations augmente avec l'effectif (45 pour 9 contre 9).
+
+![Météore, trou noir, déflagration, réglage 12 contre 12](docs/qa/054/elements.jpg)
+
 ## Relief et armes de poing • 0.5.3
 
 - **L'île n'est plus plate** : le Mont du Pic culmine à 24 m au nord-ouest, une crête longe l'est des bois et des collines basses occupent le sud. Les plages, les lieux-dits et leurs abords restent plats. Le joueur monte et descend les pentes sans sautiller et sans dégâts de chute. Arbres, rochers, buissons, herbe et routes suivent le terrain.
@@ -249,7 +266,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.5.3.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.5.4.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 

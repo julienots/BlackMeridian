@@ -67,6 +67,9 @@ def material(name):
     return Image.fromarray(np.clip(base*value[:,:,None],0,255).astype('uint8'))
 
 def write_texture(f,tex):
+    # Square surface textures go to the 360 at 512 px: the 1024 px set (44 MB with mips)
+    # no longer fitted beside the island and its relief. Sky panoramas keep 2048 x 1024.
+    if tex.size==(1024,1024):tex=tex.convert('RGB').resize((512,512),Image.Resampling.LANCZOS)
     w,h=tex.size
     levels=min(8,min(w,h).bit_length()-2)
     f.write(struct.pack(order+'3I',w,h,levels))
@@ -177,7 +180,7 @@ for (model,mat),vertices in parts.items():
                     tri=v[i:i+3]
                     if not(mat in (17,18) and island.meadow(tri)):source.extend(tri)
                 source+=mid.get(key,[])
-            coarse=simplify(source,.28 if model!=113 else .45)
+            coarse=simplify(source,.4 if model!=113 else .5)
             if len(coarse):
                 batches.append(({1:90,50:91,100:102,113:114}[model],mat,coarse))
         batches.extend((model,mat,v[i:i+60000]) for i in range(0,len(v),60000))

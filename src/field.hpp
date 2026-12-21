@@ -194,10 +194,13 @@ struct Game {
     float radius() const {return grand()?ring:58.f*extent()-(58.f*extent()-1.5f)*limit((float(step)-600)/(duration()-1500.f),0,1);}
     bool exposed(Vec p) const {return (p-center).length()>radius();}
     bool storm();
-    int botCount() const { return grand()?botLimit:battle()?legion:triad()?5:squad; }
+    // Players per team in the team modes: 6 (the original), 8, 9, 10, 12 or 16 (32 players).
+    unsigned crew=6;
+    bool sized() const {return mode==Mode::Teams||mode==Mode::Powers||mode==Mode::Elements||mode==Mode::Control;}
+    int botCount() const { return grand()?botLimit:battle()?legion:sized()&&crew!=6?int(2*crew-1):triad()?5:squad; }
     int side(int i) const {
         if(triad())return i==playerId?0:(i+1)/2;
-        if(teams())return i<(battle()?9:5)||i==playerId?0:1;
+        if(teams())return i<(battle()?9:sized()?int(crew)-1:5)||i==playerId?0:1;
         return i;
     }
     bool ally(int i) const {return (triad()||teams())&&side(i)==0;}
@@ -287,8 +290,20 @@ struct Game {
     Tracer tracers[10]{};
     unsigned tracerNext=0,stamina=360,spent=0;
     void tracer(Vec from,Vec to,unsigned kind=0);
-    // Éléments mode: bare hands, four elements on RT, energy instead of ammunition.
+    // Éléments mode: bare hands, eight elements on RT, energy instead of ammunition.
+    // 0 flame, 1 fireball, 2 lightning, 3 ice, 4 meteor, 5 black hole, 6 blast (the
+    // element's pump-action: a cone of force), 7 earthquake.
+    static constexpr unsigned elementCount=8;
     unsigned element=0,casting=0;
+    struct Meteor { Vec at{},from{}; unsigned delay=0; bool live=false; };
+    Meteor meteors[3]{};
+    struct Singularity { Vec pos{},vel{}; unsigned age=0; bool live=false,open=false; };
+    Singularity singular{};
+    struct Shock { Vec at{},dir{}; unsigned age=99,kind=0; };
+    Shock shocks[3]{};
+    void elementStep();
+    void crush(Vec at,float radius,float power,float push,unsigned burn);
+    void shockwave(Vec at,Vec dir,unsigned kind);
     float energy=100;
     struct Ember { Vec pos{},vel{}; unsigned age=99; };
     Ember embers[64]{};

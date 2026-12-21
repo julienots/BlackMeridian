@@ -214,13 +214,13 @@ def ground():
             quad(BEACH if sand else GRASS, [(x, H(x, z), z) for x, z in pts], [shaded(colour(x, z, sand), x, z) for x, z in pts],
                  [(x / 7, z / 7) for x, z in pts])
             if sand or not all(inside) or mask(cx, cz)[1] > .2 or near_road(cx, cz, 3.5):continue
-            for _ in range(rnd.choice((1, 2, 2, 3))):
+            for _ in range(rnd.choice((0, 1, 1, 2))):
                 tx, tz = x0 + rnd.uniform(0, step), z0 + rnd.uniform(0, step)
                 ty = H(tx, tz) - .02
                 base = shaded(colour(tx, tz, False), tx, tz)
                 h = rnd.uniform(.3, .62)
                 flower = rnd.random() < .06
-                for b in range(3):
+                for b in range(2):
                     a = rnd.uniform(0, 2 * pi)
                     lean = rnd.uniform(.05, .16)
                     w = .09

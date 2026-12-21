@@ -130,7 +130,7 @@ bool Game::finished() const {
     if(timed())return false;
     if(triad())return sideScore(0)>=20||sideScore(1)>=20||sideScore(2)>=20;
     if(control())return points[0]>=60||points[1]>=60;
-    if(teams()){unsigned cap=battle()?75:30;return teamScore(true)>=cap||teamScore(false)>=cap;}
+    if(teams()){unsigned cap=battle()?75:sized()?30*crew/6:30;return teamScore(true)>=cap||teamScore(false)>=cap;}
     return maxKills()>=15;
 }
 void Game::startMatch(){
@@ -205,11 +205,14 @@ void Game::startMatch(){
             b.land=leave+1060+random()%160;
             continue;
         }
-        if(battle()){
-            // Ten a side: our nine around the south squad posts, their ten in the north.
-            int k=i<9?i:i-9;
-            start=i<9?squads[k%5]:squads[5+k%6];
-            start=start+Vec{k>=(i<9?5:6)?3.5f:0,0,(i<9?-1.f:1.f)*(k>=(i<9?5:6)?4.f:0)};
+        if(battle()||(sized()&&crew!=6)){
+            // Bigger teams: ours around the south squad posts, theirs in the north, each
+            // further wave a few metres behind the last.
+            int mates=battle()?9:int(crew)-1;
+            bool ours=i<mates;
+            int k=ours?i:i-mates,wave=k/(ours?5:6);
+            start=ours?squads[k%5]:squads[5+k%6];
+            start=start+Vec{3.5f*float(wave),0,(ours?-1.f:1.f)*4.f*float(wave)};
         }
         b.cell=b.next=arena().nearest(scale(start));b.goal=random()%arena().total;
         b.pos=arena().node(b.cell);

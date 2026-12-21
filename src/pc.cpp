@@ -594,6 +594,31 @@ void elementFrame(bm::Game& game,int n){
         for(int i=0;i<3;i++){keep();game.tick({},1.f/60);}
     }else if(n==5){
         for(int i=0;i<30;i++){keep();game.tick({},1.f/60);}
+    }else if(n>=8&&n<=14){
+        // The heavy elements: meteor (8, 9), black hole (10, 11, 12), blast (13), quake (14).
+        unsigned want=n<=9?4:n<=12?5:n==13?6:7;
+        if(n==8||n==10||n==13||n==14){
+            bm::Game fresh;fresh.mode=bm::Mode::Elements;game=fresh;
+            bm::Input start{};start.pad.buttons=bm::A;game.tick(start,1.f/60);
+            game.feet={-40,0,69};game.eye.yaw=.15f;game.eye.pitch=n==8?-.06f:-.04f;
+            for(int i=0;i<20;i++){keep();game.tick({},1.f/60);}
+            if(n==13||n==14){
+                // Up close for the blast and the quake.
+                game.bots[5].pos={-39.6f,0,73};game.bots[6].pos={-37.8f,0,74};game.bots[8].pos={-41.5f,0,74.5f};
+            }
+            game.element=want;game.energy=100;game.delay=0;
+            game.tick(fire,1.f/60);
+        }
+        unsigned wait=n==8?46:n==9?30:n==10?60:n==11?70:n==12?60:n==13?4:12;
+        for(unsigned i=0;i<wait;i++){
+            game.hp=100;game.revive=0;
+            if(n==8)game.eye.pitch=.28f;else if(n==9)game.eye.pitch=-.04f;
+            if(n<13)keep();
+            game.tick({},1.f/60);
+        }
+    }else if(n==15){
+        // The team size on the settings screen: Elements, 12 VS 12.
+        bm::Game fresh;fresh.mode=bm::Mode::Elements;fresh.crew=12;fresh.row=6;game=fresh;
     }else{
         // A match in town: enemy fire bolts in the rain.
         bm::Game fresh;fresh.mode=bm::Mode::Elements;fresh.map=3;game=fresh;
@@ -803,7 +828,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
             printf("Frame: %u draws %u triangles, texture bytes=%u, mesh bytes=%u\n",
                    bm::scene.draws,bm::scene.submitted,bm::scene.imageBytes,bm::scene.triangles*96);
             ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review,modes,tour,front,polar,arsenal,patrol);
-            if(!ok||index==(grandRun?14:battleRun?7:durationRun?4:elementRun?8:townRun?7:buildingRun?7:weaponRun?25:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
+            if(!ok||index==(grandRun?14:battleRun?7:durationRun?4:elementRun?16:townRun?7:buildingRun?7:weaponRun?25:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
         }
         SDL_GL_SwapWindow(window);
     }

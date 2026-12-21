@@ -781,6 +781,70 @@ static void clockRules(){
 }
 // Grande bataille: 10 vs 10, kill streaks, radar, mortar, dust, streak lost on death.
 // Grand Royale: 32 players on the island, the plane, the fall, loot, storm phases, a full match.
+// The four heavy elements and the team sizes.
+static void heavyElements(){
+    auto fresh=[](unsigned element){
+        Game g;g.mode=Mode::Elements;press(g,A);
+        g.feet={-40,0,69};g.eye.yaw=0;g.eye.pitch=-.06f;
+        for(int i=0;i<g.botCount();i++){g.bots[i].pos={60,0,-60};g.bots[i].hp=100;}
+        g.tick({},dt);g.feet={-40,0,69};g.eye.yaw=0;g.eye.pitch=-.06f;g.tick({},dt);
+        g.element=element;g.energy=100;g.delay=0;
+        return g;
+    };
+    Input fire{};fire.pad.rt=255;
+    // Meteor: called on the ground ahead, lands 72 ticks later, kills in 10 m.
+    {
+        Game g=fresh(4);
+        g.tick(fire,dt);
+        CHECK(g.meteors[0].live&&g.energy<31);
+        Vec near=g.meteors[0].at+Vec{0,0,-2.5f};near.y=0;
+        for(int i=0;i<80;i++){g.bots[6].pos=near;g.hp=100;g.tick({},dt);}
+        CHECK(!g.meteors[0].live&&g.bots[6].hp<=0&&g.kills>=1);
+    }
+    // Black hole: drags a bot in, then bursts.
+    {
+        Game g=fresh(5);
+        g.tick(fire,dt);
+        CHECK(g.singular.live);
+        for(int i=0;i<80&&!g.singular.open;i++)g.tick({},dt);
+        CHECK(g.singular.open);
+        Vec core=g.singular.pos;
+        g.bots[6].pos=core+Vec{9,0,0};g.bots[6].pos.y=0;
+        float before=(g.bots[6].pos-core).length();
+        for(int i=0;i<60;i++){g.hp=100;g.tick({},dt);}
+        CHECK((g.bots[6].pos-core).length()<before-2);
+        for(int i=0;i<200&&g.singular.live;i++){g.hp=100;g.tick({},dt);}
+        CHECK(!g.singular.live&&g.bots[6].hp<100);
+    }
+    // Blast: a cone of force; the bot in front is thrown back and hurt, the one behind is not.
+    {
+        Game g=fresh(6);
+        g.bots[6].pos=g.feet+Vec{0,0,3};g.bots[8].pos=g.feet+Vec{0,0,-3};
+        Vec was=g.bots[6].pos;
+        g.tick(fire,dt);
+        CHECK(g.bots[6].hp<70&&g.bots[6].pos.z>was.z+1&&g.bots[8].hp==100);
+    }
+    // Quake: the ring runs out and hurts on both sides.
+    {
+        Game g=fresh(7);
+        g.bots[6].pos=g.feet+Vec{0,0,5};g.bots[8].pos=g.feet+Vec{-5,0,0};
+        g.tick(fire,dt);
+        for(int i=0;i<35;i++){g.hp=100;g.tick({},dt);}
+        CHECK(g.bots[6].hp<100&&g.bots[8].hp<100);
+    }
+    // Team sizes: 9 vs 9 and 16 vs 16 in Elements, the score cap grows with them.
+    {
+        Game g;g.mode=Mode::Elements;g.crew=9;press(g,A);
+        CHECK(g.botCount()==17&&g.side(7)==0&&g.side(8)==1&&g.side(16)==1);
+        Game h;h.mode=Mode::Teams;h.crew=16;press(h,A);
+        CHECK(h.botCount()==31&&h.side(14)==0&&h.side(15)==1);
+        for(int i=0;i<3600&&h.screen==Screen::Playing;i++){h.hp=100;h.tick({},dt);}
+        unsigned stuck=0;
+        for(int i=0;i<h.botCount();i++)stuck+=!h.roomAt(h.bots[i].pos);
+        CHECK(stuck==0);
+    }
+    printf("Elements: meteor, black hole, blast, quake; teams of 9 and 16 checked\n");
+}
 static void grandRules(){
     Game g;g.mode=Mode::Grand;g.minutes=4;press(g,A);
     CHECK(g.grand()&&g.royale()&&g.island()&&g.botCount()==31&&g.sky==1&&g.feet.y>170&&g.owned==(1u<<9)&&g.gun==9);
@@ -865,6 +929,7 @@ int main(){
     clockRules();
     battleRules();
     grandRules();
+    heavyElements();
     rules();
     expandedRules();
     frontRules();

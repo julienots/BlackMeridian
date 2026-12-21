@@ -265,7 +265,7 @@ int run(Video& video,const bm::Theme& theme) {
 }
 
 int main() {
-    xsdk_log_write("BLACK MERIDIAN J3 0.5.3.0");
+    xsdk_log_write("BLACK MERIDIAN J3 0.5.4.0");
     if (!check("xsdk_gpu_open", xsdk_gpu_open())) return 1;
     Video video{};
     bm::Theme theme{};
@@ -285,7 +285,8 @@ int main() {
                     xsdk_log_write("FAIL: %s",error);
                     if(video.message(error))xsdk_thread_sleep(8000);
                 } else {
-                    xsdk_log_write("Meshes: %u triangles, %u batches",bm::scene.triangles,bm::scene.batches);
+                    xsdk_log_write("Meshes: %u triangles, %u batches, %u MB meshes, %u MB textures",bm::scene.triangles,bm::scene.batches,
+                                   unsigned(bm::scene.triangles*3ull*sizeof(bm::Vertex)>>20),bm::scene.imageBytes>>20);
                     result=run(video,theme);
                 }
             }
