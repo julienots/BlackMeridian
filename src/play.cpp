@@ -38,6 +38,13 @@ Surface Game::surface(Vec p) const {
         for(auto& f:farms)if(fabsf(p.x-f[0])<6.4f&&p.z>f[1]-1.4f&&p.z<f[1]+9.4f)return Surface::Gravel;
         return Surface::Mud;
     }
+    if(island()){
+        // Floors indoors, sand along the shore, meadow everywhere else.
+        if(ceilingAt(p)<20)return Surface::Wood;
+        float dz=p.z-14,q=sqrtf((p.x/228)*(p.x/228)+(dz/312)*(dz/312)),t=atan2f(p.x,dz);
+        float e=1+.10f*sinf(3*t+.7f)+.07f*sinf(5*t+2.1f)+.04f*sinf(8*t+.3f);
+        return q>e-.045f?Surface::Snow:Surface::Mud;
+    }
     // Ballast and sleepers of the two sidings.
     if(fabsf(p.z-14)<44&&(fabsf(p.x-20)<1.35f||fabsf(p.x-28)<1.35f))return Surface::Gravel;
     return Surface::Concrete;
@@ -1401,13 +1408,56 @@ void Game::draw(Text text) const {
     }else if(island()){
         // Late afternoon over the island: warm light, a long haze that swallows the horizon.
         Vec sun{light.x*1.04f,light.y*.98f,light.z*.9f};
-        // The sky sits at the very back of the depth range, behind the sea 1.4 km away.
-        Matrix dome=camera.view(fov,true);
-        for(int k=0;k<4;k++)dome.m[4*k+2]=.99999f*dome.m[4*k+3];
-        scene.show(0,dome,Vec{light.x*.95f,light.y*.9f,light.z*.86f},0);
-        Matrix skirt=camera.view(fov,true)*Matrix{{200,0,0,0, 0,200,0,0, 0,0,200,0, 0,0,0,1}};
-        for(int k=0;k<4;k++)skirt.m[4*k+2]=.99998f*skirt.m[4*k+3];
-        scene.show(120,skirt,{.78f,.71f,.63f},0);
+        // The sky sits at the very back of the depth range, behind the sea 6 km away:
+        // a dome of colours that meets the haze at the horizon, the sun, the clouds.
+        Matrix dome=camera.view(fov,true)*Matrix{{200,0,0,0, 0,200,0,0, 0,0,200,0, 0,0,0,1}};
+        auto back=[](Matrix m,float d){for(int k=0;k<4;k++)m.m[4*k+2]=d*m.m[4*k+3];return m;};
+        scene.show(121,back(dome,.99999f),{1,1,1},0);
+        Vec toSun=Vec{.63f,.56f,.54f}*(1/sqrtf(.63f*.63f+.56f*.56f+.54f*.54f));
+        scene.glow(back(dome*turn(step*.00004f),.99998f),{.42f,.4f,.38f},false,122);
+        Matrix disc=camera.view(fov,true)*move(toSun*150)*turn(camera.yaw,camera.pitch,camera.roll);
+        for(int k=0;k<3;k++){disc.m[k]*=9;disc.m[4+k]*=9;disc.m[8+k]*=9;}
+        scene.glow(back(disc,.99997f),{1,.86f,.62f});
+        for(int k=0;k<3;k++){disc.m[k]*=5;disc.m[4+k]*=5;disc.m[8+k]*=5;}
+        scene.glow(back(disc,.99997f),{.2f,.12f,.06f});
+        // Looking toward the sun: a soft glare and the reflections of the lens across the frame,
+        // only when nothing stands between the eye and the sun.
+        {
+            Vec f=camera.forward(),r{cosf(camera.yaw),0,-sinf(camera.yaw)};
+            Vec u{-sinf(camera.pitch)*sinf(camera.yaw),cosf(camera.pitch),-sinf(camera.pitch)*cosf(camera.yaw)};
+            float sz=toSun.dot(f);
+            if(sz>.55f&&arena().clear(camera.pos,camera.pos+toSun*120)){
+                float sx=toSun.dot(r)/sz,sy=toSun.dot(u)/sz,k=(sz-.55f)/.45f;
+                Matrix lensM=lens(fov);
+                constexpr float along[6]={1,.55f,.2f,-.25f,-.6f,-1.1f},size[6]={.9f,.12f,.06f,.18f,.09f,.3f};
+                constexpr Vec tint[6]={{.5f,.38f,.22f},{.18f,.14f,.08f},{.12f,.16f,.2f},{.1f,.14f,.08f},{.16f,.1f,.14f},{.08f,.1f,.14f}};
+                for(int i=0;i<6;i++){
+                    Matrix m=lensM*move({sx*along[i],sy*along[i],1});
+                    for(int c=0;c<3;c++){m.m[c]*=size[i];m.m[4+c]*=size[i];m.m[8+c]*=size[i];}
+                    scene.glow(m,tint[i]*(k*k));
+                }
+            }
+        }
+        // Foam: a surge runs up the sand every eight seconds and sinks back.
+        for(int k=0;k<2;k++){
+            float t=fmodf(step/480.f+k*.5f,1.f),surge=sinf(t*3.14159f);
+            float grow=1-.0065f*surge;
+            Matrix m=vp*move({0,0,14})*Matrix{{grow,0,0,0, 0,1,0,0, 0,0,grow,0, 0,0,0,1}}*move({0,0,-14});
+            scene.glow(m,Vec{.55f,.6f,.6f}*(surge*(1-t)*1.4f),false,125);
+        }
+        // Gulls gliding over the nearest beach.
+        {
+            float bearing=atan2f(camera.pos.x,camera.pos.z-14);
+            for(int k=0;k<7;k++){
+                float t=bearing+(k-3)*.05f,e=1+.10f*sinf(3*t+.7f)+.07f*sinf(5*t+2.1f)+.04f*sinf(8*t+.3f);
+                Vec c{228*e*sinf(t),18+5.f*(k%4),14+312*e*cosf(t)};
+                float r=14+3.f*k,a=step*(.004f+.0007f*k)*(k%2?1:-1)+k*.9f;
+                Vec at=c+Vec{r*cosf(a),1.5f*sinf(step*.01f+k),r*sinf(a)};
+                if((at-camera.pos).length()>220)continue;
+                float heading=atan2f(-sinf(a),cosf(a))*(k%2?1.f:-1.f);
+                scene.show(123,vp*move(at)*turn(heading+(k%2?0:3.14159f),.05f*sinf(step*.03f+k),(k%2?-.25f:.25f)),light*1.05f,-.0032f);
+            }
+        }
         float drift=fmodf(step*.006f,14.f);
         float haze=camera.pos.y>26?-.0016f:-.0032f;
         scene.show(115,vp*move({drift,0,drift*.4f}),sun,haze);

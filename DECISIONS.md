@@ -216,3 +216,11 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - Touffes : trois brins par touffe, de 1 à 3 par case hors routes et hors pied des obstacles. Seule la copie détaillée les porte. Vue la plus chargée de `--grand` : 530 appels et 130 000 triangles.
 - Bots en parachute : `Rival::jump` et `Rival::land`. Jusqu'à `land`, le bot n'agit pas, ne peut être visé ni touché, et il est dessiné en chute puis sous voile (modèles 110 et 118), entre son point de saut sur la trajectoire de l'avion et son point au sol.
 - Sons `Surf` (lit de 23 s qui boucle sans raccord) et `Gull` (3 prises), ajoutés en fin d'enum et générés par `scripts/audio/island.py`. Ambiance n° 4.
+
+## 0.5.2 • Ciel, soleil et mer
+
+- Ciel de l'île en couleurs de sommets (modèle 121, dôme de 48 × 12 quads) : la rangée de l'horizon et le dessous ont exactement la couleur de brume du shader (0,78 ; 0,71 ; 0,63), d'où l'absence de raccord. La photo du ciel et la jupe (120) ne servent plus sur l'île. Nuages (122) en sprites additifs sur le dôme, qui tourne de 0,00004 rad par image. Le dôme est repoussé au fond de la profondeur (0,99999 ; nuages 0,99998 ; soleil 0,99997).
+- Soleil dans la direction de `geometry.light` : disque et halo additifs. Reflets d'objectif dans l'espace de l'œil (`lens(fov)` sur six points de la droite soleil-centre), seulement si `Arena::clear` entre l'œil et le soleil.
+- Écume (modèle 125) : bande en dégradé sur la côte, deux vagues déphasées. Mise à l'échelle autour du centre de l'île de 0,65 % au plus, ce qui fait 1,5 à 2 m de montée sur le sable.
+- Mouettes (123) calculées sans état à partir du pas de temps et de la côte la plus proche. Rien n'est alloué.
+- `surface()` sur l'île : bois sous un toit, neige (le crissement du sable) dans la bande de plage, boue (pas étouffés) dans le pré.

@@ -4,6 +4,16 @@ FPS solo sur l'Île de Meridian, Vieux Port, Crête polaire, Ligne de Cendre et 
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
 
+## Ciel, soleil et mer • 0.5.2
+
+- **Un vrai ciel** sur l'île à la place de la photo : bleu profond au zénith, chaud du côté du soleil bas, et qui se fond dans la brume à l'horizon, sans ligne de raccord. Des cirrus et des cumulus éclairés par le soleil dérivent lentement.
+- **Le soleil** a son disque et son halo. Quand on le regarde et que rien ne le cache (mur, maison, tronc), il éblouit et laisse des reflets d'objectif en travers de l'image.
+- **Écume** : toutes les huit secondes, une vague remonte la plage en ligne d'écume puis se retire. Le sable mouillé n'est plus une bande blanche fixe.
+- **Mouettes** qui planent et tournent au-dessus de la plage la plus proche.
+- **Bruits de pas** selon le sol de l'île : herbe, sable sur la plage, plancher dans les maisons.
+
+![Ciel, nuages et soleil depuis la voile, le bourg, le phare face au soleil](docs/qa/052/ciel.jpg)
+
 ## Île plus réaliste • 0.5.1
 
 - **Ombres portées** : bâtiments, arbres, rochers, conteneurs et miradors projettent au sol de longues ombres douces, à l'opposé du soleil bas de fin d'après-midi, avec un assombrissement au pied des murs. Elles sont calculées au 1 m puis appliquées à un sol trois fois plus fin qu'avant (cases de 3 m).
@@ -229,7 +239,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.5.1.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.5.2.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 

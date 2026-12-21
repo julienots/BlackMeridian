@@ -181,7 +181,8 @@ def ground():
     n = 420
     for k in range(n):
         a, b = 2 * pi * k / n, 2 * pi * (k + 1) / n
-        for (o0, y0, c0), (o1, y1, c1) in (((0, -.04, (1.5, 1.52, 1.5)), (2.2, -.05, (1.05, 1.25, 1.25))),
+        # The thin sheet of water over wet sand; the moving foam is model 125.
+        for (o0, y0, c0), (o1, y1, c1) in (((0, -.04, (.82, 1.0, .98)), (2.2, -.05, (.7, 1.0, 1.0))),
                                          ((2.2, -.08, (.62, 1.02, 1.0)), (16, -.1, (.42, .78, .82))),
                                          ((16, -.1, (.42, .78, .82)), (46, -.12, (.3, .5, .6)))):
             p = [coast(a, o0), coast(b, o0), coast(b, o1), coast(a, o1)]
@@ -550,8 +551,85 @@ def build():
     print('island:', len(walls), 'obstacles,', built, 'from buildings,', len(roofs), 'roofs,', planted, 'trees,', solid_trees, 'solid,', rocks, 'rocks')
 
 
+SUN_DIR = (.63, .56, .54)   # towards the sun, as geometry.light
+FOG = (.78, .71, .63)        # the shader's haze colour: the sky meets it at the horizon
+
+
+def sky():
+    """Model 121: the island's sky, a dome of vertex colours (no photograph, so no seam):
+    haze at the horizon, warm toward the low sun, deep blue at the zenith; below the
+    horizon, haze. Model 122: high cirrus and a few cumulus, soft sprites lit by the sun."""
+    g.model = 121
+    s = SUN_DIR
+    def colour(d):
+        elev = d[1]
+        if elev <= 0:return FOG
+        sun = max(0., d[0] * s[0] + d[1] * s[1] + d[2] * s[2])
+        t = min(1., elev / .9) ** .55
+        h = (1.02, .84, .66)
+        z = (.30, .46, .74)
+        c = [h[i] + (z[i] - h[i]) * t for i in range(3)]
+        glow = sun ** 6 * .55 + sun ** 40 * .9
+        c = [c[0] + glow * 1.0, c[1] + glow * .72, c[2] + glow * .42]
+        low = max(0., 1 - elev / .06)          # melt into the haze over the last few degrees
+        return tuple(c[i] + (FOG[i] - c[i]) * low for i in range(3))
+    az, rows = 48, [-.5, -.05, 0, .02, .05, .1, .18, .28, .4, .55, .72, .9, 1.0]
+    for i in range(az):
+        a0, a1 = 2 * pi * i / az, 2 * pi * (i + 1) / az
+        for e0, e1 in zip(rows, rows[1:]):
+            def P(a, e):
+                c = sqrt(max(0, 1 - e * e))
+                return (c * cos(a), e, c * sin(a))
+            pts = [P(a0, e0), P(a1, e0), P(a1, e1), P(a0, e1)]
+            quad(0, pts, [colour(p) for p in pts], [(.5, .5)] * 4)
+    g.model = 122
+    r = Random(122)
+    for k in range(70):
+        a = r.uniform(0, 2 * pi)
+        cirrus = k < 30
+        e = r.uniform(.05, .32) if cirrus else r.uniform(.03, .14)
+        c = sqrt(1 - e * e)
+        centre = (c * cos(a), e, c * sin(a))
+        sun = max(0., centre[0] * s[0] + centre[1] * s[1] + centre[2] * s[2])
+        tone = (1.0 + .3 * sun, .86 + .18 * sun, .74 + .05 * sun)
+        w = r.uniform(.12, .3) if cirrus else r.uniform(.05, .11)
+        hgt = w * (r.uniform(.08, .16) if cirrus else r.uniform(.35, .55))
+        # A flat sprite facing the centre of the dome.
+        ux, uz = -sin(a), cos(a)
+        for j in range(1 if cirrus else 3):
+            ox = r.uniform(-.5, .5) * w * (0 if cirrus else 1)
+            oy = r.uniform(0, .4) * hgt * (0 if cirrus else 1)
+            cx, cy, cz = centre[0] + ux * ox, centre[1] + oy, centre[2] + uz * ox
+            pts = [(cx - ux * w, cy - hgt, cz - uz * w), (cx + ux * w, cy - hgt, cz + uz * w),
+                   (cx + ux * w, cy + hgt, cz + uz * w), (cx - ux * w, cy + hgt, cz - uz * w)]
+            dim = .55 if cirrus else .9
+            quad(15, pts, [tuple(v * dim for v in tone)] * 4, [(0, 1), (1, 1), (1, 0), (0, 0)])
+
+
+def wildlife():
+    """Model 123: a gull, wings spread, 1.3 m span. Model 125: the line of foam on the beach."""
+    g.model = 123
+    white, grey, dark = (1.25, 1.25, 1.22), (.7, .72, .75), (.15, .15, .16)
+    tube((0, 0, -.22), (0, 0, .2), .055, white, segments=6, r2=.03)
+    for s in (-1, 1):
+        face([(0, 0, -.05), (s * .32, .06, -.02), (s * .3, .06, .1), (0, 0, .08)][::s], grey, WHITE, 1, (0, 1, 0))
+        face([(s * .32, .06, -.02), (s * .65, .02, .04), (s * .6, .02, .1), (s * .3, .06, .1)][::s], dark, WHITE, 1, (0, 1, 0))
+    face([(0, 0, .18), (-.07, 0, .3), (.07, 0, .3), (0, 0, .18)], white, WHITE, 1, (0, 1, 0))
+    box(0, 0, -.27, .025, .025, .07, (1.2, .9, .2))
+    g.model = 125
+    n = 420
+    for k in range(n):
+        a, b = 2 * pi * k / n, 2 * pi * (k + 1) / n
+        for o0, o1, c0, c1 in ((-.4, .8, (0, 0, 0), (1, 1, 1)), (.8, 2.6, (1, 1, 1), (0, 0, 0))):
+            p = [coast(a, o0), coast(b, o0), coast(b, o1), coast(a, o1)]
+            quad(WATER, [(p[0][0], -.02, p[0][1]), (p[1][0], -.02, p[1][1]), (p[2][0], -.02, p[2][1]), (p[3][0], -.02, p[3][1])],
+                 [c0, c0, c1, c1], [(x / 3, z / 3) for x, z in p])
+
+
 def extras():
     """Sea (115), storm wall (116), the plane (117) and the canopy (118)."""
+    sky()
+    wildlife()
     g.model = 115
     c = (.3, .5, .6)
     # 100 m cells out to 1.6 km (the haze is worked out at the vertices, so they must be
@@ -573,12 +651,6 @@ def extras():
                 for x0, x1, z0, z1 in cells:
                     p = [(x0, -.16, z0), (x1, -.16, z0), (x1, -.16, z1), (x0, -.16, z1)]
                     quad(WATER, p, [c] * 4, [(x / 14, z / 14) for x, _, z in p])
-    # A skirt in the colour of the haze, hung under the horizon of the sky dome: from the
-    # plane, the sea melts into it instead of meeting the ground of the sky photograph.
-    g.model = 120
-    for k in range(48):
-        a, b = 2 * pi * k / 48, 2 * pi * (k + 1) / 48
-        quad(0, [(cos(a), -1, sin(a)), (cos(b), -1, sin(b)), (cos(b), .012, sin(b)), (cos(a), .012, sin(a))], [(1, 1, 1)] * 4, [(.5, .5)] * 4)
     g.model = 116
     n = 96
     for k in range(n):
