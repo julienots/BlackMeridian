@@ -803,6 +803,21 @@ static void grandRules(){
     g.loot[1]={at,6,1,true};unsigned before=g.reserve[6];
     g.tick({},dt);
     CHECK(g.tier[6]==3&&g.reserve[6]>before);
+    // The relief: down the Mont du Pic and back up, feet on the ground, no fall damage,
+    // and the hill hides what is behind it.
+    {
+        Game h;h.mode=Mode::Grand;press(h,A);h.sky=0;h.grounded=true;h.feet={-118,h.arena().height(-118,178),178};
+        CHECK(h.feet.y>15);
+        Input walk{};walk.pad.ly=32767;
+        float worst=0;unsigned airborne=0;
+        for(int i=0;i<900;i++){
+            h.hp=100;h.eye.yaw=i<450?2.52f:-0.62f;h.tick(walk,dt);
+            worst=fmaxf(worst,fabsf(h.feet.y-h.floorAt(h.feet,h.feet.y+.5f)));
+            airborne+=!h.grounded;
+        }
+        CHECK(h.hp==100&&worst<.4f&&airborne<20);
+        CHECK(!h.arena().clear({-118,1.7f,100},{-118,1.7f,260}));
+    }
     // The sea stops the player.
     Game s;s.mode=Mode::Grand;press(s,A);s.sky=0;s.feet={0,0,14+312*.9f};
     Input walk{};walk.pad.ly=32767;s.eye.yaw=0;

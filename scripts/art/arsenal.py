@@ -67,11 +67,56 @@ def rail(z0, z1, y, w=.03):
         block(0, y + .0055, z0 + .005 + .01 * i, w * .92, .004, .005, steel, .0005)
 
 
-def grip(z, y=-.06, c=rubber, tilt=.012):
-    for i in range(7):
-        block(0, y - .013 * i, z - tilt * i * .7, .036, .016, .05, c, .008)
-    for i in range(6):
-        block(0, y - .006 - .013 * i, z + .026 - tilt * i * .7, .034, .004, .006, steel, .001)
+def rounded(w, h, r, n=3):
+    """Rounded rectangle, counter-clockwise, as (u, v) offsets."""
+    r = min(r, w / 2 - 1e-4, h / 2 - 1e-4)
+    out = []
+    for su, sv, a0 in ((1, 1, 0), (-1, 1, pi / 2), (-1, -1, pi), (1, -1, 1.5 * pi)):
+        cu, cv = su * (w / 2 - r), sv * (h / 2 - r)
+        for k in range(n + 1):
+            a = a0 + k * (pi / 2) / n
+            out.append((cu + r * cos(a), cv + r * sin(a)))
+    return out
+
+
+def section(centre, u, v, shape):
+    return [tuple(centre[i] + a * u[i] + b * v[i] for i in range(3)) for a, b in shape]
+
+
+def loft(rings, c, mat=9, scale=.21, caps=True):
+    """Skin consecutive rings (same point count, each ring counter-clockwise seen from where
+    the loft is heading). Smooth sides instead of stacked blocks."""
+    m = len(rings[0])
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(m):
+            face([r0[k], r0[(k + 1) % m], r1[(k + 1) % m], r1[k]], c, mat, scale)
+    if caps:
+        for ring, flip in ((rings[0], True), (rings[-1], False)):
+            cx = tuple(sum(p[i] for p in ring) / m for i in range(3))
+            for k in range(m):
+                pts = [cx, ring[(k + 1) % m], ring[k], cx]
+                face(pts[::-1] if not flip else pts, c, mat, scale)
+
+
+def grip(z, y=-.06, c=rubber, tilt=.012, width=.034, depth=.05, length=.095):
+    """A moulded pistol grip: one smooth piece with a palm swell, finger grooves at the
+    front and stippled panels on the sides."""
+    rings = []
+    steps = 9
+    for i in range(steps + 1):
+        t = i / steps
+        cy, cz = y + .004 - length * t, z - tilt * 7 * .7 * t
+        swell = 1 + .07 * sin(pi * min(1, t * 1.25))
+        groove = .0035 * max(0, sin(t * 3 * pi * 1.0)) if .15 < t < .85 else 0
+        shape = rounded(width * swell, depth * swell - groove, .011, 3)
+        rings.append(section((0, cy, cz), (1, 0, 0), (0, 0, 1), shape))
+    loft(rings[::-1], c)
+    for s in (-1, 1):
+        for i in range(1, steps - 1):
+            t = i / steps
+            cy, cz = y + .004 - length * t, z - tilt * 7 * .7 * t
+            for k in range(3):
+                block(s * (width * .5 + .0004), cy - .004, cz - .012 + k * .012, .0008, .006, .008, tuple(v * .75 for v in c), .0002)
 
 
 def guard(z, y=-.045):
@@ -213,54 +258,99 @@ def granit():
 
 
 def aiguille():
-    """Aiguille 15: polymer-frame service pistol with steel slide."""
+    """Aiguille 15: polymer-frame service pistol with steel slide. Smooth lofted slide,
+    frame and grip, slide serrations, ejection port with the barrel hood, dovetail sights,
+    tritium front dot, controls."""
     g.model = BODIES[3]
-    block(0, .055, .37, .03, .044, .23, blued, .004)
-    for i in range(9):
-        z = .27 + i * .007
-        for s in (-1, 1):block(s * .0152, .058, z, .001, .03, .003, rubber)
-    block(.0152, .06, .43, .001, .018, .05, graphite)
-    block(0, .079, .27, .016, .01, .012, oxide)
-    block(0, .09, .27, .014, .012, .006, oxide)
-    block(0, .093, .47, .005, .012, .006, oxide)
-    box(0, .097, .47, .002, .002, .002, (2, 1.9, .8))
-    block(0, .02, .38, .028, .034, .22, graphite, .006)
-    rail(.42, .48, .002, .024)
-    rod((0, .055, .48), (0, .055, .487), .0062, rubber, 12)
-    for i in range(7):
-        block(0, .012 - .016 * i, .305 - .007 * i, .03, .018, .046, graphite, .007)
-        for s in (-1, 1):block(s * .015, .012 - .016 * i, .31 - .007 * i, .001, .01, .03, rubber)
-    rod((0, .0, .335), (0, -.022, .34), .003, steel, 8)
-    rod((0, -.022, .34), (0, -.022, .38), .003, graphite, 8)
-    rod((0, .006, .348), (0, -.012, .352), .0032, rim, 8)
-    rod((-.016, .03, .33), (-.016, .03, .345), .004, steel, 8)
+    X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    # Slide: rounded top edges, a dehorned nose, slightly narrower at the muzzle.
+    stations = ((.255, .029, .044, 0), (.258, .03, .044, 0), (.47, .03, .044, 0), (.481, .028, .041, .0015), (.487, .025, .036, .003))
+    rings = []
+    for z, w, h, drop in stations:
+        rings.append(section((0, .055 - drop, z), X, Y, rounded(w, h, .0065, 4)))
+    loft(rings, blued)
+    # Rear and front serrations: shallow angled cuts down each flank.
+    for s in (-1, 1):
+        for k in range(8):
+            z = .262 + k * .0042
+            block(s * .0152, .056, z, .0012, .03, .0016, graphite, .0002)
+        for k in range(5):
+            z = .445 + k * .0042
+            block(s * .0152, .058, z, .0012, .024, .0016, graphite, .0002)
+    # Ejection port on the right with the barrel hood showing.
+    block(.0105, .072, .36, .01, .0085, .045, (.06, .06, .065), .0005)
+    block(.004, .072, .36, .014, .0088, .043, (.55, .5, .38), .001)
+    # Sights: dovetailed rear with a notch, front post with a glowing dot.
+    for s in (-1, 1):block(s * .0055, .083, .272, .006, .011, .012, oxide, .001)
+    block(0, .079, .272, .02, .004, .012, oxide, .001)
+    block(0, .084, .47, .004, .011, .007, oxide, .001)
+    box(0, .0875, .4665, .0022, .0022, .0006, (2.4, 2.2, .7))
+    for s in (-1, 1):box(s * .004, .0875, .2655, .0016, .0016, .0005, (2.2, 2.0, .7))
+    # Muzzle: crown and bore.
+    rod((0, .055, .487), (0, .055, .4875), .0068, steel, 16)
+    rod((0, .055, .4874), (0, .055, .488), .0045, (.02, .02, .02), 12)
+    # Frame under the slide: dust cover with a short rail, rounded nose.
+    frame = []
+    for z, w, h in ((.265, .027, .03), (.44, .028, .03), (.47, .026, .028), (.478, .022, .024)):
+        frame.append(section((0, .02, z), X, Y, rounded(w, h, .006, 3)))
+    loft(frame, graphite)
+    rail(.42, .465, .004, .022)
+    # Trigger guard: a smooth loop with a squared front, and a curved trigger.
+    loop = [(.335, -.002), (.333, -.018), (.345, -.027), (.37, -.028), (.388, -.024), (.39, -.008), (.385, .004)]
+    for (z0, y0), (z1, y1) in zip(loop, loop[1:]):rod((0, y0, z0), (0, y1, z1), .0042, graphite, 10)
+    blade = [(.352, .008), (.354, -.002), (.351, -.011), (.346, -.017)]
+    for (z0, y0), (z1, y1) in zip(blade, blade[1:]):rod((0, y0, z0), (0, y1, z1), .0034, steel, 8)
+    # Grip with beavertail, magwell, controls.
+    grip(.305, .016, graphite, .006, .03, .05, .1)
+    beaver = [section((0, .03, z), X, Y, rounded(w, .012, .005, 3)) for z, w in ((.236, .018), (.25, .026), (.266, .027))]
+    loft(beaver, graphite)
+    block(0, -.086, .265, .034, .008, .056, graphite, .004)
+    block(-.0155, .035, .33, .003, .006, .03, steel, .001)          # slide stop
+    block(-.0155, .028, .4, .003, .005, .012, steel, .001)          # takedown lever
+    rod((-.0158, .008, .322), (-.018, .008, .322), .0042, steel, 10)  # magazine release
     g.model = PARTS[3]
-    block(0, -.098, .262, .025, .02, .05, graphite, .005)
+    block(0, -.098, .262, .027, .014, .054, graphite, .005)
+    block(0, -.091, .262, .025, .004, .05, rubber, .002)
     rod((0, -.012, .3), (0, -.012, .31), .005, brass, 8)
 
 
 def taureau():
-    """Taureau 6: heavy six-shot revolver with walnut grip, swing-out cylinder."""
+    """Taureau 6: heavy six-shot revolver with walnut grip, swing-out cylinder.
+    Lofted frame and top strap, full-length underlug, ventilated rib, smooth walnut grip
+    with a rounded butt, hammer with a checkered spur."""
     g.model = BODIES[4]
-    block(0, .04, .335, .03, .07, .1, blued, .006)
-    block(0, .075, .35, .026, .012, .14, blued, .004)
-    block(0, .09, .292, .01, .016, .01, oxide)
-    block(0, .092, .53, .006, .016, .02, oxide)
-    box(0, .1, .532, .003, .002, .003, (2.1, .5, .15))
-    rod((0, .055, .38), (0, .055, .545), .012, blued, 16)
-    block(0, .04, .46, .02, .02, .17, blued, .004)
-    rod((0, .033, .39), (0, .033, .53), .006, steel, 10)
-    rod((0, .055, .545), (0, .055, .549), .008, rubber, 12)
-    rod((0, .08, .285), (0, .1, .27), .006, steel, 8)
-    block(0, .1, .266, .016, .01, .012, steel)
-    for i in range(7):
-        block(0, .0 - .016 * i, .29 - .009 * i, .032, .018, .05, walnut, .008)
-        for s in (-1, 1):
-            for k in range(3):block(s * .0162, -.004 - .016 * i, .278 - .009 * i + k * .012, .001, .002, .004, (.3, .17, .08))
-    rod((0, -.002, .315), (0, -.025, .32), .003, steel, 8)
-    rod((0, -.025, .32), (0, -.024, .36), .003, blued, 8)
-    rod((0, .008, .33), (0, -.012, .338), .0035, rim, 8)
-    for s in (-1, 1):rod((s * .016, .03, .3), (s * .018, .03, .3), .005, rim, 10)
+    X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    # Frame window around the cylinder: rear wall, bottom, top strap, front post.
+    loft([section((0, .04, z), X, Y, rounded(.032, h, .008, 3)) for z, h in ((.272, .062), (.29, .07), (.3, .07))], blued)
+    loft([section((0, .009, z), X, Y, rounded(.03, .02, .006, 3)) for z in (.3, .378)], blued)
+    loft([section((0, .078, z), X, Y, rounded(.026, .014, .006, 3)) for z in (.3, .378)], blued)
+    loft([section((0, .045, z), X, Y, rounded(.03, .072, .008, 3)) for z in (.376, .39)], blued)
+    # Barrel, underlug and rib.
+    rod((0, .055, .388), (0, .055, .545), .0115, blued, 24)
+    loft([section((0, .034, z), X, Y, rounded(.02, .022, .007, 3)) for z in (.388, .54, .545)], blued)
+    loft([section((0, .071, z), X, Y, rounded(.012, .008, .003, 2)) for z in (.386, .545)], blued)
+    for k in range(9):block(0, .0758, .4 + k * .016, .0105, .002, .008, (.05, .05, .055), .0005)
+    rod((0, .055, .545), (0, .055, .5455), .0085, steel, 16)
+    rod((0, .055, .5452), (0, .055, .546), .0055, (.02, .02, .02), 12)
+    rod((0, .033, .39), (0, .033, .535), .0045, steel, 10)
+    # Sights: red insert front ramp, adjustable rear.
+    block(0, .086, .53, .005, .016, .02, oxide, .001)
+    box(0, .0925, .534, .0032, .004, .006, (2.1, .5, .15))
+    block(0, .089, .292, .014, .008, .016, oxide, .001)
+    for sx in (-1, 1):block(sx * .004, .093, .29, .004, .006, .01, oxide, .001)
+    # Hammer with a checkered spur.
+    rod((0, .066, .276), (0, .094, .262), .0055, steel, 10)
+    block(0, .098, .258, .015, .007, .014, steel, .002)
+    for k in range(4):block(0, .1018, .252 + k * .004, .0145, .0008, .0016, (.08, .08, .08), .0002)
+    # Trigger guard and trigger.
+    loop = [(.31, .0), (.306, -.016), (.318, -.026), (.345, -.027), (.36, -.018), (.362, -.002)]
+    for (z0, y0), (z1, y1) in zip(loop, loop[1:]):rod((0, y0, z0), (0, y1, z1), .0038, blued, 10)
+    blade = [(.33, .006), (.333, -.004), (.33, -.013), (.325, -.018)]
+    for (z0, y0), (z1, y1) in zip(blade, blade[1:]):rod((0, y0, z0), (0, y1, z1), .0034, steel, 8)
+    # Walnut grip, one smooth piece with checkering panels, and the frame strap behind it.
+    grip(.285, .004, walnut, .009, .034, .046, .105)
+    loft([section((0, -.006 - .105 * t, .262 - .066 * t), X, Y, rounded(.012, .01, .004, 2)) for t in (0, .5, 1)], blued)
+    rod((.0172, .03, .3), (.0185, .03, .3), .0052, rim, 12)
     g.model = PARTS[4]
     rod((0, .04, .3), (0, .04, .375), .03, blued, 24)
     for i in range(6):

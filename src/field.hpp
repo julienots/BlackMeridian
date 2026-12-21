@@ -33,7 +33,13 @@ struct Arena {
     unsigned wallCount{},total{},roofCount{},size=64;   // size: half width in metres
     float roof(Vec p) const;
     Point cells[maxCells]{};
-    Vec node(unsigned i) const {return {cells[i].x,0,cells[i].z};}
+    // Relief (island only): heights on a 4 m grid from (-size, 14 - size*11/8); none elsewhere.
+    static constexpr unsigned maxHeights=145*199;
+    unsigned columns{},rows{};
+    float heights[maxHeights]{};
+    float height(float x,float z) const;
+    float height(Vec p) const {return height(p.x,p.z);}
+    Vec node(unsigned i) const {return {cells[i].x,height(cells[i].x,cells[i].z),cells[i].z};}
     unsigned nearest(Vec p) const;
     bool clear(Vec a,Vec b) const;
     bool load(FILE* f);
@@ -131,7 +137,8 @@ struct Game {
     bool polar() const {return mapIndex()==2;}
     bool town() const {return mapIndex()==3;}
     bool island() const {return mapIndex()==4;}
-    bool shore(Vec p) const;   // on the island's land (same curve as scripts/art/island.py)
+    bool shore(Vec p) const;
+    float groundHit(Vec from,Vec dir,float limit) const;   // on the island's land (same curve as scripts/art/island.py)
     float extent() const {return arena().size/32.f;}
     const Arena& arena() const {return scene.maps[mapIndex()];}
     bool review=false,holster=false;

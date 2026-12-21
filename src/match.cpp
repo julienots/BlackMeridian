@@ -39,8 +39,26 @@ unsigned Arena::nearest(Vec p) const {
     }
     return best;
 }
+float Arena::height(float x,float z) const {
+    if(!columns)return 0;
+    float fx=limit((x+float(size))*.25f,0,float(columns)-1.001f);
+    float fz=limit((z-14+float(size*11/8))*.25f,0,float(rows)-1.001f);
+    unsigned i=unsigned(fz),j=unsigned(fx);
+    float a=fz-float(i),b=fx-float(j);
+    const float* r=heights+i*columns+j;
+    return (r[0]*(1-b)+r[1]*b)*(1-a)+(r[columns]*(1-b)+r[columns+1]*b)*a;
+}
 bool Arena::clear(Vec a,Vec b) const {
     Vec dir=b-a;
+    if(columns){
+        // Hills hide: walk the line every 2.5 m and stop where it dips under the ground.
+        float len=sqrtf(dir.x*dir.x+dir.z*dir.z);
+        unsigned n=unsigned(len/2.5f);
+        for(unsigned k=1;k<n;k++){
+            Vec p=a+dir*(float(k)/float(n));
+            if(p.y<height(p.x,p.z)+.05f)return false;
+        }
+    }
     for(unsigned i=0;i<wallCount;i++){
         const auto& w=walls[i];
         if(a.y>w.height&&b.y>w.height)continue;
@@ -69,6 +87,10 @@ bool Arena::load(FILE* f){
         if(!(fabsf(cells[i].x)<=float(size)-1 && fabsf(cells[i].z-14)<=float(size*11/8)-1))return false;
         for(auto n:cells[i].links)if(n>=total)return false;
     }
+    if(fread(&columns,4,1,f)!=1||fread(&rows,4,1,f)!=1||columns*rows>maxHeights||
+       (columns&&(columns!=unsigned(size)/2+1||rows!=unsigned(size*11/8)/2+1))||
+       fread(heights,4,columns*rows,f)!=columns*rows)return false;
+    for(unsigned k=0;k<columns*rows;k++)if(!(heights[k]>=0&&heights[k]<60))return false;
     for(auto& path:routes)path.destination=maxCells;
     // Refuse a damaged graph that would leave a bot on an isolated island.
     for(unsigned i=1;i<total;i++)if(routes[0].toward(*this,i,0)==i)return false;

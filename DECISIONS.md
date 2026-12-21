@@ -224,3 +224,11 @@ Transmettre explicitement le choix de filtrer les lots hors champ lors du dessin
 - Écume (modèle 125) : bande en dégradé sur la côte, deux vagues déphasées. Mise à l'échelle autour du centre de l'île de 0,65 % au plus, ce qui fait 1,5 à 2 m de montée sur le sable.
 - Mouettes (123) calculées sans état à partir du pas de temps et de la côte la plus proche. Rien n'est alloué.
 - `surface()` sur l'île : bois sous un toit, neige (le crissement du sable) dans la bande de plage, boue (pas étouffés) dans le pré.
+
+## 0.5.3 • Relief et armes de poing
+
+- Relief de l'île : grille de 145 × 199 hauteurs tous les 4 m à partir de (-288, -382), écrite après le graphe de marche de chaque arène (0 × 0 ailleurs). L'en-tête de field.bin passe à 0x424d330b, et `check_usb.sh` suit. `Arena::height` lit la grille en bilinéaire. `node()` renvoie la hauteur, donc les bots, le butin, les caisses et les apparitions sont posés sur le sol sans autre changement. La forme : huit bosses gaussiennes et une ondulation de 2 m. Elle est multipliée par une rampe sur la côte (plages plates) et une rampe autour de chaque lieu-dit (de son rayon + 6 m à son rayon + 40 m). La pente reste sous 15° environ.
+- Joueur : le sol de `floorAt` part de la hauteur du terrain. En descente, les pieds restent collés au sol jusqu'à 35 cm sous eux, ce qui évite les faux atterrissages.
+- Lignes de vue : `Arena::clear` échantillonne le terrain tous les 2,5 m. Les tirs du joueur (`groundHit`) avancent par pas de 1 m, puis affinent l'impact par dichotomie. Grenades et roquettes rebondissent sur la normale de la pente.
+- Géométrie posée sur le relief : sol, touffes, routes, arbres, buissons, rochers (`lifted` remonte les sommets ajoutés). Le sommet des obstacles est augmenté de la hauteur du sol à leur pied. Le tri pré/touffes (`meadow`) se fait maintenant par rapport au relief et non plus à y = 0.
+- Armes : `rounded`, `section` et `loft` (arsenal.py) habillent des profils arrondis successifs. La nouvelle `grip()` est moulée d'une seule pièce. Aiguille 15 (28/49) et Taureau 6 (29/58) sont reconstruits avec les mêmes points de référence (visée, bouche, main), donc `looks[]` ne change pas. Les modèles 2, 3, 4 et 30 à 35 ne sont pas touchés.

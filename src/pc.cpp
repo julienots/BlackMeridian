@@ -369,6 +369,12 @@ void grandFrame(bm::Game& game,int n){
         bm::Vec d=game.center-out;
         stand(out.x,out.z,atan2f(d.x,d.z),.08f);
     }else if(n==11){
+        // From the valley north of the town, up toward the Mont du Pic and the ridge beyond.
+        stand(-50,118,-.75f,.06f);
+    }else if(n==12){
+        // From the top of the Mont du Pic over the island, the town and the sea.
+        stand(-118,178,2.52f,-.03f);
+    }else if(n==13){
         game.step=game.duration()-1;game.tick(none,1.f/60);game.tick(none,1.f/60);
     }
     printf("Royale %d: sky %u y %.0f feet %.0f %.0f ring %.0f phase %u alive %u owned %x loot0 %u\n",n+1,game.sky,game.feet.y,game.feet.x,game.feet.z,
@@ -797,7 +803,7 @@ bool play(bool replay,bool combat,bool review,bool modes,bool tour,bool front,bo
             printf("Frame: %u draws %u triangles, texture bytes=%u, mesh bytes=%u\n",
                    bm::scene.draws,bm::scene.submitted,bm::scene.imageBytes,bm::scene.triangles*96);
             ok=bm::scene.submitted<150000&&bm::scene.draws<800&&snapshot(index++,combat,review,modes,tour,front,polar,arsenal,patrol);
-            if(!ok||index==(grandRun?12:battleRun?7:durationRun?4:elementRun?8:townRun?7:buildingRun?7:weaponRun?25:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
+            if(!ok||index==(grandRun?14:battleRun?7:durationRun?4:elementRun?8:townRun?7:buildingRun?7:weaponRun?25:lobbyRun?14:patrol?26:arsenal?9:polar?11:front?13:tour?7:6))break;
         }
         SDL_GL_SwapWindow(window);
     }

@@ -364,13 +364,31 @@ Vec Game::sway() const {
     float t=step/60.f;
     return {.0042f*k*sinf(t*.9f)+.0016f*k*sinf(t*2.3f+1),.0034f*k*sinf(t*1.3f+.4f)+.0012f*k*cosf(t*3.1f),0};
 }
+// Distance along dir to the relief, or limit: march by 1 m, then refine between the samples.
+float Game::groundHit(Vec from,Vec dir,float limit) const {
+    if(!arena().columns)return limit;
+    float prev=0;
+    for(float t=.5f;t<limit;t+=1.f){
+        Vec p=from+dir*t;
+        if(p.y<arena().height(p)){
+            float lo=prev,hi=t;
+            for(int k=0;k<8;k++){float mid=.5f*(lo+hi);Vec q=from+dir*mid;(q.y<arena().height(q)?hi:lo)=mid;}
+            return hi;
+        }
+        prev=t;
+    }
+    return limit;
+}
 // Where a missed round ends up: wall material by shape, or the ground itself.
 void Game::strike(Vec dir,float distance,unsigned pellet){
     const Cover* wall=nullptr;
     for(unsigned i=0;i<arena().wallCount;i++)
         if(trace(eye.pos,dir,arena().walls[i])<=distance+.01f){wall=arena().walls+i;break;}
-    if(dir.y<-.001f){
+    if(dir.y<-.001f&&!arena().columns){
         float ground=-eye.pos.y/dir.y;
+        if(ground<distance){distance=ground;wall=nullptr;}
+    }else if(arena().columns){
+        float ground=groundHit(eye.pos,dir,distance);
         if(ground<distance){distance=ground;wall=nullptr;}
     }
     spark=eye.pos+dir*distance;
@@ -524,6 +542,8 @@ void Game::ray(Camera c,unsigned pellet){
         float t=trace(c.pos,dir,arena().walls[i]);
         if(t<closest){closest=t;first=int(i);}
     }
+    float hill=groundHit(c.pos,dir,closest);
+    if(hill<closest){closest=hill;first=-1;}
     if(review||explore()){strike(dir,closest,pellet);return;}
     if(match()){
         // Plaster partitions, thin walls and furniture let a full-power round through,
@@ -726,7 +746,19 @@ void Game::flyMissiles(){
             float ex=fabsf(at.x-w.x)/(w.w*.5f),ez=fabsf(at.z-w.z)/(w.d*.5f),ey=at.y/fmaxf(w.height,.01f);
             normal=ey>ex&&ey>ez?Vec{0,1,0}:ex>ez?Vec{copysignf(1,at.x-w.x),0,0}:Vec{0,0,copysignf(1,at.z-w.z)};
         }
-        if(dir.y<0){
+        if(arena().columns){
+            Vec end=m.pos+dir*len;
+            float ground=arena().height(end)+.04f;
+            if(end.y<ground){
+                float before=m.pos.y-arena().height(m.pos)-.04f,after=end.y-ground;
+                float t=len*limit(before/fmaxf(before-after,1e-4f),0,1);
+                if(t<hit){
+                    hit=t;Vec at=m.pos+dir*t;
+                    float dx=arena().height(at.x+1,at.z)-arena().height(at.x-1,at.z),dz=arena().height(at.x,at.z+1)-arena().height(at.x,at.z-1);
+                    normal=Vec{-dx*.5f,1,-dz*.5f};normal=normal*(1/normal.length());
+                }
+            }
+        }else if(dir.y<0){
             float t=(m.pos.y-.04f)/-dir.y;
             if(t<hit){hit=fmaxf(t,0);normal={0,1,0};}
         }
@@ -882,7 +914,7 @@ unsigned Game::length(unsigned power){
 }
 // Highest top the player can stand on at p, ignoring anything above top.
 float Game::floorAt(Vec p,float top) const {
-    float y=0;
+    float y=arena().height(p);
     for(unsigned i=0;i<arena().wallCount;i++){
         const auto& w=arena().walls[i];
         if(w.height>top||w.height<=y)continue;
@@ -1004,7 +1036,8 @@ void Game::update(Pad p,unsigned edge){
     for(auto& a:arcs)if(a.age<99)++a.age;
     for(auto& e:embers)if(e.age<30){
         e.pos=e.pos+e.vel*dt;e.vel=e.vel*.955f;e.vel.y+=.5f*dt;++e.age;
-        if(e.pos.y<.05f){e.pos.y=.05f;e.vel.y=0;}
+        float under=arena().height(e.pos)+.05f;
+        if(e.pos.y<under){e.pos.y=under;e.vel.y=0;}
         if(e.age>=30)e.age=99;
     }
     // Burning embers drop from the fireball as it flies.
@@ -1241,6 +1274,8 @@ void Game::update(Pad p,unsigned edge){
             if(velocity.y>0)velocity.y=0;
         }
         float floor=review||mode==Mode::Range?0:floorAt(feet,fmaxf(old.y,feet.y)+(grounded?.34f:.02f));
+        // Down a slope the feet keep to the ground instead of hopping.
+        if(arena().columns&&grounded&&velocity.y<=0&&feet.y>floor&&feet.y-floor<.35f)feet.y=floor;
         if(feet.y<=floor){
             if(!grounded){
                 float fall=-velocity.y;

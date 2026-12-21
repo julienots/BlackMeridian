@@ -4,6 +4,16 @@ FPS solo sur l'Île de Meridian, Vieux Port, Crête polaire, Ligne de Cendre et 
 
 ![Salon d'escouade au Quai 07, capture PC du moteur](docs/qa/salon/salon-01.jpg)
 
+## Relief et armes de poing • 0.5.3
+
+- **L'île n'est plus plate** : le Mont du Pic culmine à 24 m au nord-ouest, une crête longe l'est des bois et des collines basses occupent le sud. Les plages, les lieux-dits et leurs abords restent plats. Le joueur monte et descend les pentes sans sautiller et sans dégâts de chute. Arbres, rochers, buissons, herbe et routes suivent le terrain.
+- **Les collines cachent** : les bots ne te voient pas à travers une colline, et ni les balles, ni les grenades, ni les roquettes ne la traversent. Les impacts et les rebonds se font sur la pente.
+- **Pistolet AIGUILLE 15 refait** : culasse arrondie et chanfreinée au nez, stries de manipulation avant et arrière, fenêtre d'éjection avec le canon visible, organes de visée à queue d'aronde avec points lumineux, couronne de bouche, pontet arrondi, queue de castor, arrêtoir de culasse, levier de démontage, bouton de chargeur.
+- **Revolver TAUREAU 6 refait** : carcasse et pontet arrondis, canon avec tenon sous le canon sur toute sa longueur et bande ventilée, guidon à insert rouge, chien à crête striée, poignée en noyer d'une seule pièce.
+- Les poignées de toutes les armes de la 0.4.1 sont désormais moulées d'une seule pièce, avec renflement et panneaux striés, au lieu d'un empilement de blocs.
+
+![Relief vu de la voile et depuis le pré, pistolet et revolver refaits](docs/qa/053/relief-armes.jpg)
+
 ## Ciel, soleil et mer • 0.5.2
 
 - **Un vrai ciel** sur l'île à la place de la photo : bleu profond au zénith, chaud du côté du soleil bas, et qui se fond dans la brume à l'horizon, sans ligne de raccord. Des cirrus et des cumulus éclairés par le soleil dérivent lentement.
@@ -239,7 +249,7 @@ Dans le menu de pause, sélectionner Reprendre ou Menu principal avec les flèch
 
 ## Reprendre le développement
 
-Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.5.2.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
+Une IA (ChatGPT, Codex, Claude) peut reprendre le jeu avec le [guide de reprise](docs/GUIDE-IA.md). Lire aussi le [guide des contributeurs et agents](AGENTS.md) et les [chantiers proposés](docs/REPRISE.md). Les [spécifications](SPEC.md), [décisions techniques](DECISIONS.md) et [contrôles J3](QA-J3.md) documentent la version 0.5.3.0. Le cahier des charges de cette version est dans [docs/CAHIER-0.4.md](docs/CAHIER-0.4.md).
 
 **État de la cible Xbox** — Le lancement sous Aurora, le son et la fluidité restent à vérifier sur une Xbox physique. Le mode de test Xenia utilise une voie vidéo distincte, décrite dans [REPRISE.md](docs/REPRISE.md).
 

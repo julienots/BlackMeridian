@@ -54,6 +54,74 @@ def noise(x, z):
             + .25 * cos(.19 * x + .23 * z))
 
 
+# ---------------------------------------------------------------- relief
+# Rolling hills between the places: a high ground north-west (Mont du Pic, 24 m), a ridge
+# east of the woods, low hills south. Beaches, places and their margins stay flat. The
+# grid (4 m, bilinear) is written into field.bin; Arena::height in src reads the same grid.
+HSTEP = 4
+heights = None
+
+
+def relief_raw(x, z):
+    def bump(cx, cz, sigma, a):
+        return a * np.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (2 * sigma * sigma))
+    h = (bump(-118, 178, 62, 24) + bump(-60, 230, 45, 10) + bump(196, 78, 50, 15) + bump(210, -10, 40, 8)
+         + bump(-182, -60, 55, 13) + bump(70, -138, 46, 9) + bump(-60, -100, 40, 6) + bump(60, 110, 40, 7))
+    h += 2.2 * (np.sin(.045 * x + .9) * np.cos(.038 * z - .4) + .6 * np.sin(.09 * x - .07 * z + 2.1))
+    return np.maximum(h, 0)
+
+
+def smooth(a, b, v):
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def make_heights():
+    global heights
+    xs = np.arange(-HALF, HALF + .1, HSTEP)
+    zs = np.arange(NEAR, FAR + .1, HSTEP)
+    X, Z = np.meshgrid(xs, zs)
+    h = relief_raw(X, Z)
+    dz = Z - 14
+    q = np.sqrt((X / 228) ** 2 + (dz / 312) ** 2)
+    th = np.arctan2(X, dz)
+    e = 1 + .10 * np.sin(3 * th + .7) + .07 * np.sin(5 * th + 2.1) + .04 * np.sin(8 * th + .3)
+    h *= smooth(.93, .78, q / e)
+    for name, px, pz, r in places:
+        h *= smooth(r + 6, r + 40, np.sqrt((X - px) ** 2 + (Z - pz) ** 2))
+    heights = h.astype(np.float32)
+
+
+def H(x, z):
+    """Ground height, bilinear on the 4 m grid (as in Arena::height)."""
+    if heights is None:return 0.
+    fx = min(max((x + HALF) / HSTEP, 0), heights.shape[1] - 1.001)
+    fz = min(max((z - NEAR) / HSTEP, 0), heights.shape[0] - 1.001)
+    i, j = int(fz), int(fx)
+    a, b = fz - i, fx - j
+    return float(heights[i, j] * (1 - a) * (1 - b) + heights[i, j + 1] * (1 - a) * b
+                 + heights[i + 1, j] * a * (1 - b) + heights[i + 1, j + 1] * a * b)
+
+
+def meadow(tri):
+    """Ground or tuft triangle (stays in the near copy): hugs the relief within 0.7 m."""
+    x = sum(v[0] for v in tri) / 3
+    z = sum(v[2] for v in tri) / 3
+    return max(v[1] for v in tri) - H(x, z) < .7
+
+
+def lifted(dy, fn, *args, **kw):
+    """Build fn's geometry, then raise every new vertex by dy (things standing on a slope)."""
+    before = {k: len(v) for k, v in g.parts.items()}
+    fn(*args, **kw)
+    if abs(dy) < 1e-4:return
+    for k, v in g.parts.items():
+        start = before.get(k, 0)
+        for i in range(start, len(v)):
+            t = v[i]
+            v[i] = (t[0], t[1] + dy, *t[2:])
+
+
 def solid(x, z, w, d, h, c, mat=WHITE, scale=2, bevel=.02):
     walls.append((x, z, w, d, h))
     box(x, h / 2, z, w, h, d, c, mat, scale, bevel)
@@ -143,11 +211,12 @@ def ground():
             q, e = reach(cx, cz)
             sand = q > e - .045
             pts = [snap(x, z) for x, z in corners]
-            quad(BEACH if sand else GRASS, [(x, 0, z) for x, z in pts], [shaded(colour(x, z, sand), x, z) for x, z in pts],
+            quad(BEACH if sand else GRASS, [(x, H(x, z), z) for x, z in pts], [shaded(colour(x, z, sand), x, z) for x, z in pts],
                  [(x / 7, z / 7) for x, z in pts])
             if sand or not all(inside) or mask(cx, cz)[1] > .2 or near_road(cx, cz, 3.5):continue
             for _ in range(rnd.choice((1, 2, 2, 3))):
                 tx, tz = x0 + rnd.uniform(0, step), z0 + rnd.uniform(0, step)
+                ty = H(tx, tz) - .02
                 base = shaded(colour(tx, tz, False), tx, tz)
                 h = rnd.uniform(.3, .62)
                 flower = rnd.random() < .06
@@ -155,9 +224,9 @@ def ground():
                     a = rnd.uniform(0, 2 * pi)
                     lean = rnd.uniform(.05, .16)
                     w = .09
-                    tip = (tx + lean * cos(a), h * rnd.uniform(.8, 1.1), tz + lean * sin(a))
-                    left = (tx + w * cos(a + 1.57), 0, tz + w * sin(a + 1.57))
-                    right = (tx - w * cos(a + 1.57), 0, tz - w * sin(a + 1.57))
+                    tip = (tx + lean * cos(a), ty + h * rnd.uniform(.8, 1.1), tz + lean * sin(a))
+                    left = (tx + w * cos(a + 1.57), ty, tz + w * sin(a + 1.57))
+                    right = (tx - w * cos(a + 1.57), ty, tz - w * sin(a + 1.57))
                     top = (1.25, 1.15, .7) if flower and b == 0 else (base[0] * 1.32, base[1] * 1.3, base[2] * .8)
                     base = (base[0] * .78, base[1] * .8, base[2] * .78)
                     g.parts[g.model, GRASS].extend([(*left, *base, tx / 7, tz / 7), (*right, *base, tx / 7 + .01, tz / 7),
@@ -172,7 +241,7 @@ def ground():
                 q, e = reach(x0 + size / 2, z0 + size / 2)
                 sand = q > e - .045
                 pts = [snap(x, z) for x, z in corners]
-                v = [(x, 0, z, *shaded(colour(x, z, sand), x, z), x / 7, z / 7) for x, z in pts]
+                v = [(x, H(x, z), z, *shaded(colour(x, z, sand), x, z), x / 7, z / 7) for x, z in pts]
                 out.append((BEACH if sand else GRASS, [v[i] for i in (0, 1, 2, 0, 2, 3)]))
     for line in roads:paint_road(line, shaded)
     print('island ground:', tufts, 'tufts')
@@ -206,11 +275,13 @@ def paint_road(points, shaded, width=5.):
             v = .92 + .06 * noise(ax, az)
             c = shaded((v * .74, v * .66, v * .55), ax, az)
             p = [(ax - nx, .025, az - nz), (bx - nx, .025, bz - nz), (bx + nx, .025, bz + nz), (ax + nx, .025, az + nz)]
+            p = [(x, y + H(x, z), z) for x, y, z in p]
             quad(GRAVEL, p, [c] * 4, [(x / 5, z / 5) for x, _, z in p])
             # Grass verges, slightly darker, so the track sinks into the field.
             for s in (-1, 1):
                 q = [(ax + s * nx, .02, az + s * nz), (bx + s * nx, .02, bz + s * nz),
                      (bx + s * nx * 1.45, .015, bz + s * nz * 1.45), (ax + s * nx * 1.45, .015, az + s * nz * 1.45)]
+                q = [(x, y + H(x, z), z) for x, y, z in q]
                 quad(GRASS, q, [shaded((.5, .6, .36), ax, az)] * 2 + [shaded((.62, .74, .42), ax, az)] * 2, [(x / 7, z / 7) for x, _, z in q])
 
 
@@ -437,6 +508,7 @@ def build():
                             ('LE PHARE', PHARE, 26), ('FERME DU PIC', FERME, 44), ('LES PINS', PINS, 30), ('LA CARRIÈRE', CARRIERE, 34)):
         assert land(x, z, .12), name
         place(name, x, z, r)
+    make_heights()
     road([PORT, (8, -150), (2, -90), (-4, -40), BOURG])
     road([BOURG, (40, 80), (86, 150), BASE])
     road([BOURG, (-60, 40), (-110, 52), FERME])
@@ -520,8 +592,7 @@ def build():
     def plant(kind, x, z):
         nonlocal planted, solid_trees
         big = solid_trees < budget
-        if kind == 'pine':pine(x, z, big)
-        else:oak(x, z, big)
+        lifted(H(x, z) - .15, pine if kind == 'pine' else oak, x, z, big)
         planted += 1
         solid_trees += big
     for _ in range(4000):
@@ -538,15 +609,18 @@ def build():
         if free(x, z, 2):plant(kind, x, z)
     for _ in range(2500):
         x, z = rnd.uniform(-HALF, HALF), rnd.uniform(NEAR, FAR)
-        if free(x, z, 1):bush(x, z)
+        if free(x, z, 1):lifted(H(x, z) - .1, bush, x, z)
     rocks = 0
     for _ in range(3000):
         if rocks >= 70 or len(walls) >= 1390:break
         x, z = rnd.uniform(-HALF, HALF), rnd.uniform(NEAR, FAR)
         if free(x, z, 3):
-            boulder(x, z, rnd.uniform(1, 2.6))
+            lifted(H(x, z), boulder, x, z, rnd.uniform(1, 2.6))
             rocks += 1
     ground()
+    for k, (x, z, w, d, h) in enumerate(walls):
+        base = H(x, z)
+        if base > .05:walls[k] = (x, z, w, d, h + base)
     assert len(walls) <= 1400 and len(roofs) <= 48, (len(walls), len(roofs))
     print('island:', len(walls), 'obstacles,', built, 'from buildings,', len(roofs), 'roofs,', planted, 'trees,', solid_trees, 'solid,', rocks, 'rocks')
 

@@ -141,7 +141,7 @@ for (model,mat),vertices in parts.items():
             z=sum(v[2] for v in tri)/3
             groups.setdefault((int((x+288)//48),int((z+382)//48)),[]).extend(tri)
             # The 3 m meadow and its tufts stay near; the far copy has its own 12 m ground.
-            if mat in (17,18) and max(v[1] for v in tri)<.6:continue
+            if mat in (17,18) and island.meadow(tri):continue
             far.setdefault((int((x+288)//96),int((z+382)//96)),[]).extend(tri)
         for gm,tri in island.far_ground:
             if gm!=mat:continue
@@ -175,7 +175,7 @@ for (model,mat),vertices in parts.items():
                 source=[]
                 for i in range(0,len(v),3):
                     tri=v[i:i+3]
-                    if not(mat in (17,18) and max(p[1] for p in tri)<.6):source.extend(tri)
+                    if not(mat in (17,18) and island.meadow(tri)):source.extend(tri)
                 source+=mid.get(key,[])
             coarse=simplify(source,.28 if model!=113 else .45)
             if len(coarse):
@@ -185,7 +185,7 @@ print('batches',len(batches))
 assert len(batches)<=6144 and max(len(polar.walls),len(front.walls),len(obstacles),len(town.walls))<=600 and len(island.walls)<=1400
 target.parent.mkdir(exist_ok=True,parents=True)
 with target.open('wb') as f:
-    f.write(struct.pack(order+'3I',0x424d330a,len(names),len(batches)))
+    f.write(struct.pack(order+'3I',0x424d330b,len(names),len(batches)))
     for name in names:write_texture(f,material(name))
     for model,mat,vertices in batches:
         assert len(vertices)%3==0
@@ -200,6 +200,12 @@ with target.open('wb') as f:
         for bounds in roofs:f.write(struct.pack(order+'5f',*bounds))
         if extent==288:navigation.bake(f,order,cover,extent,grid=2,land=lambda x,z:island.land(x,z,.03))
         else:navigation.bake(f,order,cover,extent)
+        # Relief: columns, rows, then heights on a 4 m grid from (-extent, 14 - extent*11/8).
+        if extent==288:
+            rows,cols=island.heights.shape
+            f.write(struct.pack(order+'2I',cols,rows))
+            f.write(island.heights.astype(order+'f4').tobytes())
+        else:f.write(struct.pack(order+'2I',0,0))
     navigation.loadout(f,order)
     # Alternate takes for each sound event. Same order as enum Sound in src/sound.hpp.
     sounds=[f'shot{i}' for i in range(6)]+['tail0','tail1','tail2','far','whiz']
